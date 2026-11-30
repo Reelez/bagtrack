@@ -1,3 +1,33 @@
 # BagTrack
 
-Seguimiento y reclamo de equipaje con agentes de IA. Documentación completa en construcción.
+Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarrollada con agentes de IA en todo el ciclo de desarrollo. Proyecto final de Tópicos Especiales II (1GS-241), UTP. MVP con datos simulados.
+
+## Estado
+
+Fase 0 (Preparación) completada: estructura del repositorio, subagentes, skills, MCP, plantillas y documentación base. El código de la aplicación comienza en las fases siguientes (ver `docs/specs/PRD.md`, sección 11).
+
+## Documentación
+
+- `docs/specs/PRD.md`: requisitos del producto y plan por fases.
+- `CLAUDE.md`: reglas del proyecto, stack y comandos para los agentes.
+- `docs/ai-log.md`: registro de interacciones con IA.
+
+## Cómo trabajan los roles de agentes
+
+El proyecto usa nueve subagentes de Claude Code definidos en `.claude/agents/`: `product-analyst`, `architect`, `ux-designer`, `backend-dev`, `frontend-dev`, `qa-engineer`, `code-reviewer`, `devops` y `docs-writer`. El director decide cuándo interviene cada uno y aprueba cada fase.
+
+Flujo de trabajo: issue, rama `feat/<n>-nombre` desde `develop`, Pull Request hacia `develop`, revisión del `code-reviewer` y aprobación del director. Los commits siguen conventional commits e indican su autoría con `Authored-by: human` o `Authored-by: agent:<rol>`. Los skills `pr-checklist`, `conventional-commits` y `ai-log-entry` están en `.claude/skills/`.
+
+## MCP de GitHub
+
+`.mcp.json` configura el servidor MCP de GitHub sin ningún token. Antes de iniciar Claude Code, define la variable de entorno con un token personal con permisos `repo`:
+
+```bash
+export GITHUB_PERSONAL_ACCESS_TOKEN="<tu token>"
+```
+
+Nunca guardes el token en el repositorio. La variable aparece vacía en `.env.example` solo como referencia.
+
+## Instalación, ejecución y pruebas
+
+Se documentarán cuando existan el código y el entorno de ejecución (Fases 3 a 7).
