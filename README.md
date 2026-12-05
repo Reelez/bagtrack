@@ -4,7 +4,7 @@ Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarr
 
 ## Estado
 
-Fases 0 a 2 completadas (preparación, descubrimiento y arquitectura). Fase 3 en curso: base técnica del backend (FastAPI, modelos SQLAlchemy y migraciones Alembic). Los endpoints de negocio llegan en los issues siguientes (ver `docs/specs/PRD.md`, sección 11).
+Fases 0 a 2 completadas (preparación, descubrimiento y arquitectura). Fase 3 en curso: base técnica del backend (FastAPI, modelos SQLAlchemy y migraciones Alembic). Autenticación y maletas (RF-01 a RF-04) están implementadas; reclamos, notificaciones y panel llegan en los issues siguientes (ver `docs/specs/PRD.md`, sección 11).
 
 ## Documentación
 
@@ -57,3 +57,6 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | `POST /auth/login` | Inicia sesión y devuelve un JWT (RF-01) |
 | `POST /bags` | Registra una maleta (agent, supervisor; RF-02) |
 | `POST /bags/{id}/events` | Cambia el estado de una maleta y notifica al dueño (agent, supervisor; RF-03) |
+| `GET /bags` | Lista maletas: las propias (passenger) o todas (agent, supervisor), con filtros y paginación (RF-04) |
+| `GET /bags/{id}` | Detalle de una maleta; 404 si es de otro pasajero (RF-04) |
+| `GET /bags/{id}/events` | Historial de estados en orden cronológico (RF-04) |

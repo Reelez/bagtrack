@@ -1,4 +1,4 @@
-"""Bag registration (RF-02) and status changes (RF-03): BR-01 to BR-03, BR-09."""
+"""Bag registration, status changes and queries (RF-02 to RF-04; BR-01 to BR-04)."""
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -88,3 +88,42 @@ def change_status(
     db.commit()
     db.refresh(event)
     return event
+
+
+def list_bags(
+    db: Session,
+    user: User,
+    *,
+    status: BagStatus | None = None,
+    tag_code: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Bag]:
+    """Passengers see only their own bags (BR-04); staff see all."""
+    return bag_repository.list_bags(
+        db,
+        owner_id=user.id if user.role == UserRole.PASSENGER.value else None,
+        status=status.value if status else None,
+        tag_code=tag_code,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_visible_bag(db: Session, user: User, bag_id: int) -> Bag:
+    """Return a bag or raise 404 when it is missing or belongs to another passenger.
+
+    The same 404 is used for both cases so existence is not revealed (ADR-0002).
+    """
+    bag = bag_repository.get_by_id(db, bag_id)
+    if bag is None or (
+        user.role == UserRole.PASSENGER.value and bag.owner_id != user.id
+    ):
+        raise NotFoundError("Bag not found")
+    return bag
+
+
+def list_bag_events(db: Session, user: User, bag_id: int) -> list[BagEvent]:
+    """Return the status history of a visible bag, oldest first."""
+    bag = get_visible_bag(db, user, bag_id)
+    return bag_repository.list_events(db, bag.id)
