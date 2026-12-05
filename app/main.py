@@ -12,7 +12,7 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
-from app.routers import auth, bags, claims, health, notifications
+from app.routers import auth, bags, claims, dashboard, health, notifications
 
 API_PREFIX = "/api/v1"
 
@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(bags.router, prefix=API_PREFIX)
     app.include_router(claims.router, prefix=API_PREFIX)
     app.include_router(notifications.router, prefix=API_PREFIX)
+    app.include_router(dashboard.router, prefix=API_PREFIX)
     return app
 
 
