@@ -95,7 +95,7 @@ El envío desde la aplicación se implementa en el issue #12 (RF-09). Mientras t
 
 3. Abrir http://localhost:8025 y confirmar que el mensaje aparece en la bandeja.
 
-Nota: ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración usa `SMTP_HOST` y `SMTP_PORT` (nombres del issue #19). El issue #12 debe usar los nombres de `app/core/config.py`.
+Nota: ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración y el envío de notificaciones usan `SMTP_HOST` y `SMTP_PORT` (nombres de `app/core/config.py`).
 
 ## Endpoints disponibles
 
@@ -114,3 +114,4 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | `GET /claims` | Lista reclamos: los propios (passenger) o todos (agent, supervisor), con filtros opcionales `status` y `type` combinables y paginación (RF-06, RF-07) |
 | `GET /claims/{id}` | Detalle de un reclamo; 404 si es de otro pasajero (RF-06) |
 | `PATCH /claims/{id}/status` | Cambia el estado de un reclamo con comentario (obligatorio en `resuelto` y `rechazado`) y notifica al pasajero (agent, supervisor; RF-08) |
+| `GET /notifications` | Notificaciones del usuario autenticado, de la más reciente a la más antigua, con paginación (todos los roles; RF-09) |

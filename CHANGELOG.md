@@ -7,6 +7,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- Reclamos (Fase 4): `POST /claims`, `GET /claims` con filtros `status` y `type`, `GET /claims/{id}` y `PATCH /claims/{id}/status` con la máquina de estados de ADR-0006 (RF-05 a RF-08).
+- Notificaciones (RF-09): `GET /notifications` y envío SMTP posterior al `commit`; un fallo del SMTP se registra y deja `sent_at` en `NULL` sin revertir el cambio.
 - Estructura inicial del repositorio con ramas `main` y `develop`.
 - `CLAUDE.md` con las reglas del proyecto.
 - Nueve subagentes en `.claude/agents/` y skills `pr-checklist`, `conventional-commits` y `ai-log-entry`.

@@ -11,7 +11,7 @@ from app.models.base import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # A URL set programmatically (for example by tests) wins over the settings.
 if not config.get_main_option("sqlalchemy.url"):

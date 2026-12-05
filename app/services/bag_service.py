@@ -84,8 +84,9 @@ def change_status(
             created_by=actor.id,
         ),
     )
-    notification_service.notify_bag_status_changed(db, bag, event)
+    notification = notification_service.notify_bag_status_changed(db, bag, event)
     db.commit()
+    notification_service.deliver(db, notification)
     db.refresh(event)
     return event
 
