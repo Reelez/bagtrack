@@ -100,3 +100,29 @@ def auth_headers():
         return {"Authorization": f"Bearer {token}"}
 
     return _headers
+
+
+@pytest.fixture
+def make_flight(db: Session):
+    """Factory that persists a flight and returns it."""
+    from datetime import UTC, datetime
+
+    from app.models import Flight
+
+    def _make(
+        number: str = "CM123",
+        departure_at: datetime | None = None,
+        origin: str = "PTY",
+        destination: str = "MIA",
+    ) -> Flight:
+        flight = Flight(
+            number=number,
+            origin=origin,
+            destination=destination,
+            departure_at=departure_at or datetime(2026, 12, 4, 10, 0, tzinfo=UTC),
+        )
+        db.add(flight)
+        db.commit()
+        return flight
+
+    return _make
