@@ -10,10 +10,11 @@ from sqlalchemy import (
     String,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 from app.models.enums import BagStatus, sql_in_list
+from app.models.flight import Flight
 
 
 class Bag(Base):
@@ -45,3 +46,5 @@ class Bag(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    flight: Mapped[Flight] = relationship(lazy="joined")

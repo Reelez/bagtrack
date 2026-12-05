@@ -55,3 +55,4 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 |---|---|
 | `POST /auth/register` | Registra un pasajero (RF-01) |
 | `POST /auth/login` | Inicia sesión y devuelve un JWT (RF-01) |
+| `POST /bags` | Registra una maleta (agent, supervisor; RF-02) |
