@@ -1,11 +1,11 @@
-"""Claim creation (RF-05; BR-04, BR-05, BR-06, BR-09)."""
+"""Claim creation and queries (RF-05, RF-06; BR-04, BR-05, BR-06, BR-09)."""
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BusinessRuleError, ConflictError
+from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import Bag, Claim, User
-from app.models.enums import BagStatus, ClaimStatus, ClaimType
+from app.models.enums import BagStatus, ClaimStatus, ClaimType, UserRole
 from app.repositories import claim_repository
 from app.schemas.claim import ClaimCreate
 from app.services import bag_service, notification_service
@@ -56,4 +56,26 @@ def create_claim(db: Session, claimant: User, data: ClaimCreate) -> Claim:
         db.rollback()
         raise ConflictError(_OPEN_CLAIM_EXISTS) from exc
     db.refresh(claim)
+    return claim
+
+
+def list_claims(
+    db: Session, user: User, *, limit: int = 50, offset: int = 0
+) -> list[Claim]:
+    """Passengers see only their own claims (BR-04); staff see all."""
+    return claim_repository.list_claims(
+        db,
+        claimant_id=user.id if user.role == UserRole.PASSENGER.value else None,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_visible_claim(db: Session, user: User, claim_id: int) -> Claim:
+    """Return a claim or raise 404 when missing or owned by another passenger."""
+    claim = claim_repository.get_by_id(db, claim_id)
+    if claim is None or (
+        user.role == UserRole.PASSENGER.value and claim.claimant_id != user.id
+    ):
+        raise NotFoundError("Claim not found")
     return claim

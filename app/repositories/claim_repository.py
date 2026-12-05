@@ -11,6 +11,25 @@ def add(db: Session, claim: Claim) -> Claim:
     return claim
 
 
+def get_by_id(db: Session, claim_id: int) -> Claim | None:
+    return db.get(Claim, claim_id)
+
+
+def list_claims(
+    db: Session,
+    *,
+    claimant_id: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Claim]:
+    """List claims newest first, optionally restricted to one claimant."""
+    query = select(Claim)
+    if claimant_id is not None:
+        query = query.where(Claim.claimant_id == claimant_id)
+    query = query.order_by(Claim.created_at.desc(), Claim.id.desc())
+    return list(db.scalars(query.limit(limit).offset(offset)))
+
+
 def get_open_for_bag(db: Session, bag_id: int) -> Claim | None:
     """Return the open claim (`abierto` or `en_revision`) of a bag, if any (BR-06)."""
     open_values = [status.value for status in OPEN_CLAIM_STATUSES]
