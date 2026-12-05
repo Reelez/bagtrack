@@ -97,6 +97,27 @@ El envío desde la aplicación se implementa en el issue #12 (RF-09). Mientras t
 
 Nota: ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración y el envío de notificaciones usan `SMTP_HOST` y `SMTP_PORT` (nombres de `app/core/config.py`).
 
+## Datos simulados (seed, RF-11)
+
+`python -m app.seed` carga datos de demostración en la base configurada en `DATABASE_URL` (aplicar antes `alembic upgrade head`). Funciona en SQLite y en PostgreSQL.
+
+```bash
+python -m app.seed            # carga los datos; ejecutarlo de nuevo no duplica nada
+python -m app.seed --reset    # elimina las maletas del seed (con eventos, reclamos y notificaciones) y las vuelve a cargar con fechas nuevas
+```
+
+Contenido: 7 usuarios (1 `supervisor`, 2 `agent`, 4 `passenger`), 6 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 14 maletas en los seis estados con su historial de eventos, 7 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y las notificaciones correspondientes, ya marcadas como enviadas. Los usuarios se identifican por correo y las maletas por `tag_code`; lo que ya existe se omite.
+
+Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es pública, se guarda con hash bcrypt y no debe usarse en ningún entorno real):
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| `supervisor` | `supervisor@example.com` | `Demo12345` |
+| `agent` | `agent1@example.com`, `agent2@example.com` | `Demo12345` |
+| `passenger` | `ana@example.com`, `luis@example.com`, `marta@example.com`, `carlos@example.com` | `Demo12345` |
+
+El valor está definido en la constante `DEMO_PASSWORD` de `app/seed.py`. Con `--reset` se conservan los usuarios y vuelos existentes y los datos que no pertenecen al seed.
+
 ## Endpoints disponibles
 
 Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación interactiva está en `/docs`.

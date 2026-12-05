@@ -7,6 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- Datos simulados (RF-11): `python -m app.seed` idempotente con usuarios de los tres roles, vuelos, maletas en todos los estados, reclamos (incluidos atrasados) y notificaciones; opción `--reset`. Contraseña de demostración documentada en el README.
 - Panel del supervisor (RF-10): `GET /dashboard` con totales por estado, reclamos abiertos y reclamos atrasados (BR-08); solo `supervisor`.
 - Reclamos (Fase 4): `POST /claims`, `GET /claims` con filtros `status` y `type`, `GET /claims/{id}` y `PATCH /claims/{id}/status` con la máquina de estados de ADR-0006 (RF-05 a RF-08).
 - Notificaciones (RF-09): `GET /notifications` y envío SMTP posterior al `commit`; un fallo del SMTP se registra y deja `sent_at` en `NULL` sin revertir el cambio.
