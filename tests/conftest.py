@@ -60,3 +60,43 @@ def client(db: Session) -> Iterator[TestClient]:
     application.dependency_overrides[get_db] = _override_get_db
     with TestClient(application) as test_client:
         yield test_client
+
+
+DEFAULT_PASSWORD = "Segura1234"
+
+
+@pytest.fixture
+def make_user(db: Session):
+    """Factory that persists a user with the given role and returns it."""
+    from app.core.security import hash_password
+    from app.models import User
+
+    def _make(
+        role: str = "passenger",
+        email: str | None = None,
+        name: str = "Test User",
+        password: str = DEFAULT_PASSWORD,
+    ) -> User:
+        user = User(
+            name=name,
+            email=email or f"{role}-{db.query(User).count() + 1}@example.com",
+            password_hash=hash_password(password),
+            role=role,
+        )
+        db.add(user)
+        db.commit()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def auth_headers():
+    """Build an Authorization header for a user."""
+    from app.core.security import create_access_token
+
+    def _headers(user) -> dict[str, str]:
+        token = create_access_token(user.id, user.role)
+        return {"Authorization": f"Bearer {token}"}
+
+    return _headers
