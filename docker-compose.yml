@@ -1,5 +1,5 @@
 # BagTrack local infrastructure: PostgreSQL and MailHog.
-# The `app` service is added in issue #28 (Dockerfile, Phase 7).
+# The `app` service is built from the Dockerfile (issue #28, Phase 7).
 # Values below are DEVELOPMENT DEFAULTS ONLY. Override them through the
 # environment or a local .env file; never commit real credentials.
 
@@ -28,15 +28,27 @@ services:
       - "127.0.0.1:8025:8025"  # web UI and HTTP API
     restart: unless-stopped
 
-  # app:  # TODO(#28): add once the Dockerfile exists.
-  #   build: .
-  #   environment:
-  #     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bagtrack}:${POSTGRES_PASSWORD:-bagtrack}@db:5432/${POSTGRES_DB:-bagtrack}
-  #     SMTP_HOST: mailhog
-  #     SMTP_PORT: "1025"
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
+  app:
+    build: .
+    image: bagtrack-app:latest
+    environment:
+      # The database host is the compose service name, not localhost.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bagtrack}:${POSTGRES_PASSWORD:-bagtrack}@db:5432/${POSTGRES_DB:-bagtrack}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}  # at least 32 characters
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: ${SMTP_FROM:-no-reply@bagtrack.local}
+    depends_on:
+      db:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    ports:
+      # Published on every interface so the deployed server is reachable.
+      # Restrict with a firewall or a reverse proxy; see README.
+      - "0.0.0.0:8000:8000"
+    restart: unless-stopped
 
 volumes:
   bagtrack_pgdata:

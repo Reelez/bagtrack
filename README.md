@@ -47,7 +47,7 @@ bandit -r app                          # seguridad
 pytest --cov=app --cov-report=term-missing
 ```
 
-Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue completo con Docker Compose (servicio `app` y Dockerfile) se documentará en la Fase 7.
+Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue completo con Docker Compose se describe en la sección "Despliegue con Docker Compose".
 
 ## Integración continua (CI)
 
@@ -109,6 +109,44 @@ El envío desde la aplicación se implementa en el issue #12 (RF-09). Mientras t
 3. Abrir http://localhost:8025 y confirmar que el mensaje aparece en la bandeja.
 
 Nota: ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración y el envío de notificaciones usan `SMTP_HOST` y `SMTP_PORT` (nombres de `app/core/config.py`).
+
+## Despliegue con Docker Compose
+
+`docker-compose.yml` levanta tres servicios: `app` (imagen construida con el `Dockerfile`), `db` (PostgreSQL 16) y `mailhog`. La imagen usa `python:3.12-slim`, instala solo `requirements.txt` (sin dependencias de desarrollo), se ejecuta con un usuario sin privilegios (`bagtrack`) y declara un `HEALTHCHECK` sobre `GET /health`. Al iniciar, `docker/entrypoint.sh` ejecuta `alembic upgrade head` y después `uvicorn` en `0.0.0.0:8000`; si la migración falla, el contenedor termina con error y `restart: unless-stopped` lo reintenta. `app` espera a que `db` esté sano (`pg_isready`) y a que `mailhog` haya arrancado.
+
+### Variables de entorno
+
+Compose lee el archivo `.env` de la raíz (copiado desde `.env.example`, ignorado por Git) para interpolar estos valores. No se guardan secretos en el repositorio.
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `JWT_SECRET` | Sí | Secreto de firma de al menos 32 caracteres; `docker compose` se detiene con un mensaje claro si falta y la aplicación valida longitud y valores de ejemplo al arrancar |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | Credenciales y base de PostgreSQL (por defecto `bagtrack`, solo para desarrollo; cámbialas en un servidor real) |
+| `JWT_EXPIRE_MINUTES` | No | Vigencia del token (por defecto 60) |
+| `SMTP_FROM` | No | Remitente de los correos simulados |
+
+Dentro de Compose, `DATABASE_URL` se construye con `POSTGRES_*` apuntando al host `db` y `SMTP_HOST` se fija en `mailhog` (puerto 1025); los valores de `DATABASE_URL` y `SMTP_HOST` de `.env` solo aplican a la ejecución local sin contenedor y no se usan en el servicio `app`. Si la contraseña de PostgreSQL contiene caracteres reservados de URL, debe codificarse como porcentaje o evitarse. Genera el secreto con:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+### Uso
+
+```bash
+docker compose build                       # construye la imagen de la aplicación
+docker compose up -d                       # levanta app, db y mailhog y aplica migraciones
+docker compose ps                          # app y db deben aparecer como "healthy"
+docker compose exec app python -m app.seed # carga los datos simulados (RF-11)
+docker compose logs -f app                 # registros de la aplicación
+docker compose down                        # detiene los servicios (el volumen se conserva; -v lo borra)
+```
+
+URLs: aplicación y documentación de la API en `http://localhost:8000` (`/health`, `/docs`) y correos simulados en `http://localhost:8025`. El seed crea usuarios con una contraseña pública de demostración; no lo ejecutes en un entorno real.
+
+### Exposición de puertos
+
+`db` (5432) y `mailhog` (1025 y 8025) se publican solo en `127.0.0.1`. El servicio `app` publica el puerto 8000 en `0.0.0.0` para que el servidor de despliegue sea accesible desde la red; restringe el acceso con el cortafuegos del servidor (por ejemplo, `ufw`) o un proxy inverso con TLS. La aplicación no incluye TLS ni limitación de intentos de inicio de sesión (riesgo aceptado en ADR-0002; mejora futura en el issue #59).
 
 ## Datos simulados (seed, RF-11)
 
