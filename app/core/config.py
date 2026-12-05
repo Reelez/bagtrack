@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="", repr=False)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
+    # Simulated mail (MailHog) defaults for local development.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "no-reply@bagtrack.local"
 
 
 @lru_cache

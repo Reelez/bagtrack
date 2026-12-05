@@ -45,7 +45,57 @@ bandit -r app                          # seguridad
 pytest --cov=app --cov-report=term-missing
 ```
 
-Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue con Docker Compose se documentará en las fases de infraestructura.
+Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue completo con Docker Compose (servicio `app` y Dockerfile) se documentará en la Fase 7.
+
+## Correo simulado (MailHog) y PostgreSQL local
+
+`docker-compose.yml` define dos servicios de apoyo para desarrollo local (decisión en `docs/adr/ADR-0004-mailhog-simulated-email.md`):
+
+| Servicio | Puertos | Uso |
+|---|---|---|
+| `mailhog` | 1025 (SMTP), 8025 (interfaz web) | Recibe los correos de notificación sin enviarlos a nadie |
+| `db` | 5432 | PostgreSQL 16 con volumen `bagtrack_pgdata` y healthcheck (`pg_isready`) |
+
+```bash
+docker compose up -d mailhog db   # levanta los servicios
+docker compose ps                 # db debe aparecer como "healthy"
+docker compose down               # detiene (el volumen se conserva; usar -v para borrarlo)
+```
+
+Variables de entorno (valores por defecto aptos solo para desarrollo local; definirlas en `.env`, que no se versiona, y reflejarlas en `.env.example`):
+
+| Variable | Defecto | Descripción |
+|---|---|---|
+| `SMTP_HOST` | `localhost` | Host SMTP; dentro de Compose será `mailhog` |
+| `SMTP_PORT` | `1025` | Puerto SMTP de MailHog |
+| `SMTP_FROM` | `no-reply@bagtrack.local` | Remitente de las notificaciones |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `bagtrack` | Credenciales del contenedor `db`; cambiar fuera de desarrollo |
+
+Con la base local, `DATABASE_URL=postgresql+psycopg://bagtrack:bagtrack@localhost:5432/bagtrack`.
+
+### Verificación manual del correo
+
+El envío desde la aplicación se implementa en el issue #12 (RF-09). Mientras tanto, se puede comprobar que MailHog recibe correo:
+
+1. `docker compose up -d mailhog`.
+2. Enviar un mensaje de prueba por SMTP:
+
+   ```bash
+   python - <<'EOF'
+   import smtplib
+   from email.message import EmailMessage
+
+   msg = EmailMessage()
+   msg["From"], msg["To"], msg["Subject"] = "no-reply@bagtrack.local", "pasajero@example.test", "Prueba"
+   msg.set_content("Correo de prueba")
+   with smtplib.SMTP("localhost", 1025, timeout=2) as smtp:
+       smtp.send_message(msg)
+   EOF
+   ```
+
+3. Abrir http://localhost:8025 y confirmar que el mensaje aparece en la bandeja.
+
+Nota: ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración usa `SMTP_HOST` y `SMTP_PORT` (nombres del issue #19). El issue #12 debe usar los nombres de `app/core/config.py`.
 
 ## Endpoints disponibles
 
