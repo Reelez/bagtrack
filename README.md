@@ -4,7 +4,7 @@ Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarr
 
 ## Estado
 
-Fases 0 a 2 completadas (preparación, descubrimiento y arquitectura). Fase 3 en curso: base técnica del backend (FastAPI, modelos SQLAlchemy y migraciones Alembic). Autenticación y maletas (RF-01 a RF-04) están implementadas; reclamos, notificaciones y panel llegan en los issues siguientes (ver `docs/specs/PRD.md`, sección 11).
+El backend (API `/api/v1`, notificaciones, panel y datos simulados) está implementado. Fase 5 en curso: interfaz web (ver `docs/specs/PRD.md`, sección 11); ya están las pantallas del pasajero.
 
 ## Documentación
 
@@ -117,6 +117,23 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 | `passenger` | `ana@example.com`, `luis@example.com`, `marta@example.com`, `carlos@example.com` | `Demo12345` |
 
 El valor está definido en la constante `DEMO_PASSWORD` de `app/seed.py`. Con `--reset` se conservan los usuarios y vuelos existentes y los datos que no pertenecen al seed.
+
+## Interfaz web
+
+La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Con la aplicación en marcha (`uvicorn app.main:app --reload`) y los datos del seed cargados, abre http://localhost:8000/ (redirige a `/login`) e inicia sesión con uno de los usuarios de demostración. Cada rol llega a su pantalla de inicio:
+
+| Rol | Pantalla de inicio | Usuario de demostración |
+|---|---|---|
+| `passenger` | `/passenger/bags` | `ana@example.com` |
+
+Pantallas del pasajero: inicio de sesión (`/login`), registro (`/register`), mis maletas con historial de estados (`/passenger/bags`), presentar un reclamo (`/passenger/claims/new?bag_id=<id>`), mis reclamos (`/passenger/claims`) y notificaciones (`/notifications`). El registro público crea siempre pasajeros.
+
+Notas técnicas:
+
+- Los archivos estáticos están en `app/static/` (`/static/...`); las páginas HTML son cascarones sin datos, servidos por `app/routers/pages.py` y excluidos del esquema OpenAPI. Los datos llegan solo desde `/api/v1`.
+- El token JWT se guarda en `sessionStorage` (la sesión termina al cerrar la pestaña); un 401 limpia la sesión y vuelve al login.
+- Todo texto que viene de la API se inserta con `textContent`; una prueba impide patrones de inyección de HTML en los módulos JavaScript.
+- Node.js es opcional: si está instalado, `pytest` ejecuta además las pruebas de las funciones puras de JavaScript (`tests/js/helpers.test.mjs`).
 
 ## Endpoints disponibles
 
