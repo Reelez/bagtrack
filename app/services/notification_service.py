@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from app.models import Bag, BagEvent, Notification
+from app.models import Bag, BagEvent, Claim, Notification
 from app.repositories import notification_repository
 
 
@@ -18,5 +18,22 @@ def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notific
                 f"'{event.status}' (ubicación: {event.location})."
             ),
             related_bag_id=bag.id,
+        ),
+    )
+
+
+def notify_claim_created(db: Session, claim: Claim, bag: Bag) -> Notification:
+    """Create exactly one notification for the claimant about a new claim."""
+    return notification_repository.add(
+        db,
+        Notification(
+            user_id=claim.claimant_id,
+            subject=f"Reclamo registrado para la maleta {bag.tag_code}",
+            body=(
+                f"Tu reclamo #{claim.id} ({claim.type}) sobre la maleta "
+                f"{bag.tag_code} fue registrado con estado '{claim.status}'."
+            ),
+            related_bag_id=bag.id,
+            related_claim_id=claim.id,
         ),
     )

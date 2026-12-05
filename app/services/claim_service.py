@@ -1,0 +1,59 @@
+"""Claim creation (RF-05; BR-04, BR-05, BR-06, BR-09)."""
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import BusinessRuleError, ConflictError
+from app.models import Bag, Claim, User
+from app.models.enums import BagStatus, ClaimStatus, ClaimType
+from app.repositories import claim_repository
+from app.schemas.claim import ClaimCreate
+from app.services import bag_service, notification_service
+
+_OPEN_CLAIM_EXISTS = "The bag already has an open claim"
+
+_ALWAYS_ELIGIBLE = frozenset({BagStatus.RETRASADO, BagStatus.EXTRAVIADO})
+_DAMAGE_ELIGIBLE = frozenset({BagStatus.LLEGADO, BagStatus.ENTREGADO})
+
+
+def is_eligible_for_claim(bag_status: BagStatus | str, claim_type: ClaimType) -> bool:
+    """BR-05: bag `retrasado`/`extraviado`, or damage on `llegado`/`entregado`."""
+    current = BagStatus(bag_status)
+    if current in _ALWAYS_ELIGIBLE:
+        return True
+    return claim_type == ClaimType.DANADA and current in _DAMAGE_ELIGIBLE
+
+
+def create_claim(db: Session, claimant: User, data: ClaimCreate) -> Claim:
+    """Create an `abierto` claim on an own bag and notify the claimant (BR-09).
+
+    Check order follows api.md: 404 (missing or not owned, BR-04), 422 (BR-05),
+    409 (BR-06). The claim and its notification are committed together.
+    """
+    bag: Bag = bag_service.get_visible_bag(db, claimant, data.bag_id)
+    if not is_eligible_for_claim(bag.status, data.type):
+        raise BusinessRuleError(
+            f"A '{data.type.value}' claim is not allowed "
+            f"while the bag is '{bag.status}'"
+        )
+    if claim_repository.get_open_for_bag(db, bag.id) is not None:
+        raise ConflictError(_OPEN_CLAIM_EXISTS)
+
+    try:
+        claim = claim_repository.add(
+            db,
+            Claim(
+                bag_id=bag.id,
+                claimant_id=claimant.id,
+                type=data.type.value,
+                description=data.description,
+                status=ClaimStatus.ABIERTO.value,
+            ),
+        )
+        notification_service.notify_claim_created(db, claim, bag)
+        db.commit()
+    except IntegrityError as exc:  # concurrent request hit the BR-06 partial index
+        db.rollback()
+        raise ConflictError(_OPEN_CLAIM_EXISTS) from exc
+    db.refresh(claim)
+    return claim

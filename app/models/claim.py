@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     CheckConstraint,
@@ -10,12 +10,14 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.models.bag import Bag
 from app.models.base import Base
 from app.models.enums import (
     CLOSED_CLAIM_STATUSES,
     OPEN_CLAIM_STATUSES,
+    OVERDUE_AFTER,
     ClaimStatus,
     ClaimType,
     sql_in_list,
@@ -63,3 +65,22 @@ class Claim(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    bag: Mapped[Bag] = relationship(lazy="joined")
+
+    @property
+    def bag_tag_code(self) -> str:
+        return self.bag.tag_code
+
+    def is_overdue_at(self, now: datetime) -> bool:
+        """BR-08: not final and open for more than 48 hours at `now` (UTC)."""
+        if self.status not in {s.value for s in OPEN_CLAIM_STATUSES}:
+            return False
+        created = self.created_at
+        if created.tzinfo is None:  # SQLite returns naive datetimes
+            created = created.replace(tzinfo=UTC)
+        return now - created > OVERDUE_AFTER
+
+    @property
+    def is_overdue(self) -> bool:
+        return self.is_overdue_at(datetime.now(UTC))
