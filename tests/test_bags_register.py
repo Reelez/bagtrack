@@ -214,3 +214,28 @@ def test_unique_violation_race_maps_to_409(
     response = client.post(URL, json=_payload(), headers=headers)
     assert response.status_code == 409
     assert db.query(Bag).count() == 1
+
+
+def test_flight_number_is_trimmed_and_upper_cased(
+    client: TestClient, db: Session, setup, auth_headers
+) -> None:
+    _, agent, _, _ = setup
+    response = client.post(
+        URL, json=_payload(flight_number="  cm123 "), headers=auth_headers(agent)
+    )
+    assert response.status_code == 201
+    assert response.json()["flight"]["number"] == "CM123"
+
+
+def test_service_enforces_tag_code_format_without_the_schema(
+    db: Session, setup
+) -> None:
+    from app.core.exceptions import BusinessRuleError
+    from app.schemas.bag import BagCreate
+    from app.services import bag_service
+
+    _, agent, _, _ = setup
+    data = BagCreate.model_construct(**_payload(tag_code="BT-ABCDEF"))
+    with pytest.raises(BusinessRuleError):
+        bag_service.register_bag(db, agent, data)
+    assert db.query(Bag).count() == 0

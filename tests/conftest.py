@@ -3,7 +3,7 @@
 import os
 
 # Settings must be defined before the application modules are imported.
-os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production")
+os.environ["JWT_SECRET"] = "test-only-secret-not-for-production-0123456789"
 os.environ["DATABASE_URL"] = "sqlite://"
 
 from collections.abc import Iterator  # noqa: E402

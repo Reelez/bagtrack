@@ -90,3 +90,10 @@ Registro de interacciones relevantes con agentes de IA. Una entrada por interacc
 - Resultado: `.github/workflows/ci.yml` en un único job sobre Python 3.12 con caché de pip; los mismos comandos se verificaron en local (424 pruebas, cobertura 99,65%, ruff y bandit sin hallazgos, migración aplicada en SQLite); README y CHANGELOG actualizados. El resultado del run en GitHub se registra en el PR del issue #25.
 - Revisión humana: el director autorizó la ejecución continua de las fases 2 a 8 el 2026-12-05 y delegó la aprobación; la revisión del `code-reviewer` queda pendiente.
 - Aprendizaje: Alembic lee `DATABASE_URL` desde la configuración de la aplicación, de modo que la prueba de humo en SQLite solo requiere esa variable; instalar Node en el runner hace que las pruebas condicionales de JavaScript se ejecuten sin un job adicional.
+
+## 2026-12-05 · Fase 6 · agente: backend-dev
+- Objetivo: remediar los hallazgos de la revisión de código del issue #26.
+- Prompt/instrucción (resumen): corregir I-1, I-2, M-2, M-3, M-5 y M-7 con pruebas; registrar I-3 y N-4 como riesgos aceptados en ADR-0002; abrir issues futuros para M-1, M-4, M-6, M-8 y la limitación de intentos de login; sin tocar `.env.example`.
+- Resultado: validación del secreto JWT y algoritmo `Literal["HS256"]` en `Settings` (con pruebas en `tests/test_config.py`), dependencias saneadas, BR-01 en el servicio, normalización de `flight_number`, protección del `commit` de `sent_at`, puertos de compose en `127.0.0.1`, issues #55 a #59. Verificación local: ruff, bandit y pytest en verde. Comentario del revisor: https://github.com/Reelez/bagtrack/issues/26#issuecomment-7447777550
+- Revisión humana: el director autorizó la ejecución continua de las fases 2 a 8 el 2026-12-05 y delegó la aprobación. Pendiente: actualizar `.env.example` (regla de denegación), con un valor que se detecte como inválido y un comentario sobre cómo generar el secreto.
+- Aprendizaje: `validate_default=True` es necesario para que un validador de pydantic rechace también el valor por defecto vacío; compartir una sola constante de patrón entre esquema y servicio evita que BR-01 diverja.

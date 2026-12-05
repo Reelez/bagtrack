@@ -93,6 +93,13 @@ def deliver(db: Session, notification: Notification) -> bool:
     except Exception:  # SMTP, DNS, encoding or lookup errors must not reach the client
         logger.exception("Failed to send notification %s by SMTP", notification.id)
         return False
-    notification.sent_at = datetime.now(UTC)
-    db.commit()
+    try:
+        notification.sent_at = datetime.now(UTC)
+        db.commit()
+    except (
+        Exception
+    ):  # the business change is already committed: never turn it into a 500
+        db.rollback()
+        logger.exception("Failed to stamp sent_at for notification %s", notification.id)
+        return False
     return True

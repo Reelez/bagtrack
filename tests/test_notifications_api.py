@@ -347,3 +347,24 @@ def test_get_notifications_invalid_pagination_returns_422(
 
 def test_get_notifications_without_token_returns_401(client: TestClient) -> None:
     assert client.get(URL).status_code == 401
+
+
+def test_deliver_survives_a_failing_sent_at_commit(
+    db: Session, outbox, make_user, make_bag, monkeypatch, caplog
+) -> None:
+    from app.services import notification_service
+
+    owner = make_user("passenger")
+    bag = make_bag(owner)
+    notification = Notification(
+        user_id=owner.id, subject="s", body="b", related_bag_id=bag.id
+    )
+    db.add(notification)
+    db.commit()
+
+    def _boom() -> None:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(db, "commit", _boom)
+    assert notification_service.deliver(db, notification) is False
+    assert "Failed to stamp sent_at" in caplog.text
