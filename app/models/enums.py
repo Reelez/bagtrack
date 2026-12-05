@@ -1,5 +1,6 @@
 """Enumerations stored as VARCHAR with CHECK constraints (ADR-0007)."""
 
+from datetime import timedelta
 from enum import StrEnum
 
 
@@ -33,6 +34,8 @@ class ClaimStatus(StrEnum):
 
 OPEN_CLAIM_STATUSES = (ClaimStatus.ABIERTO, ClaimStatus.EN_REVISION)
 CLOSED_CLAIM_STATUSES = (ClaimStatus.RESUELTO, ClaimStatus.RECHAZADO)
+# BR-08: a claim still open after this long is overdue.
+OVERDUE_AFTER = timedelta(hours=48)
 
 
 def sql_in_list(values) -> str:
