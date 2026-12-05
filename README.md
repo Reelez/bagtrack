@@ -115,3 +115,4 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | `GET /claims/{id}` | Detalle de un reclamo; 404 si es de otro pasajero (RF-06) |
 | `PATCH /claims/{id}/status` | Cambia el estado de un reclamo con comentario (obligatorio en `resuelto` y `rechazado`) y notifica al pasajero (agent, supervisor; RF-08) |
 | `GET /notifications` | Notificaciones del usuario autenticado, de la más reciente a la más antigua, con paginación (todos los roles; RF-09) |
+| `GET /dashboard` | Panel del supervisor: totales de maletas y reclamos por estado, reclamos abiertos y reclamos atrasados (más de 48 horas sin resolverse); 403 para `passenger` y `agent` (supervisor; RF-10) |
