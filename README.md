@@ -111,3 +111,5 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | `GET /bags/{id}` | Detalle de una maleta; 404 si es de otro pasajero (RF-04) |
 | `GET /bags/{id}/events` | Historial de estados en orden cronológico (RF-04) |
 | `POST /claims` | Crea un reclamo sobre una maleta propia y notifica al pasajero (passenger; RF-05) |
+| `GET /claims` | Lista reclamos: los propios (passenger) o todos (agent, supervisor), con paginación (RF-06) |
+| `GET /claims/{id}` | Detalle de un reclamo; 404 si es de otro pasajero (RF-06) |
