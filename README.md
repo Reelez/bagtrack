@@ -4,7 +4,7 @@ Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarr
 
 ## Estado
 
-Fase 0 (Preparación) completada: estructura del repositorio, subagentes, skills, MCP, plantillas y documentación base. El código de la aplicación comienza en las fases siguientes (ver `docs/specs/PRD.md`, sección 11).
+Fases 0 a 2 completadas (preparación, descubrimiento y arquitectura). Fase 3 en curso: base técnica del backend (FastAPI, modelos SQLAlchemy y migraciones Alembic). Los endpoints de negocio llegan en los issues siguientes (ver `docs/specs/PRD.md`, sección 11).
 
 ## Documentación
 
@@ -30,4 +30,19 @@ Nunca guardes el token en el repositorio. La variable aparece vacía en `.env.ex
 
 ## Instalación, ejecución y pruebas
 
-Se documentarán cuando existan el código y el entorno de ejecución (Fases 3 a 7).
+Requiere Python 3.12. Las variables de entorno se definen en `.env` (copiar desde `.env.example`; al menos `DATABASE_URL` y `JWT_SECRET`).
+
+```bash
+python -m venv .venv
+source .venv/bin/activate              # Windows: .venv/Scripts/activate
+pip install -r requirements-dev.txt
+
+alembic upgrade head                   # aplica las migraciones
+uvicorn app.main:app --reload          # API en http://localhost:8000 (GET /health)
+
+ruff check . && ruff format --check .  # calidad
+bandit -r app                          # seguridad
+pytest --cov=app --cov-report=term-missing
+```
+
+Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue con Docker Compose se documentará en las fases de infraestructura.
