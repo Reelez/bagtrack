@@ -26,6 +26,7 @@ EXPECTED_ROUTES = {
     "/staff/bags/view",
     "/staff/claims",
     "/staff/claims/view",
+    "/supervisor/dashboard",
 }
 
 
@@ -204,3 +205,18 @@ def test_form_payload_fields_match_api_schemas() -> None:
         source = (JS_DIR / filename).read_text(encoding="utf-8")
         for name in schema.model_fields:
             assert name in source, (filename, name)
+
+
+def test_dashboard_script_reads_keys_the_api_returns(
+    client: TestClient, make_user, auth_headers
+) -> None:
+    """The dashboard module only uses keys present in GET /dashboard."""
+    supervisor = make_user("supervisor")
+    body = client.get("/api/v1/dashboard", headers=auth_headers(supervisor)).json()
+    source = (JS_DIR / "supervisor" / "dashboard.js").read_text(encoding="utf-8")
+    for key in ("bags_by_status", "claims_by_status", "open_claims", "overdue_claims"):
+        assert key in body and key in source
+    for key in ("count", "items"):
+        assert key in body["overdue_claims"] and key in source
+    for key in ("hours_open", "bag_tag_code", "generated_at"):
+        assert key in source
