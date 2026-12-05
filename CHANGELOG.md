@@ -7,6 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- Pipeline de integración continua (Fase 6, issue #25): `.github/workflows/ci.yml` con ruff, bandit, pytest con cobertura mínima del 80%, pruebas de ayudantes JavaScript con Node y prueba de humo de Alembic sobre SQLite; insignia de estado en el README.
 - Panel del supervisor en la interfaz web (Fase 5, issue #22): tarjetas de reclamos abiertos y atrasados, total de maletas, distribuciones por estado y tabla de reclamos atrasados; acceso denegado para quien no es supervisor (RF-10, BR-08).
 - Interfaz web del personal (Fase 5, issue #21): lista y registro de maletas, cambio de estado con ubicación y nota, lista de reclamos con filtros y cambio de estado con comentario; opciones restringidas según BR-03 y ADR-0006. Pruebas de contrato entre las enumeraciones del frontend y las del backend.
 - Interfaz web del pasajero (Fase 5, issue #20): base común (`app/static/`, rutas de página en `app/routers/pages.py`, cliente de API, sesión en `sessionStorage`, hoja de estilos accesible), inicio de sesión, registro, mis maletas con historial, reclamo, mis reclamos y notificaciones.

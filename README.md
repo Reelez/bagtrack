@@ -1,5 +1,7 @@
 # BagTrack
 
+[![CI](https://github.com/Reelez/bagtrack/actions/workflows/ci.yml/badge.svg)](https://github.com/Reelez/bagtrack/actions/workflows/ci.yml)
+
 Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarrollada con agentes de IA en todo el ciclo de desarrollo. Proyecto final de Tópicos Especiales II (1GS-241), UTP. MVP con datos simulados.
 
 ## Estado
@@ -46,6 +48,17 @@ pytest --cov=app --cov-report=term-missing
 ```
 
 Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue completo con Docker Compose (servicio `app` y Dockerfile) se documentará en la Fase 7.
+
+## Integración continua (CI)
+
+El workflow `.github/workflows/ci.yml` se ejecuta en cada `push` y en cada Pull Request hacia `develop` y `main`, con permisos mínimos (`contents: read`) y sin secretos del repositorio. Usa Python 3.12 con caché de `pip` y, en un único job, ejecuta en orden:
+
+1. `ruff check .` y `ruff format --check .`.
+2. `bandit -r app`.
+3. `pytest --cov=app --cov-report=term-missing --cov-fail-under=80`: falla si la cobertura baja del 80%. Node.js 20 está instalado para que pytest ejecute también las pruebas de los ayudantes de JavaScript (`tests/js`), que fuera de CI se omiten si Node no está disponible.
+4. `alembic upgrade head` sobre SQLite como prueba de humo de las migraciones.
+
+Las pruebas usan SQLite en memoria; el único valor de entorno definido es un `JWT_SECRET` ficticio solo para CI. Para reproducir el pipeline en local, ejecuta los mismos comandos de la sección anterior.
 
 ## Correo simulado (MailHog) y PostgreSQL local
 
