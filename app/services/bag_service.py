@@ -1,5 +1,7 @@
 """Bag registration, status changes and queries (RF-02 to RF-04; BR-01 to BR-04)."""
 
+import re
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -7,15 +9,18 @@ from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import Bag, BagEvent, User
 from app.models.enums import BagStatus, UserRole
 from app.repositories import bag_repository, flight_repository, user_repository
-from app.schemas.bag import BagCreate, BagEventCreate
+from app.schemas.bag import TAG_CODE_PATTERN, BagCreate, BagEventCreate
 from app.services import notification_service
 from app.services.bag_state import can_transition
 
 _TAG_CODE_EXISTS = "A bag with this tag_code already exists"
+_TAG_CODE_RE = re.compile(TAG_CODE_PATTERN)
 
 
 def register_bag(db: Session, actor: User, data: BagCreate) -> Bag:
     """Register a bag in `registrado` state and write its first history event."""
+    if not _TAG_CODE_RE.fullmatch(data.tag_code):  # BR-01, also outside the schema
+        raise BusinessRuleError("tag_code must match BT-NNNNNN (six digits)")
     owner = user_repository.get_by_email(db, data.owner_email.lower())
     if owner is None:
         raise NotFoundError("Owner not found")
