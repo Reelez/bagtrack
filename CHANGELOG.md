@@ -16,6 +16,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- Puerta de calidad de la Fase 6 (issues #27 y #24): prueba de contrato que compara el OpenAPI real con `docs/specs/api.md`, verificación automática de la trazabilidad CA-01 a CA-10, pruebas de rendimiento (mediana menor que 500 ms sobre datos de `app.seed`) e informe `docs/quality-report.md`.
 - Mejoras futuras derivadas de la revisión (Fase 8): marcar notificaciones como leídas (#55), cabeceras de seguridad y CSP (#56), pruebas de concurrencia en PostgreSQL (#57), límite o paginación del panel (#58) y limitación de intentos de login (#59).
 
 - Pipeline de integración continua (Fase 6, issue #25): `.github/workflows/ci.yml` con ruff, bandit, pytest con cobertura mínima del 80%, pruebas de ayudantes JavaScript con Node y prueba de humo de Alembic sobre SQLite; insignia de estado en el README.

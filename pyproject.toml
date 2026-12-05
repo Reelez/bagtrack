@@ -22,6 +22,9 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "performance: response time check against the 500 ms bound (runs in the normal suite)",
+]
 
 [tool.coverage.run]
 source = ["app"]
