@@ -1,4 +1,6 @@
-"""Claim creation and queries (RF-05, RF-06; BR-04, BR-05, BR-06, BR-09)."""
+"""Claims: creation, queries and status changes (RF-05 to RF-08; BR-04 to BR-10)."""
+
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -7,8 +9,8 @@ from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import Bag, Claim, User
 from app.models.enums import BagStatus, ClaimStatus, ClaimType, UserRole
 from app.repositories import claim_repository
-from app.schemas.claim import ClaimCreate
-from app.services import bag_service, notification_service
+from app.schemas.claim import ClaimCreate, ClaimStatusUpdate
+from app.services import bag_service, claim_state, notification_service
 
 _OPEN_CLAIM_EXISTS = "The bag already has an open claim"
 
@@ -89,4 +91,35 @@ def get_visible_claim(db: Session, user: User, claim_id: int) -> Claim:
         user.role == UserRole.PASSENGER.value and claim.claimant_id != user.id
     ):
         raise NotFoundError("Claim not found")
+    return claim
+
+
+def change_status(
+    db: Session, actor: User, claim_id: int, data: ClaimStatusUpdate
+) -> Claim:
+    """Apply an ADR-0006 transition, record the comment and notify (BR-07, BR-09).
+
+    Check order follows api.md: 404, 422 (missing comment), 409 (transition). The
+    change and its notification are committed in one transaction (CA-07).
+    """
+    claim = claim_repository.get_for_update(db, claim_id)
+    if claim is None:
+        raise NotFoundError("Claim not found")
+    comment = data.comment.strip() if data.comment else ""
+    if claim_state.requires_comment(data.status) and not comment:
+        raise BusinessRuleError(
+            f"A comment is required to set the claim to '{data.status.value}'"
+        )
+    if not claim_state.can_transition(claim.status, data.status):
+        raise ConflictError(
+            f"Transition from '{claim.status}' to '{data.status.value}' is not allowed"
+        )
+    claim.status = data.status.value
+    if comment:
+        claim.resolution_note = comment
+    if claim_state.requires_comment(data.status):
+        claim.resolved_at = datetime.now(UTC)
+    notification_service.notify_claim_status_changed(db, claim, claim.bag)
+    db.commit()
+    db.refresh(claim)
     return claim

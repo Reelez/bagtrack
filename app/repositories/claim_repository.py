@@ -36,6 +36,11 @@ def list_claims(
     return list(db.scalars(query.limit(limit).offset(offset)))
 
 
+def get_for_update(db: Session, claim_id: int) -> Claim | None:
+    """Load a claim with a row lock (no-op on SQLite) to serialize status changes."""
+    return db.scalar(select(Claim).where(Claim.id == claim_id).with_for_update())
+
+
 def get_open_for_bag(db: Session, bag_id: int) -> Claim | None:
     """Return the open claim (`abierto` or `en_revision`) of a bag, if any (BR-06)."""
     open_values = [status.value for status in OPEN_CLAIM_STATUSES]

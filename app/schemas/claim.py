@@ -1,8 +1,8 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models.enums import ClaimType
+from app.models.enums import ClaimStatus, ClaimType
 from app.schemas.common import UtcDatetime
 
 # Trimmed, non-blank text (matches the `length(trim(description)) > 0` CHECK).
@@ -31,3 +31,9 @@ class ClaimOut(BaseModel):
     created_at: UtcDatetime
     resolved_at: UtcDatetime | None
     is_overdue: bool
+
+
+class ClaimStatusUpdate(BaseModel):
+    status: ClaimStatus
+    # Required for `resuelto` and `rechazado` (BR-07); enforced in the service.
+    comment: str | None = Field(default=None, max_length=1000)

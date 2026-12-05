@@ -37,3 +37,23 @@ def notify_claim_created(db: Session, claim: Claim, bag: Bag) -> Notification:
             related_claim_id=claim.id,
         ),
     )
+
+
+def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notification:
+    """Create exactly one notification for the claimant about a claim status change."""
+    body = (
+        f"El estado de tu reclamo #{claim.id} sobre la maleta {bag.tag_code} "
+        f"cambió a '{claim.status}'."
+    )
+    if claim.resolution_note:
+        body += f" Comentario: {claim.resolution_note}"
+    return notification_repository.add(
+        db,
+        Notification(
+            user_id=claim.claimant_id,
+            subject=f"Actualización de tu reclamo #{claim.id}",
+            body=body,
+            related_bag_id=bag.id,
+            related_claim_id=claim.id,
+        ),
+    )
