@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import User
+from app.models.enums import ClaimStatus, ClaimType
 from app.routers.dependencies import get_current_user, require_passenger
 from app.routers.responses import CONFLICT, FORBIDDEN, NOT_FOUND, UNAUTHORIZED
 from app.schemas.claim import ClaimCreate, ClaimOut
@@ -34,13 +35,25 @@ def create_claim(
 
 @router.get("", response_model=list[ClaimOut], responses={**UNAUTHORIZED})
 def list_claims(
+    status_filter: ClaimStatus | None = Query(default=None, alias="status"),
+    type_filter: ClaimType | None = Query(default=None, alias="type"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ClaimOut]:
-    """Own claims for a passenger; every claim for agent and supervisor."""
-    claims = claim_service.list_claims(db, user, limit=limit, offset=offset)
+    """Own claims for a passenger; every claim for agent and supervisor.
+
+    Optional `status` and `type` filters combine with AND.
+    """
+    claims = claim_service.list_claims(
+        db,
+        user,
+        status=status_filter,
+        claim_type=type_filter,
+        limit=limit,
+        offset=offset,
+    )
     return [ClaimOut.model_validate(claim) for claim in claims]
 
 
