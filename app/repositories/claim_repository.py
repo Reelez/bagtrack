@@ -19,13 +19,19 @@ def list_claims(
     db: Session,
     *,
     claimant_id: int | None = None,
+    status: str | None = None,
+    claim_type: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Claim]:
-    """List claims newest first, optionally restricted to one claimant."""
+    """List claims newest first, optionally filtered by claimant, status and type."""
     query = select(Claim)
     if claimant_id is not None:
         query = query.where(Claim.claimant_id == claimant_id)
+    if status is not None:
+        query = query.where(Claim.status == status)
+    if claim_type is not None:
+        query = query.where(Claim.type == claim_type)
     query = query.order_by(Claim.created_at.desc(), Claim.id.desc())
     return list(db.scalars(query.limit(limit).offset(offset)))
 

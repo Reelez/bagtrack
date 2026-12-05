@@ -1,43 +1,9 @@
 """RF-06: passenger views own claims (BR-04). Staff visibility of all claims."""
 
-from datetime import UTC, datetime, timedelta
-
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-
-from app.models import Claim
 
 URL = "/api/v1/claims"
-
-
-@pytest.fixture
-def make_claim(db: Session, make_bag):
-    def _make(
-        passenger,
-        bag_status: str = "retrasado",
-        type_: str = "retrasada",
-        status: str = "abierto",
-        age_hours: float = 0,
-        **extra,
-    ) -> Claim:
-        bag = make_bag(passenger, status=bag_status)
-        closed = status in {"resuelto", "rechazado"}
-        claim = Claim(
-            bag_id=bag.id,
-            claimant_id=passenger.id,
-            type=type_,
-            description="Claim text",
-            status=status,
-            created_at=datetime.now(UTC) - timedelta(hours=age_hours),
-            resolved_at=datetime.now(UTC) if closed else None,
-            **extra,
-        )
-        db.add(claim)
-        db.commit()
-        return claim
-
-    return _make
 
 
 def test_passenger_lists_only_own_claims_newest_first(

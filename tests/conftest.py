@@ -155,3 +155,37 @@ def make_bag(db: Session, make_flight):
         return bag
 
     return _make
+
+
+@pytest.fixture
+def make_claim(db: Session, make_bag):
+    """Factory that persists a claim on a new bag of the passenger."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import Claim
+
+    def _make(
+        passenger,
+        bag_status: str = "retrasado",
+        type_: str = "retrasada",
+        status: str = "abierto",
+        age_hours: float = 0,
+        **extra,
+    ) -> Claim:
+        bag = make_bag(passenger, status=bag_status)
+        closed = status in {"resuelto", "rechazado"}
+        claim = Claim(
+            bag_id=bag.id,
+            claimant_id=passenger.id,
+            type=type_,
+            description="Claim text",
+            status=status,
+            created_at=datetime.now(UTC) - timedelta(hours=age_hours),
+            resolved_at=datetime.now(UTC) if closed else None,
+            **extra,
+        )
+        db.add(claim)
+        db.commit()
+        return claim
+
+    return _make

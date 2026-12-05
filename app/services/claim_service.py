@@ -60,12 +60,23 @@ def create_claim(db: Session, claimant: User, data: ClaimCreate) -> Claim:
 
 
 def list_claims(
-    db: Session, user: User, *, limit: int = 50, offset: int = 0
+    db: Session,
+    user: User,
+    *,
+    status: ClaimStatus | None = None,
+    claim_type: ClaimType | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[Claim]:
-    """Passengers see only their own claims (BR-04); staff see all."""
+    """Passengers see only their own claims (BR-04); staff see all (RF-07).
+
+    `status` and `claim_type` are optional and combine with AND.
+    """
     return claim_repository.list_claims(
         db,
         claimant_id=user.id if user.role == UserRole.PASSENGER.value else None,
+        status=status.value if status else None,
+        claim_type=claim_type.value if claim_type else None,
         limit=limit,
         offset=offset,
     )
