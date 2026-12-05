@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bagtrack}  # local dev default only
       POSTGRES_DB: ${POSTGRES_DB:-bagtrack}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - bagtrack_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,8 +24,8 @@ services:
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # web UI and HTTP API
+      - "127.0.0.1:1025:1025"  # SMTP
+      - "127.0.0.1:8025:8025"  # web UI and HTTP API
     restart: unless-stopped
 
   # app:  # TODO(#28): add once the Dockerfile exists.
