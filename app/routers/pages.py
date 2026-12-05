@@ -24,6 +24,11 @@ PAGE_FILES: dict[str, str] = {
     "/passenger/claims/new": "passenger/claim-new.html",
     "/passenger/claims": "passenger/claims.html",
     "/passenger/claims/view": "passenger/claim-detail.html",
+    "/staff/bags": "staff/bags.html",
+    "/staff/bags/new": "staff/bag-new.html",
+    "/staff/bags/view": "staff/bag-detail.html",
+    "/staff/claims": "staff/claims.html",
+    "/staff/claims/view": "staff/claim-detail.html",
 }
 
 router = APIRouter(include_in_schema=False)
