@@ -1,9 +1,19 @@
 from datetime import date
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app.models.enums import BagStatus
 from app.schemas.common import UtcDatetime
+
+# Trimmed, non-blank text (matches the `length(trim(...)) > 0` CHECK constraints).
+Location = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+Description = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+]
 
 DEFAULT_LOCATION = "Mostrador de registro"
 
@@ -36,8 +46,26 @@ class BagCreate(BaseModel):
     owner_email: EmailStr
     flight_number: str = Field(min_length=1, max_length=10)
     departure_date: date | None = None
-    description: str = Field(min_length=1, max_length=255)
+    description: Description
     weight_kg: Decimal | None = Field(
         default=None, gt=0, max_digits=5, decimal_places=2
     )
-    location: str = Field(default=DEFAULT_LOCATION, min_length=1, max_length=120)
+    location: Location = DEFAULT_LOCATION
+
+
+class BagEventCreate(BaseModel):
+    status: BagStatus
+    location: Location
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BagEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    bag_id: int
+    status: str
+    location: str
+    note: str | None
+    created_by: int
+    created_at: UtcDatetime

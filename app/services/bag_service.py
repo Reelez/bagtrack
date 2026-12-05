@@ -1,4 +1,4 @@
-"""Bag registration (RF-02) with BR-01, BR-02 and BR-04 enforcement."""
+"""Bag registration (RF-02) and status changes (RF-03): BR-01 to BR-03, BR-09."""
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -7,7 +7,9 @@ from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import Bag, BagEvent, User
 from app.models.enums import BagStatus, UserRole
 from app.repositories import bag_repository, flight_repository, user_repository
-from app.schemas.bag import BagCreate
+from app.schemas.bag import BagCreate, BagEventCreate
+from app.services import notification_service
+from app.services.bag_state import can_transition
 
 _TAG_CODE_EXISTS = "A bag with this tag_code already exists"
 
@@ -54,3 +56,35 @@ def register_bag(db: Session, actor: User, data: BagCreate) -> Bag:
         raise ConflictError(_TAG_CODE_EXISTS) from exc
     db.refresh(bag)
     return bag
+
+
+def change_status(
+    db: Session, actor: User, bag_id: int, data: BagEventCreate
+) -> BagEvent:
+    """Apply a BR-03 transition: update status, add history event and notify (BR-09).
+
+    Everything happens in one transaction so the notification count always matches
+    the number of status changes (CA-07).
+    """
+    bag = bag_repository.get_for_update(db, bag_id)
+    if bag is None:
+        raise NotFoundError("Bag not found")
+    if not can_transition(bag.status, data.status):
+        raise ConflictError(
+            f"Transition from '{bag.status}' to '{data.status.value}' is not allowed"
+        )
+    bag.status = data.status.value
+    event = bag_repository.add_event(
+        db,
+        BagEvent(
+            bag_id=bag.id,
+            status=data.status.value,
+            location=data.location.strip(),
+            note=data.note,
+            created_by=actor.id,
+        ),
+    )
+    notification_service.notify_bag_status_changed(db, bag, event)
+    db.commit()
+    db.refresh(event)
+    return event
