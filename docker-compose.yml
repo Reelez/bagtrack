@@ -1,0 +1,42 @@
+# BagTrack local infrastructure: PostgreSQL and MailHog.
+# The `app` service is added in issue #28 (Dockerfile, Phase 7).
+# Values below are DEVELOPMENT DEFAULTS ONLY. Override them through the
+# environment or a local .env file; never commit real credentials.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bagtrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bagtrack}  # local dev default only
+      POSTGRES_DB: ${POSTGRES_DB:-bagtrack}
+    ports:
+      - "5432:5432"
+    volumes:
+      - bagtrack_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # web UI and HTTP API
+    restart: unless-stopped
+
+  # app:  # TODO(#28): add once the Dockerfile exists.
+  #   build: .
+  #   environment:
+  #     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bagtrack}:${POSTGRES_PASSWORD:-bagtrack}@db:5432/${POSTGRES_DB:-bagtrack}
+  #     SMTP_HOST: mailhog
+  #     SMTP_PORT: "1025"
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+
+volumes:
+  bagtrack_pgdata:
