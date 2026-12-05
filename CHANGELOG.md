@@ -5,7 +5,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Remediación de la revisión de código de la Fase 6 (issue #26): la configuración falla al arrancar si `JWT_SECRET` falta, es `change-me` o tiene menos de 32 caracteres y `JWT_ALGORITHM` queda fijado a `HS256` (I-2); se suben los mínimos de `python-jose` a 3.4 y se retiran `python-multipart` y `jinja2`, que no se usan (I-1, N-2); PostgreSQL y MailHog se publican solo en `127.0.0.1` (M-7).
+- Riesgos aceptados registrados en ADR-0002: sin limitación de intentos de login (I-3) y enumeración de correos por el 409 del registro (N-4).
+
+### Changed
+
+- BR-01 se valida también en `bag_service.register_bag` con el mismo patrón que el esquema (M-2); `flight_number` se normaliza con `strip` y mayúsculas (M-5); un fallo al confirmar `sent_at` tras el envío SMTP se registra y ya no produce un 500 (M-3).
+
 ### Added
+
+- Mejoras futuras derivadas de la revisión (Fase 8): marcar notificaciones como leídas (#55), cabeceras de seguridad y CSP (#56), pruebas de concurrencia en PostgreSQL (#57), límite o paginación del panel (#58) y limitación de intentos de login (#59).
 
 - Pipeline de integración continua (Fase 6, issue #25): `.github/workflows/ci.yml` con ruff, bandit, pytest con cobertura mínima del 80%, pruebas de ayudantes JavaScript con Node y prueba de humo de Alembic sobre SQLite; insignia de estado en el README.
 - Panel del supervisor en la interfaz web (Fase 5, issue #22): tarjetas de reclamos abiertos y atrasados, total de maletas, distribuciones por estado y tabla de reclamos atrasados; acceso denegado para quien no es supervisor (RF-10, BR-08).

@@ -32,7 +32,7 @@ Nunca guardes el token en el repositorio. La variable aparece vacía en `.env.ex
 
 ## Instalación, ejecución y pruebas
 
-Requiere Python 3.12. Las variables de entorno se definen en `.env` (copiar desde `.env.example`; al menos `DATABASE_URL` y `JWT_SECRET`).
+Requiere Python 3.12. Las variables de entorno se definen en `.env` (copiar desde `.env.example`; al menos `DATABASE_URL` y `JWT_SECRET`). La aplicación no arranca si `JWT_SECRET` falta, es el valor de ejemplo `change-me` o tiene menos de 32 caracteres; el algoritmo es siempre HS256. Genera un secreto con `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ```bash
 python -m venv .venv
@@ -58,7 +58,7 @@ El workflow `.github/workflows/ci.yml` se ejecuta en cada `push` y en cada Pull 
 3. `pytest --cov=app --cov-report=term-missing --cov-fail-under=80`: falla si la cobertura baja del 80%. Node.js 20 está instalado para que pytest ejecute también las pruebas de los ayudantes de JavaScript (`tests/js`), que fuera de CI se omiten si Node no está disponible.
 4. `alembic upgrade head` sobre SQLite como prueba de humo de las migraciones.
 
-Las pruebas usan SQLite en memoria; el único valor de entorno definido es un `JWT_SECRET` ficticio solo para CI. Para reproducir el pipeline en local, ejecuta los mismos comandos de la sección anterior.
+Las pruebas usan SQLite en memoria; el único valor de entorno definido es un `JWT_SECRET` ficticio de 40 o más caracteres, válido solo para CI. Para reproducir el pipeline en local, ejecuta los mismos comandos de la sección anterior.
 
 ## Correo simulado (MailHog) y PostgreSQL local
 
@@ -66,8 +66,8 @@ Las pruebas usan SQLite en memoria; el único valor de entorno definido es un `J
 
 | Servicio | Puertos | Uso |
 |---|---|---|
-| `mailhog` | 1025 (SMTP), 8025 (interfaz web) | Recibe los correos de notificación sin enviarlos a nadie |
-| `db` | 5432 | PostgreSQL 16 con volumen `bagtrack_pgdata` y healthcheck (`pg_isready`) |
+| `mailhog` | 1025 (SMTP), 8025 (interfaz web), solo en `127.0.0.1` | Recibe los correos de notificación sin enviarlos a nadie |
+| `db` | 5432, solo en `127.0.0.1` | PostgreSQL 16 con volumen `bagtrack_pgdata` y healthcheck (`pg_isready`) |
 
 ```bash
 docker compose up -d mailhog db   # levanta los servicios

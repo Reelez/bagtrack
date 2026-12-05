@@ -40,3 +40,11 @@ Para el acceso denegado por propiedad (un pasajero consulta la maleta de otro):
 - Las pruebas de CA-08 esperan 403 y las de CA-04 esperan 404.
 - No hay revocación de tokens; se mitiga con vigencia corta. Un refresh token queda fuera del MVP.
 - El frontend guarda el token en `localStorage` o memoria y lo envía en cada petición; el riesgo de XSS se mitiga escapando todo contenido dinámico.
+- La configuración falla al arrancar si `JWT_SECRET` está vacío, es el valor de ejemplo `change-me` o tiene menos de 32 caracteres, y `JWT_ALGORITHM` solo admite `HS256` (revisión de código, hallazgo I-2).
+
+## Riesgos aceptados
+
+Registrados tras la revisión de código de la Fase 6 (issue #26). No se incorporan al MVP porque el PRD no los exige; el primero tiene un issue futuro.
+
+- Fuerza bruta en `POST /auth/login` (hallazgo I-3): no hay limitación de intentos. El mensaje 401 uniforme evita la enumeración, pero no frena el adivinado de contraseñas de personal. Mitigación futura: contador por correo e IP con respuesta 429 (issue #59).
+- Enumeración de correos en `POST /auth/register` (hallazgo N-4): el 409 por correo duplicado revela si una cuenta existe. Está especificado en `docs/specs/api.md`, por lo que se acepta. Cualquier cambio requiere modificar primero la especificación.
