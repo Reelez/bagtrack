@@ -4,7 +4,7 @@ Aplicación web de seguimiento y reclamo de equipaje para una aerolínea, desarr
 
 ## Estado
 
-El backend (API `/api/v1`, notificaciones, panel y datos simulados) está implementado. Fase 5 en curso: interfaz web (ver `docs/specs/PRD.md`, sección 11); ya están las pantallas del pasajero y del personal.
+El backend (API `/api/v1`, notificaciones, panel y datos simulados) está implementado. Fase 5 en curso: interfaz web (ver `docs/specs/PRD.md`, sección 11); pasajero, personal y panel del supervisor implementados (pendiente de revisión).
 
 ## Documentación
 
@@ -126,10 +126,15 @@ La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; 
 |---|---|---|
 | `passenger` | `/passenger/bags` | `ana@example.com` |
 | `agent` | `/staff/bags` | `agent1@example.com` |
+| `supervisor` | `/supervisor/dashboard` | `supervisor@example.com` |
 
 Pantallas del pasajero: inicio de sesión (`/login`), registro (`/register`), mis maletas con historial de estados (`/passenger/bags`), presentar un reclamo (`/passenger/claims/new?bag_id=<id>`), mis reclamos (`/passenger/claims`) y notificaciones (`/notifications`). El registro público crea siempre pasajeros.
 
 Pantallas del personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/staff/bags`), registrar maleta (`/staff/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/staff/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/staff/claims`) y detalle de reclamo con cambio de estado y comentario (`/staff/claims/view?id=<id>`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
+
+Panel del supervisor (`/supervisor/dashboard`, RF-10): reclamos abiertos y atrasados, total de maletas, distribución de maletas y reclamos por estado, y tabla de reclamos atrasados enlazada a su detalle; el botón "Actualizar" vuelve a consultar `GET /dashboard`. Un agente que abre la ruta recibe el mensaje de acceso denegado (403 de la API); un pasajero es redirigido a su inicio.
+
+Contraseña de todos los usuarios de demostración: `Demo12345` (ver la sección de datos simulados). No hay navegador automatizado en las pruebas: la verificación visual es manual.
 
 Notas técnicas:
 
