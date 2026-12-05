@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.core.exceptions import (
@@ -12,7 +13,7 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
-from app.routers import auth, bags, claims, dashboard, health, notifications
+from app.routers import auth, bags, claims, dashboard, health, notifications, pages
 
 API_PREFIX = "/api/v1"
 
@@ -46,6 +47,8 @@ def create_app() -> FastAPI:
     app.include_router(claims.router, prefix=API_PREFIX)
     app.include_router(notifications.router, prefix=API_PREFIX)
     app.include_router(dashboard.router, prefix=API_PREFIX)
+    app.mount("/static", StaticFiles(directory=pages.STATIC_DIR), name="static")
+    app.include_router(pages.router)
     return app
 
 

@@ -1,0 +1,60 @@
+// Business rules mirrored from the API as visual aids only. The server is the
+// authority and always validates again (BR-03, BR-05, BR-06, ADR-0006).
+
+export const BAG_TRANSITIONS = {
+  registrado: ["en_transito"],
+  en_transito: ["llegado", "retrasado", "extraviado"],
+  retrasado: ["llegado", "extraviado"],
+  llegado: ["entregado"],
+  extraviado: ["llegado"],
+  entregado: [],
+};
+
+export const CLAIM_TRANSITIONS = {
+  abierto: ["en_revision", "resuelto", "rechazado"],
+  en_revision: ["resuelto", "rechazado"],
+  resuelto: [],
+  rechazado: [],
+};
+
+export const OPEN_CLAIM_STATUSES = ["abierto", "en_revision"];
+export const CLOSING_CLAIM_STATUSES = ["resuelto", "rechazado"];
+
+export const TAG_CODE_PATTERN = /^BT-[0-9]{6}$/;
+export const MAX_PASSWORD_BYTES = 72;
+
+/** Claim types offered for a bag status (BR-05); empty when not eligible. */
+export function claimTypesForBag(bagStatus) {
+  switch (bagStatus) {
+    case "retrasado":
+      return ["retrasada"];
+    case "extraviado":
+      return ["extraviada"];
+    case "llegado":
+    case "entregado":
+      return ["danada"];
+    default:
+      return [];
+  }
+}
+
+export function nextBagStatuses(status) {
+  return BAG_TRANSITIONS[status] || [];
+}
+
+export function nextClaimStatuses(status) {
+  return CLAIM_TRANSITIONS[status] || [];
+}
+
+export function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+export function byteLength(value) {
+  return new TextEncoder().encode(value).length;
+}
+
+/** Comment is required, and not blank, to close a claim (BR-07). */
+export function commentRequiredFor(claimStatus) {
+  return CLOSING_CLAIM_STATUSES.includes(claimStatus);
+}

@@ -7,6 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- Interfaz web del pasajero (Fase 5, issue #20): base común (`app/static/`, rutas de página en `app/routers/pages.py`, cliente de API, sesión en `sessionStorage`, hoja de estilos accesible), inicio de sesión, registro, mis maletas con historial, reclamo, mis reclamos y notificaciones.
 - Datos simulados (RF-11): `python -m app.seed` idempotente con usuarios de los tres roles, vuelos, maletas en todos los estados, reclamos (incluidos atrasados) y notificaciones; opción `--reset`. Contraseña de demostración documentada en el README.
 - Panel del supervisor (RF-10): `GET /dashboard` con totales por estado, reclamos abiertos y reclamos atrasados (BR-08); solo `supervisor`.
 - Reclamos (Fase 4): `POST /claims`, `GET /claims` con filtros `status` y `type`, `GET /claims/{id}` y `PATCH /claims/{id}/status` con la máquina de estados de ADR-0006 (RF-05 a RF-08).
