@@ -1,9 +1,19 @@
-"""Notification creation (BR-09). Callers own the transaction; nothing is committed."""
+"""Notifications (RF-09, BR-09, ADR-0004).
+
+The `notify_*` functions only add the row: callers own the transaction. `deliver`
+runs after the caller's commit and sends the SMTP message.
+"""
+
+import logging
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from app.models import Bag, BagEvent, Claim, Notification
-from app.repositories import notification_repository
+from app.models import Bag, BagEvent, Claim, Notification, User
+from app.repositories import notification_repository, user_repository
+from app.services import mailer
+
+logger = logging.getLogger(__name__)
 
 
 def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notification:
@@ -57,3 +67,32 @@ def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notifica
             related_claim_id=claim.id,
         ),
     )
+
+
+def list_for_user(
+    db: Session, user: User, *, limit: int = 50, offset: int = 0
+) -> list[Notification]:
+    """Return only the notifications of `user`, newest first."""
+    return notification_repository.list_for_user(
+        db, user.id, limit=limit, offset=offset
+    )
+
+
+def deliver(db: Session, notification: Notification) -> bool:
+    """Send an already committed notification by SMTP and stamp `sent_at`.
+
+    Must be called after the business transaction has been committed. A delivery
+    failure never propagates: it is logged and `sent_at` stays NULL so the status
+    change is not rolled back (ADR-0004). Returns True when the message was sent.
+    """
+    try:
+        recipient = user_repository.get_by_id(db, notification.user_id)
+        if recipient is None:
+            raise LookupError(f"recipient {notification.user_id} not found")
+        mailer.send_email(recipient.email, notification.subject, notification.body)
+    except Exception:  # SMTP, DNS, encoding or lookup errors must not reach the client
+        logger.exception("Failed to send notification %s by SMTP", notification.id)
+        return False
+    notification.sent_at = datetime.now(UTC)
+    db.commit()
+    return True

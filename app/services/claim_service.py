@@ -52,11 +52,12 @@ def create_claim(db: Session, claimant: User, data: ClaimCreate) -> Claim:
                 status=ClaimStatus.ABIERTO.value,
             ),
         )
-        notification_service.notify_claim_created(db, claim, bag)
+        notification = notification_service.notify_claim_created(db, claim, bag)
         db.commit()
     except IntegrityError as exc:  # concurrent request hit the BR-06 partial index
         db.rollback()
         raise ConflictError(_OPEN_CLAIM_EXISTS) from exc
+    notification_service.deliver(db, notification)
     db.refresh(claim)
     return claim
 
@@ -119,7 +120,10 @@ def change_status(
         claim.resolution_note = comment
     if claim_state.requires_comment(data.status):
         claim.resolved_at = datetime.now(UTC)
-    notification_service.notify_claim_status_changed(db, claim, claim.bag)
+    notification = notification_service.notify_claim_status_changed(
+        db, claim, claim.bag
+    )
     db.commit()
+    notification_service.deliver(db, notification)
     db.refresh(claim)
     return claim

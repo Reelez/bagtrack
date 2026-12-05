@@ -189,3 +189,20 @@ def make_claim(db: Session, make_bag):
         return claim
 
     return _make
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
+    """Replace the SMTP boundary so no test needs a live mail server.
+
+    Each sent message is recorded as a dict with `to`, `subject` and `body`.
+    """
+    from app.services import mailer
+
+    sent: list[dict[str, str]] = []
+
+    def _fake_send(to_address: str, subject: str, body: str) -> None:
+        sent.append({"to": to_address, "subject": subject, "body": body})
+
+    monkeypatch.setattr(mailer, "send_email", _fake_send)
+    return sent
