@@ -15,9 +15,13 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 import app.models  # noqa: E402,F401
+from app.core import security  # noqa: E402
 from app.core.database import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models.base import Base  # noqa: E402
+
+# Cheap bcrypt cost keeps the suite fast; production uses the passlib default.
+security._pwd_context.update(bcrypt__rounds=4)
 
 
 @pytest.fixture
@@ -124,5 +128,30 @@ def make_flight(db: Session):
         db.add(flight)
         db.commit()
         return flight
+
+    return _make
+
+
+@pytest.fixture
+def make_bag(db: Session, make_flight):
+    """Factory that persists a bag (with its flight) for a given owner."""
+    from app.models import Bag
+
+    counter = {"n": 0}
+
+    def _make(
+        owner, status: str = "registrado", flight=None, tag_code: str | None = None
+    ):
+        counter["n"] += 1
+        bag = Bag(
+            tag_code=tag_code or f"BT-{counter['n']:06d}",
+            owner_id=owner.id,
+            flight_id=(flight or make_flight(f"CM{counter['n']:03d}")).id,
+            description="Test suitcase",
+            status=status,
+        )
+        db.add(bag)
+        db.commit()
+        return bag
 
     return _make
