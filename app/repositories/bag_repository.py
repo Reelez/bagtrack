@@ -27,3 +27,34 @@ def add_event(db: Session, event: BagEvent) -> BagEvent:
     db.add(event)
     db.flush()
     return event
+
+
+def list_bags(
+    db: Session,
+    *,
+    owner_id: int | None = None,
+    status: str | None = None,
+    tag_code: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Bag]:
+    """List bags newest first, optionally filtered by owner, status or tag code."""
+    query = select(Bag)
+    if owner_id is not None:
+        query = query.where(Bag.owner_id == owner_id)
+    if status is not None:
+        query = query.where(Bag.status == status)
+    if tag_code is not None:
+        query = query.where(Bag.tag_code == tag_code)
+    query = query.order_by(Bag.created_at.desc(), Bag.id.desc())
+    return list(db.scalars(query.limit(limit).offset(offset)))
+
+
+def list_events(db: Session, bag_id: int) -> list[BagEvent]:
+    """Return the bag history in chronological order (id breaks timestamp ties)."""
+    query = (
+        select(BagEvent)
+        .where(BagEvent.bag_id == bag_id)
+        .order_by(BagEvent.created_at, BagEvent.id)
+    )
+    return list(db.scalars(query))
