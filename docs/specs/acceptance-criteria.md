@@ -12,6 +12,8 @@ Fuente: `docs/specs/PRD.md`, sección 9. Cada criterio debe implementarse como p
 | CA-06 | RF-08 | BR-07 | agent |
 | CA-07 | RF-03, RF-08, RF-09 | BR-09 | sistema |
 | CA-08 | RF-02, RF-10 | BR-10 | passenger |
+| CA-09 | RF-02 | BR-01 | agent |
+| CA-10 | RF-05 | BR-06 | passenger |
 
 ## CA-01 Creación de reclamo sobre maleta retrasada
 
@@ -43,7 +45,7 @@ Cubre: RF-03, BR-02, BR-03.
 - **Cuando** el pasajero A consulta la maleta del pasajero B
 - **Entonces** recibe error 404 o 403.
 
-Cubre: RF-04, BR-04.
+Cubre: RF-04, BR-04. Decisión de la Fase 2 (ADR-0002, supuesto aprobado por delegación del director): la respuesta es 404, para no revelar la existencia de la maleta.
 
 ## CA-05 Reclamo atrasado en el panel
 
@@ -75,13 +77,24 @@ Cubre: RF-03, RF-08, RF-09, BR-09.
 - **Cuando** intenta acceder a `/dashboard` o ejecutar `POST /bags`
 - **Entonces** el acceso es denegado.
 
-Cubre: RF-02, RF-10, BR-10. El código de respuesta exacto (403) se fijará en `docs/specs/api.md` durante la Fase 2; el PRD solo exige que el acceso no sea posible.
+Cubre: RF-02, RF-10, BR-10. Decisión de la Fase 2 (ADR-0002, `docs/specs/api.md`, supuesto aprobado por delegación del director): el acceso denegado por rol responde 403 y la falta de autenticación responde 401.
+
+## CA-09 Código de etiqueta inválido o repetido
+
+- **Dado** un agente que registra una maleta
+- **Cuando** el `tag_code` no cumple el formato `BT-` más 6 dígitos, o ya existe
+- **Entonces** el registro es rechazado: error 422 por formato inválido y error 409 por código repetido.
+
+Cubre: RF-02, BR-01.
+
+## CA-10 Un solo reclamo abierto por maleta
+
+- **Dado** una maleta con un reclamo en estado `abierto` o `en_revision`
+- **Cuando** su dueño intenta crear otro reclamo sobre la misma maleta
+- **Entonces** recibe error 409.
+
+Cubre: RF-05, BR-06.
 
 ## Cobertura de BR sin criterio propio
 
-BR-01 y BR-06 no tienen un CA dedicado en el PRD. Se anotan como propuesta para la fase de pruebas, sujeta a aprobación del director:
-
-- Propuesta CA-09: un código de etiqueta que no cumple `BT-` más 6 dígitos, o repetido, es rechazado (BR-01, RF-02).
-- Propuesta CA-10: crear un segundo reclamo abierto sobre la misma maleta es rechazado (BR-06, RF-05).
-
-Estas propuestas no forman parte del alcance aprobado hasta que el director las confirme.
+BR-01 y BR-06 no tenían un CA dedicado en el PRD. En la Fase 2, el director delegó en el agente `architect` la aceptación de las propuestas, que quedan incorporadas el 2026-12-05 como CA-09 (BR-01, RF-02) y CA-10 (BR-06, RF-05), con los códigos de error fijados en `docs/specs/api.md`. Se trata de un supuesto aprobado por delegación, sujeto a la revisión del director.
