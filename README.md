@@ -113,3 +113,4 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | `POST /claims` | Crea un reclamo sobre una maleta propia y notifica al pasajero (passenger; RF-05) |
 | `GET /claims` | Lista reclamos: los propios (passenger) o todos (agent, supervisor), con filtros opcionales `status` y `type` combinables y paginación (RF-06, RF-07) |
 | `GET /claims/{id}` | Detalle de un reclamo; 404 si es de otro pasajero (RF-06) |
+| `PATCH /claims/{id}/status` | Cambia el estado de un reclamo con comentario (obligatorio en `resuelto` y `rechazado`) y notifica al pasajero (agent, supervisor; RF-08) |

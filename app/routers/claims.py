@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models import User
 from app.models.enums import ClaimStatus, ClaimType
-from app.routers.dependencies import get_current_user, require_passenger
+from app.routers.dependencies import get_current_user, require_passenger, require_staff
 from app.routers.responses import CONFLICT, FORBIDDEN, NOT_FOUND, UNAUTHORIZED
-from app.schemas.claim import ClaimCreate, ClaimOut
+from app.schemas.claim import ClaimCreate, ClaimOut, ClaimStatusUpdate
 from app.services import claim_service
 
 router = APIRouter(prefix="/claims", tags=["claims"])
@@ -69,3 +69,26 @@ def get_claim(
 ) -> ClaimOut:
     """Claim detail; a passenger asking for another passenger's claim gets 404."""
     return ClaimOut.model_validate(claim_service.get_visible_claim(db, user, claim_id))
+
+
+@router.patch(
+    "/{claim_id}/status",
+    response_model=ClaimOut,
+    responses={
+        **UNAUTHORIZED,
+        **FORBIDDEN,
+        **NOT_FOUND,
+        **CONFLICT,
+        422: {"description": "Invalid data or missing comment (BR-07)"},
+    },
+)
+def change_claim_status(
+    claim_id: int,
+    data: ClaimStatusUpdate,
+    actor: User = Depends(require_staff),
+    db: Session = Depends(get_db),
+) -> ClaimOut:
+    """Change a claim status (agent or supervisor), notifying the claimant."""
+    return ClaimOut.model_validate(
+        claim_service.change_status(db, actor, claim_id, data)
+    )
