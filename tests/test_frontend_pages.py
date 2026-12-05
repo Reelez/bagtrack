@@ -21,6 +21,11 @@ EXPECTED_ROUTES = {
     "/passenger/claims/new",
     "/passenger/claims",
     "/passenger/claims/view",
+    "/staff/bags",
+    "/staff/bags/new",
+    "/staff/bags/view",
+    "/staff/claims",
+    "/staff/claims/view",
 }
 
 
@@ -153,3 +158,49 @@ def test_pure_js_helpers() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# ---- Contract between the frontend copies and the backend ----
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
+def test_frontend_enums_and_transitions_match_backend() -> None:
+    import json
+
+    from app.models.enums import BagStatus, ClaimStatus, ClaimType
+    from app.services.bag_state import BAG_TRANSITIONS
+    from app.services.claim_state import CLAIM_TRANSITIONS
+
+    script = Path(__file__).parent / "js" / "dump_contract.mjs"
+    result = subprocess.run(  # noqa: S603  # nosec B603 - fixed command, no user input
+        [shutil.which("node"), str(script)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    front = json.loads(result.stdout)
+    assert set(front["bagStatus"]) == {s.value for s in BagStatus}
+    assert set(front["claimStatus"]) == {s.value for s in ClaimStatus}
+    assert set(front["claimType"]) == {t.value for t in ClaimType}
+    for current, targets in BAG_TRANSITIONS.items():
+        assert set(front["bagTransitions"][current.value]) == {t.value for t in targets}
+    for current, targets in CLAIM_TRANSITIONS.items():
+        assert set(front["claimTransitions"][current.value]) == {
+            t.value for t in targets
+        }
+
+
+def test_form_payload_fields_match_api_schemas() -> None:
+    from app.schemas.bag import BagCreate, BagEventCreate
+    from app.schemas.claim import ClaimCreate
+
+    checks = {
+        "staff/bag-new.js": BagCreate,
+        "staff/bag-detail.js": BagEventCreate,
+        "passenger/claim-new.js": ClaimCreate,
+    }
+    for filename, schema in checks.items():
+        source = (JS_DIR / filename).read_text(encoding="utf-8")
+        for name in schema.model_fields:
+            assert name in source, (filename, name)
