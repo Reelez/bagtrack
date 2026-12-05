@@ -5,16 +5,20 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.exceptions import (
+    AuthenticationError,
     BusinessRuleError,
     ConflictError,
     DomainError,
     NotFoundError,
     PermissionDeniedError,
 )
-from app.routers import health
+from app.routers import auth, health
+
+API_PREFIX = "/api/v1"
 
 # Domain exception to HTTP status mapping (ADR-0003).
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
+    AuthenticationError: 401,
     NotFoundError: 404,
     ConflictError: 409,
     BusinessRuleError: 422,
@@ -24,15 +28,20 @@ _STATUS_BY_ERROR: dict[type[DomainError], int] = {
 
 def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
     status_code = _STATUS_BY_ERROR.get(type(exc), 400)
-    return JSONResponse(status_code=status_code, content={"detail": exc.message})
+    headers = (
+        {"WWW-Authenticate": "Bearer"} if isinstance(exc, AuthenticationError) else None
+    )
+    return JSONResponse(
+        status_code=status_code, content={"detail": exc.message}, headers=headers
+    )
 
 
 def create_app() -> FastAPI:
     """Build the FastAPI application."""
     app = FastAPI(title=get_settings().app_name, version="0.1.0")
     app.add_exception_handler(DomainError, _handle_domain_error)
-    # Business routers will be mounted under /api/v1 in later issues.
     app.include_router(health.router)
+    app.include_router(auth.router, prefix=API_PREFIX)
     return app
 
 

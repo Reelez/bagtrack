@@ -23,3 +23,7 @@ class BusinessRuleError(DomainError):
 
 class PermissionDeniedError(DomainError):
     """The caller's role does not allow the operation (403)."""
+
+
+class AuthenticationError(DomainError):
+    """Missing, invalid or expired credentials (401)."""

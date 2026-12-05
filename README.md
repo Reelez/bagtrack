@@ -46,3 +46,12 @@ pytest --cov=app --cov-report=term-missing
 ```
 
 Las pruebas usan SQLite en memoria; no requieren PostgreSQL. El despliegue con Docker Compose se documentará en las fases de infraestructura.
+
+## Endpoints disponibles
+
+Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación interactiva está en `/docs`.
+
+| Endpoint | Descripción |
+|---|---|
+| `POST /auth/register` | Registra un pasajero (RF-01) |
+| `POST /auth/login` | Inicia sesión y devuelve un JWT (RF-01) |
