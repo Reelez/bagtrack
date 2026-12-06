@@ -144,6 +144,20 @@ docker compose down                        # detiene los servicios (el volumen s
 
 URLs: aplicación y documentación de la API en `http://localhost:8000` (`/health`, `/docs`) y correos simulados en `http://localhost:8025`. El seed crea usuarios con una contraseña pública de demostración; no lo ejecutes en un entorno real.
 
+### Despliegue en Ubuntu y prueba de humo
+
+Pasos mínimos en un servidor Ubuntu con Docker Engine y el plugin Compose (detalle, salida real y reinicio en `docs/deployment.md`):
+
+```bash
+git clone -b develop https://github.com/Reelez/bagtrack.git && cd bagtrack
+printf 'JWT_SECRET=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" > .env && chmod 600 .env
+docker compose up -d --build
+docker compose exec app python -m app.seed
+python3 scripts/smoke_test.py              # PASS/FAIL por paso; código de salida distinto de cero si falla
+```
+
+`scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url` y `--mailhog-url`. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto.
+
 ### Exposición de puertos
 
 `db` (5432) y `mailhog` (1025 y 8025) se publican solo en `127.0.0.1`. El servicio `app` publica el puerto 8000 en `0.0.0.0` para que el servidor de despliegue sea accesible desde la red; restringe el acceso con el cortafuegos del servidor (por ejemplo, `ufw`) o un proxy inverso con TLS. La aplicación no incluye TLS ni limitación de intentos de inicio de sesión (riesgo aceptado en ADR-0002; mejora futura en el issue #59).

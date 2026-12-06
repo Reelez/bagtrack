@@ -9,6 +9,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 - Contenerización (Fase 7, issue #28): `Dockerfile` (`python:3.12-slim`, usuario sin privilegios, solo dependencias de ejecución, `HEALTHCHECK` sobre `/health`), `docker/entrypoint.sh` que aplica `alembic upgrade head` antes de iniciar uvicorn, `.dockerignore`, `.gitattributes` (finales de línea LF para scripts y archivos de Docker) y servicio `app` en `docker-compose.yml` con `JWT_SECRET` obligatorio, `DATABASE_URL` hacia el servicio `db` y `SMTP_HOST=mailhog`. Sección de despliegue en el README.
 
+- Despliegue y prueba de humo (Fase 7, issue #29): `scripts/smoke_test.py` (biblioteca estándar; salud, inicio de sesión de los tres roles, maleta, reclamo, notificación, entrega en MailHog y panel), `docs/deployment.md` con el despliegue real en Ubuntu 24.04 bajo WSL, la salida de la prueba y los comandos de reinicio, e instrucciones de despliegue en el README.
+
+### Fixed
+
+- Primer despliegue real sobre PostgreSQL (issue #29): `POST /bags/{id}/events` y `PATCH /claims/{id}/status` devolvían 500 porque `SELECT ... FOR UPDATE` se aplicaba al lado anulable de un `LEFT OUTER JOIN`; los bloqueos de fila usan ahora `with_for_update(of=...)`, con prueba de regresión para el dialecto de PostgreSQL.
+
 ### Security
 
 - Remediación de la revisión de código de la Fase 6 (issue #26): la configuración falla al arrancar si `JWT_SECRET` falta, es `change-me` o tiene menos de 32 caracteres y `JWT_ALGORITHM` queda fijado a `HS256` (I-2); se suben los mínimos de `python-jose` a 3.4 y se retiran `python-multipart` y `jinja2`, que no se usan (I-1, N-2); PostgreSQL y MailHog se publican solo en `127.0.0.1` (M-7).

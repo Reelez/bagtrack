@@ -37,8 +37,14 @@ def list_claims(
 
 
 def get_for_update(db: Session, claim_id: int) -> Claim | None:
-    """Load a claim with a row lock (no-op on SQLite) to serialize status changes."""
-    return db.scalar(select(Claim).where(Claim.id == claim_id).with_for_update())
+    """Load a claim with a row lock (no-op on SQLite) to serialize status changes.
+
+    `of=Claim` locks only the claims row: PostgreSQL rejects FOR UPDATE on the
+    nullable side of the outer joins that the eager `bag` relationship adds.
+    """
+    return db.scalar(
+        select(Claim).where(Claim.id == claim_id).with_for_update(of=Claim)
+    )
 
 
 def get_open_for_bag(db: Session, bag_id: int) -> Claim | None:
