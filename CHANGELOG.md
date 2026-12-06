@@ -9,6 +9,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.
 
+### Added (issue #82)
+
+- Entidad `tickets` (código de compra de 6 caracteres, nombre, cédula guardada solo como HMAC-SHA256, correo opcional y vuelo) y migración Alembic `0002`, reversible en esquema y compatible con SQLite y PostgreSQL. El `upgrade` vacía `notifications`, `claims`, `bag_events` y `bags`, elimina los usuarios `passenger` y conserva vuelos y personal; respalda la base antes de actualizar y vuelve a cargar el seed.
+- Variable obligatoria `ID_HASH_KEY` (al menos 32 caracteres, distinta de `JWT_SECRET` y de los valores de ejemplo, validada al arrancar); agregada a `docker-compose.yml`, al CI y al README. Utilidades `normalize_ticket_code`, `normalize_cedula` y `hash_cedula` en `app/core/tickets.py`.
+- `GET /tickets/{code}` (personal) y filtro `ticket_code` en `GET /bags` y `GET /notifications`.
+
+### Changed (issue #82)
+
+- Cambio incompatible hacia la versión 2.0.0: `bags.owner_id` pasa a `bags.ticket_id` (y se elimina `bags.flight_id`: el vuelo es el del ticket), `claims.claimant_id` a `claims.ticket_id` y `notifications.user_id` a `notifications.ticket_id`. `POST /bags` recibe `ticket_code`; `BagOut` y `ClaimOut` muestran `ticket_code` y `passenger_name`; `GET /notifications` es la bandeja del personal con todos los tickets. Las notificaciones se envían por correo solo si el ticket tiene correo; si no, se guardan con `sent_at` nulo.
+- Los tokens del personal llevan `typ = "staff"` y todos los endpoints del personal rechazan con 401 cualquier otro tipo o un token sin `typ` (el personal debe iniciar sesión de nuevo tras el despliegue). Las lecturas de `/bags` y `/claims` son solo del personal.
+- `docs/specs/api.md` pasa a describir el contrato 2.0.0 del personal en las secciones 1 a 9; la consulta pública sigue en la sección 10 hasta el issue #83. Seed mínimo con tickets (el conjunto de demostración completo es el issue #84).
+
+### Removed (issue #82)
+
+- `POST /auth/register`, el rol `passenger` (también en el `CHECK` de `users.role`) y `POST /claims` del pasajero. Entre este cambio y el issue #83 `develop` no tiene forma de crear reclamos: ambos PR deben integrarse seguidos y sin publicar una versión intermedia.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

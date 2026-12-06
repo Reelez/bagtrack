@@ -35,6 +35,7 @@ services:
       # The database host is the compose service name, not localhost.
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bagtrack}:${POSTGRES_PASSWORD:-bagtrack}@db:5432/${POSTGRES_DB:-bagtrack}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}  # at least 32 characters
+      ID_HASH_KEY: ${ID_HASH_KEY:?set ID_HASH_KEY in .env}  # at least 32 characters, different from JWT_SECRET
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"

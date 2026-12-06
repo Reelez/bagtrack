@@ -2,7 +2,7 @@
 
 Fuente: `docs/specs/PRD.md`, sección 9, y su nota "Cambio de alcance 2026-12-06" (ADR-0009). Cada criterio debe implementarse como prueba automatizada y enlazarse al RF o BR que cubre (nombre de prueba con el identificador CA).
 
-Estado: criterios objetivo de la versión 2.0.0. CA-01, CA-02, CA-04, CA-07, CA-08 y CA-10 cambiaron de redacción y CA-11 a CA-17 son nuevos; sus pruebas se escriben en los issues #82, #83 y #87. Hasta entonces, la tabla de trazabilidad del final de este documento refleja las pruebas vigentes de la versión 1.1.0 (ver la sección "Trazabilidad con pruebas automatizadas").
+Estado: criterios objetivo de la versión 2.0.0. CA-01, CA-02, CA-04, CA-07, CA-08 y CA-10 cambiaron de redacción y CA-11 a CA-17 son nuevos; sus pruebas se escriben en los issues #82, #83 y #87. La tabla de trazabilidad del final de este documento refleja las pruebas vigentes (ver la sección "Trazabilidad con pruebas automatizadas").
 
 Notación: "pasajero verificado" es quien hizo una consulta exitosa con código de compra y cédula y usa el token de consulta resultante; "personal" es un usuario `agent` o `supervisor` con sesión iniciada.
 
@@ -170,24 +170,26 @@ Los criterios CA-11 a CA-17 y los cambios de redacción del 2026-12-06 son supue
 
 ## Plan de trazabilidad para la versión 2.0.0
 
-`tests/test_ca_traceability.py` exige que la tabla siguiente contenga exactamente los criterios de `CA_IDS` (hoy CA-01 a CA-10) y las pruebas que existen en el código. Por eso, en este PR de solo documentación la tabla no se modifica. Al implementar:
+`tests/test_ca_traceability.py` exige que la tabla del final de este documento contenga exactamente los criterios de `CA_IDS` y las pruebas que existen en el código. Estado:
 
-- Los issues #82 y #83 renombran o reemplazan las pruebas afectadas (CA-01, CA-02, CA-04, CA-07, CA-08 y CA-10 dejan de usar cuentas de pasajero) y actualizan esta tabla en el mismo PR.
-- El issue #87 extiende `CA_IDS` a `range(1, 18)` y agrega las filas de CA-11 a CA-17 con sus pruebas (`test_ca11_...` a `test_ca17_...`).
+- El issue #82 reemplazó las pruebas afectadas por el modelo de tickets (CA-01, CA-02, CA-04, CA-07, CA-08 y CA-10 dejan de usar cuentas de pasajero), agregó CA-16 y actualizó la tabla. `CA_IDS` es hoy CA-01 a CA-10 más CA-16.
+- El issue #83 agrega las pruebas de `/tracking/*` y extiende `CA_IDS` a los criterios que cubre.
+- El issue #87 completa `range(1, 18)` con las filas de CA-11 a CA-17 (`test_ca11_...` a `test_ca17_...`) si faltara alguna.
 
 ## Trazabilidad con pruebas automatizadas
 
-Cada criterio tiene al menos una prueba cuyo nombre contiene su identificador (`test_caNN_...` o `test_ca_NN_...`). La prueba `tests/test_ca_traceability.py` verifica que esta tabla esté sincronizada con el código: cada CA tiene pruebas, cada prueba listada existe y toda prueba con un identificador CA en su nombre figura aquí. Resultado de la última verificación (Fase 6): los diez criterios están cubiertos y no se encontraron brechas. La tabla refleja las pruebas de la versión 1.1.0 hasta los issues #82, #83 y #87.
+Cada criterio tiene al menos una prueba cuyo nombre contiene su identificador (`test_caNN_...` o `test_ca_NN_...`). La prueba `tests/test_ca_traceability.py` verifica que esta tabla esté sincronizada con el código: cada CA vigente tiene pruebas, cada prueba listada existe y toda prueba con un identificador CA en su nombre figura aquí. Con el issue #82 la tabla cubre CA-01 a CA-10 y CA-16 con el modelo de tickets (CA-01, CA-02, CA-04 y CA-10 se verifican en el servicio hasta que el issue #83 agregue el endpoint de consulta; CA-08 se verifica con el token de consulta, que responde 401). CA-11 a CA-15 y CA-17 se incorporan con los issues #83 y #87.
 
 | CA | Pruebas |
 |---|---|
-| CA-01 | `tests/test_claims_create.py::test_ca01_passenger_claims_delayed_bag_and_gets_one_notification`, `tests/test_notifications_api.py::test_ca01_claim_creation_stores_one_notification_and_sends_one_email` |
+| CA-01 | `tests/test_claims_create.py::test_ca01_ticket_claims_delayed_bag_and_gets_one_notification`, `tests/test_notifications_api.py::test_ca01_claim_creation_stores_one_notification_and_sends_one_email` |
 | CA-02 | `tests/test_claims_create.py::test_ca02_claim_on_registered_bag_is_rejected_with_422` |
 | CA-03 | `tests/test_bag_events_api.py::test_ca03_transition_out_of_entregado_returns_409` |
-| CA-04 | `tests/test_bags_read_api.py::test_ca04_passenger_cannot_see_another_passengers_bag`, `tests/test_bags_read_api.py::test_ca04_passenger_cannot_see_another_passengers_history` |
+| CA-04 | `tests/test_bags_read_api.py::test_ca04_ticket_cannot_see_another_tickets_bag` |
 | CA-05 | `tests/test_dashboard_api.py::test_ca_05_claim_open_over_48_hours_is_listed_as_overdue` |
 | CA-06 | `tests/test_claims_status_api.py::test_ca06_final_status_without_comment_returns_422` |
-| CA-07 | `tests/test_bag_events_api.py::test_ca07_exactly_one_notification_per_change`, `tests/test_claims_status_api.py::test_ca07_exactly_one_notification_per_change_for_the_claimant`, `tests/test_claims_status_api.py::test_ca07_rejected_changes_create_no_notification`, `tests/test_notifications_api.py::test_ca07_bag_status_change_notifies_owner_once_and_emails_once`, `tests/test_notifications_api.py::test_ca07_claim_status_change_notifies_claimant_once_and_emails_once`, `tests/test_notifications_api.py::test_ca07_every_change_adds_exactly_one_notification_and_one_email` |
-| CA-08 | `tests/test_bags_register.py::test_ca08_passenger_cannot_register_bag`, `tests/test_claims_status_api.py::test_ca08_passenger_cannot_change_claim_status`, `tests/test_dashboard_api.py::test_ca_08_non_supervisor_roles_get_403` |
+| CA-07 | `tests/test_bag_events_api.py::test_ca07_exactly_one_notification_per_change`, `tests/test_claims_status_api.py::test_ca07_exactly_one_notification_per_change_for_the_ticket`, `tests/test_claims_status_api.py::test_ca07_rejected_changes_create_no_notification`, `tests/test_notifications_api.py::test_ca07_bag_status_change_notifies_ticket_once_and_emails_once`, `tests/test_notifications_api.py::test_ca07_claim_status_change_notifies_ticket_once_and_emails_once`, `tests/test_notifications_api.py::test_ca07_every_change_adds_exactly_one_notification_and_one_email`, `tests/test_notifications_api.py::test_ca07_ticket_without_email_stores_the_notification_and_sends_nothing` |
+| CA-08 | `tests/test_bags_register.py::test_ca08_ticket_token_cannot_register_bag`, `tests/test_claims_status_api.py::test_ca08_ticket_token_cannot_change_claim_status`, `tests/test_dashboard_api.py::test_ca_08_ticket_token_gets_401`, `tests/test_dashboard_api.py::test_ca_08_non_supervisor_roles_get_403` |
 | CA-09 | `tests/test_bags_register.py::test_ca09_invalid_tag_format_returns_422`, `tests/test_bags_register.py::test_ca09_duplicate_tag_code_returns_409` |
 | CA-10 | `tests/test_claims_create.py::test_ca10_second_open_claim_on_same_bag_returns_409`, `tests/test_claims_create.py::test_ca10_claim_in_review_also_blocks_a_new_claim`, `tests/test_claims_create.py::test_ca10_concurrent_duplicate_is_caught_by_partial_unique_index` |
+| CA-16 | `tests/test_auth_api.py::test_ca16_register_endpoint_does_not_exist`, `tests/test_auth_api.py::test_ca16_database_rejects_the_passenger_role`, `tests/test_auth_api.py::test_ca16_login_authenticates_agent_and_supervisor` |
