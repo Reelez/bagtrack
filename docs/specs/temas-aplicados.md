@@ -16,7 +16,7 @@ Estados: **Aplicado** (evidencia en el repo), **Aplicado con reservas** (existe,
 | 4 | Web builder con IA | No aplicado | El frontend se escribe a mano con HTML y JavaScript |
 | 5 | IA local y privada | No aplicado | El producto no usa modelos de lenguaje |
 | 6 | RAG | No aplicado | No hay recuperación sobre documentos |
-| 7 | MCP | Aplicado con reservas | `.mcp.json` con GitHub MCP configurado; su uso real no quedó verificado (las operaciones de GitHub se hicieron con `git` y `gh`) |
+| 7 | MCP | Aplicado con reservas | `.mcp.json` con GitHub MCP configurado y usado puntualmente (creación del issue #3 en la Fase 1 con la herramienta `create_issue`); el resto de las operaciones de GitHub se hicieron con `git` y `gh` |
 | 8 | Agentes | Aplicado | Nueve subagentes en `.claude/agents/`, con intervenciones registradas en `docs/ai-log.md` y en los trailers `Authored-by` |
 | 9 | Skills | Aplicado con reservas | Tres skills en `.claude/skills/`; existen, pero no hay registro de su invocación |
 | 10 | CLI agent | Aplicado | Claude Code como agente de línea de comandos |
@@ -55,7 +55,7 @@ No aplicado. El producto no recupera información de documentos para responder c
 
 ### 7. MCP
 
-Aplicado con reservas. Se configuró el servidor GitHub MCP en `.mcp.json` (sin token; la variable `GITHUB_PERSONAL_ACCESS_TOKEN` se define en el entorno) para que los agentes gestionen issues, ramas y PRs. Limitación: la validación del arranque del servidor quedó pendiente en la Fase 0 y no se completó después (ver `docs/ai-log.md`); en la práctica, issues, ramas y PRs se gestionaron con `git` y `gh`. No hay evidencia en el repositorio de que el servidor MCP se haya utilizado. El servidor de PostgreSQL de solo lectura es opcional en el PRD y no se implementó.
+Aplicado con reservas. Se configuró el servidor GitHub MCP en `.mcp.json` (sin token; la variable `GITHUB_PERSONAL_ACCESS_TOKEN` se define en el entorno) para que los agentes gestionen issues, ramas y PRs. El servidor cargó correctamente al reiniciar Claude Code al inicio de la Fase 1 y se usó para crear el issue #3 (herramienta `create_issue`); el repositorio no puede mostrarlo porque el MCP opera con la misma cuenta que `gh`. Limitación: el resto de issues, ramas y PRs se gestionaron con `git` y `gh`, por lo que el uso del MCP fue puntual. El servidor de PostgreSQL de solo lectura es opcional en el PRD y no se implementó.
 
 ### 8. Agentes
 
@@ -91,7 +91,7 @@ No aplicado. El producto no incluye clasificación o evaluación con modelos de 
 
 ### 16. Multiagentes, PR, CI/CD y MCP
 
-Aplicado. Trabajo por issues, ramas `feat/<n>-nombre` desde `develop`, 27 PRs integrados, commits con trailers de autoría (los 61 commits sin contar fusiones llevan `Authored-by: agent:<rol>` y ninguno `Authored-by: human`) y plantillas de PR e issues. GitHub Actions ejecuta `ruff`, `bandit` y `pytest` con cobertura mínima del 80% (`.github/workflows/ci.yml`) y el despliegue con Docker Compose se verificó en Ubuntu 24.04 bajo WSL 2 con una prueba de humo de 12 pasos (`docs/deployment.md`). Reservas: el MCP de GitHub no se verificó en uso (tema 7), no hay servidor remoto y la aprobación de los PR la dio el director por delegación (comentario "Approved by director" publicado por el agente).
+Aplicado. Trabajo por issues, ramas `feat/<n>-nombre` desde `develop`, 27 PRs integrados, commits con trailers de autoría (los 61 commits sin contar fusiones llevan `Authored-by: agent:<rol>` y ninguno `Authored-by: human`) y plantillas de PR e issues. GitHub Actions ejecuta `ruff`, `bandit` y `pytest` con cobertura mínima del 80% (`.github/workflows/ci.yml`) y el despliegue con Docker Compose se verificó en Ubuntu 24.04 bajo WSL 2 con una prueba de humo de 12 pasos (`docs/deployment.md`). Reservas: el uso del MCP de GitHub fue puntual (tema 7), no hay servidor remoto y la aprobación de los PR la dio el director por delegación (comentario "Approved by director" publicado por el agente).
 
 ## Cobertura mínima sugerida por el PRD (sección 4.1)
 
@@ -102,7 +102,7 @@ Aplicado. Trabajo por issues, ramas `feat/<n>-nombre` desde `develop`, 27 PRs in
 | Pruebas unitarias e integración | Aplicado | 3 a 6: 490 pruebas, cobertura de `app/` del 99,66 % (SQLite; sin pruebas contra PostgreSQL) |
 | Control de versiones con ramas, issues y PRs | Aplicado | Desde la Fase 0 |
 | CI/CD y contenedores | Aplicado | 6 y 7 (despliegue verificado bajo WSL, no en un servidor remoto) |
-| Agentes, MCP, skills y markdowns de contexto | Aplicado con reservas | Fase 0; MCP y skills sin evidencia de uso |
+| Agentes, MCP, skills y markdowns de contexto | Aplicado con reservas | Fase 0; MCP usado puntualmente (issue #3); skills sin evidencia de uso |
 | Revisión de código y seguridad | Aplicado | 6: revisión del `code-reviewer` (issue #26), remediación (PR #60) y `bandit` |
 
 ## Pendiente de confirmar con el director
