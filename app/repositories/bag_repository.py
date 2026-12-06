@@ -1,0 +1,64 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Bag, BagEvent
+
+
+def get_by_id(db: Session, bag_id: int) -> Bag | None:
+    return db.get(Bag, bag_id)
+
+
+def get_for_update(db: Session, bag_id: int) -> Bag | None:
+    """Load a bag with a row lock (no-op on SQLite) to serialize status changes.
+
+    `of=Bag` locks only the bags row: PostgreSQL rejects FOR UPDATE on the
+    nullable side of the outer join that the eager `flight` relationship adds.
+    """
+    return db.scalar(select(Bag).where(Bag.id == bag_id).with_for_update(of=Bag))
+
+
+def get_by_tag_code(db: Session, tag_code: str) -> Bag | None:
+    return db.scalar(select(Bag).where(Bag.tag_code == tag_code))
+
+
+def add(db: Session, bag: Bag) -> Bag:
+    db.add(bag)
+    db.flush()
+    return bag
+
+
+def add_event(db: Session, event: BagEvent) -> BagEvent:
+    db.add(event)
+    db.flush()
+    return event
+
+
+def list_bags(
+    db: Session,
+    *,
+    owner_id: int | None = None,
+    status: str | None = None,
+    tag_code: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Bag]:
+    """List bags newest first, optionally filtered by owner, status or tag code."""
+    query = select(Bag)
+    if owner_id is not None:
+        query = query.where(Bag.owner_id == owner_id)
+    if status is not None:
+        query = query.where(Bag.status == status)
+    if tag_code is not None:
+        query = query.where(Bag.tag_code == tag_code)
+    query = query.order_by(Bag.created_at.desc(), Bag.id.desc())
+    return list(db.scalars(query.limit(limit).offset(offset)))
+
+
+def list_events(db: Session, bag_id: int) -> list[BagEvent]:
+    """Return the bag history in chronological order (id breaks timestamp ties)."""
+    query = (
+        select(BagEvent)
+        .where(BagEvent.bag_id == bag_id)
+        .order_by(BagEvent.created_at, BagEvent.id)
+    )
+    return list(db.scalars(query))
