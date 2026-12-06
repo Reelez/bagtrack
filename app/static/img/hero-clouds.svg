@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 220" preserveAspectRatio="xMinYMid slice">
+<defs>
+<symbol id="cloud" viewBox="0 0 200 70">
+<path d="M30 62a22 22 0 0 1 2-44 30 30 0 0 1 56-8 26 26 0 0 1 44 12 22 22 0 0 1 28 22 22 22 0 0 1-6 18z" fill="currentColor"/>
+</symbol>
+<g id="half">
+<use xlink:href="#cloud" x="40" y="30" width="260" height="91" color="#ffd9bd" opacity=".55"/>
+<use xlink:href="#cloud" x="360" y="110" width="200" height="70" color="#ffffff" opacity=".35"/>
+<use xlink:href="#cloud" x="560" y="20" width="300" height="105" color="#ffc9b0" opacity=".5"/>
+</g>
+</defs>
+<use xlink:href="#half"/>
+<use xlink:href="#half" x="800"/>
+</svg>

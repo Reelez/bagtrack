@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640" preserveAspectRatio="xMidYMax slice">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset=".6" stop-color="#10303a"/><stop offset="1" stop-color="#0f5f5a"/></linearGradient>
+<radialGradient id="beam" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".5"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient>
+<linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#0b1220"/></linearGradient>
+</defs>
+<rect width="480" height="640" fill="url(#bg)"/>
+<g fill="#fff" opacity=".6"><circle cx="50" cy="50" r="1.5"/><circle cx="150" cy="110" r="1.2"/><circle cx="260" cy="40" r="1.6"/><circle cx="380" cy="90" r="1.2"/><circle cx="440" cy="30" r="1.4"/></g>
+<circle cx="240" cy="420" r="230" fill="url(#beam)"/>
+<g fill="none" stroke="#2dd4bf" stroke-width="1.5" opacity=".32"><circle cx="240" cy="420" r="70"/><circle cx="240" cy="420" r="130"/><circle cx="240" cy="420" r="190"/></g>
+<path d="M240 420 372 250" stroke="#5eead4" stroke-width="2" opacity=".55"/>
+<g fill="#1e293b"><rect x="228" y="330" width="24" height="170"/><path d="M200 300h80l-10 34h-60z"/></g>
+<rect x="208" y="308" width="64" height="14" rx="3" fill="#fbbf24" opacity=".9"/>
+<path d="M240 300v-34" stroke="#334155" stroke-width="4"/><circle cx="240" cy="262" r="5" fill="#fb7185"/>
+<g fill="#1e293b"><rect x="20" y="460" width="150" height="50"/><rect x="310" y="450" width="150" height="60"/></g>
+<g fill="#fcd34d" opacity=".75"><rect x="34" y="474" width="20" height="12"/><rect x="64" y="474" width="20" height="12"/><rect x="94" y="474" width="20" height="12"/><rect x="324" y="466" width="20" height="12"/><rect x="354" y="466" width="20" height="12"/><rect x="384" y="466" width="20" height="12"/></g>
+<rect y="510" width="480" height="130" fill="url(#ground)"/>
+<path d="M0 600H480" stroke="#fbbf24" stroke-width="5" stroke-dasharray="34 22" opacity=".7"/>
+<g fill="#fbbf24"><circle cx="40" cy="540" r="4"/><circle cx="120" cy="540" r="4"/><circle cx="200" cy="540" r="4"/><circle cx="280" cy="540" r="4"/><circle cx="360" cy="540" r="4"/><circle cx="440" cy="540" r="4"/></g>
+<g transform="translate(90 560) scale(.7)" opacity=".85"><path d="M20 22 14 4h14l22 20z" fill="#fbbf24"/><path d="M6 30c0-8 30-10 120-10 62 0 96 6 108 18 2 2 0 4-3 5-30 6-80 9-142 9-44 0-83-4-86-12z" fill="#cbd5e1"/><path d="M104 34 150 66h-24L84 36z" fill="#94a3b8"/></g>
+</svg>

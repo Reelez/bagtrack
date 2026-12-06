@@ -6,9 +6,9 @@ import { createPager, createStates, h, link } from "./ui.js";
 
 const LIMIT = 50;
 
-const user = startPage(["passenger", "agent", "supervisor"]);
+const user = startPage();
 if (user) {
-  const states = createStates(document.getElementById("view"), { emptyMessage: "No tienes notificaciones." });
+  const states = createStates(document.getElementById("view"), { emptyMessage: "No tienes notificaciones.", emptyImage: "notifications" });
   const pager = createPager(LIMIT, () => load());
 
   function renderItem(item) {
@@ -31,7 +31,7 @@ if (user) {
         h("span", { class: "muted", text: formatDateTime(item.created_at) }),
       ),
       h("p", { class: "preserve", text: item.body }),
-      links.length ? h("p", {}, links.flatMap((anchor, index) => (index ? [" ", anchor] : [anchor]))) : null,
+      links.length ? h("p", { class: "notification-links" }, links) : null,
     );
   }
 

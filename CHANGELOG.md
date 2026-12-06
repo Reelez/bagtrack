@@ -5,7 +5,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- Portal público y portal de administración dentro de la misma aplicación (issue #70, ADR-0008): `/` con presentación, `/admin` como entrada del personal, `/admin/login`, `/admin/dashboard`, `/admin/bags`, `/admin/bags/new`, `/admin/bags/view`, `/admin/claims`, `/admin/claims/view` y `/admin/notifications`; tema `app/static/css/admin.css` (encabezado oscuro, otro color de acento, marca "BagTrack Administración" e insignia del rol); cada inicio de sesión rechaza los roles del otro portal sin guardar la sesión; guardas de página y cierre de sesión por portal. La separación es de interfaz: la API sigue validando el rol en cada endpoint. OpenAPI y `docs/specs/api.md` no cambian.
+
+### Changed
+
+- Diseño visual v2 de ambos portales (issue #76): paleta más viva de cielo de crepúsculo, ámbar de amanecer y verde azulado, degradados, lavados de color y sombras en capas; ilustraciones vectoriales SVG propias y nítidas en cualquier resolución en `app/static/img/` (portada a la hora dorada, cinta de equipaje, lado ilustrado de acceso, banner de administración, estados vacíos, iconos y favicon, unos 25 KB en total); animaciones solo de `transform` y `opacity` (entrada escalonada, avión y nubes, historial que se traza, insignias que laten, esqueleto de carga, cifras del panel que cuentan), todas desactivadas con `prefers-reduced-motion`; portada con propuesta de valor, acceso con ilustración lateral, alertas con icono, tablas más legibles y fichas KPI de color. Solo presentación: sin cambios de API, rutas ni comportamiento; contraste AA documentado en `docs/design/ux-flows.md` y sin desbordamiento a 390 px.
+- Pulido visual de los portales público y de administración con la skill `interface-design` (issue #72): sistema único de tokens CSS con nombres del dominio (`apron`, `paper`, `route`, `signal`, `tag-*`), etiqueta de equipaje como elemento distintivo, historial como línea de ruta, panel de reclamos atrasados como punto focal del panel del supervisor, insignias de estado, tablas densas, formularios en tarjetas y estados de carga, vacío y error. Solo presentación: sin cambios de API, rutas ni comportamiento; contraste AA, foco visible y sin desbordamiento horizontal a 390 px.
+- Los módulos y páginas del personal pasan de `staff` y `supervisor` a `admin`; las URLs `/staff/*` y `/supervisor/dashboard` responden 308 hacia `/admin/*` conservando la cadena de consulta. `/` deja de redirigir a `/login` y muestra la presentación pública (con sesión redirige según el rol). Las notificaciones del personal viven en `/admin/notifications`.
+- Los enlaces de las tablas y de las notificaciones tienen un objetivo táctil mínimo de 24 por 24 píxeles CSS (hallazgo de QA del issue #67).
+
 ### Fixed
+- El portal público ya no expone la URL del portal de administración: se elimina el enlace de la portada y el rechazo de una cuenta de personal en `/login` usa un mensaje neutro sin enlace; los archivos locales de skills quedan en `.gitignore` (#74).
 
 - Hallazgos de la pasada de QA en navegador (issue #67): `Cache-Control: no-store` en las páginas y en `/api/v1/*` con revalidación de sesión en `pageshow` (B1); textos de notificaciones con etiquetas legibles en español en lugar de valores internos (C1); el panel del supervisor oculta el botón Actualizar cuando la API responde 403 (C3).
 

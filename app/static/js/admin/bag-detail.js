@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from "../api.js";
-import { BAG_STATUS, badge, flightText, formatDateTime, labelOf } from "../labels.js";
+import { BAG_STATUS, badge, flightText, formatDateTime, historyItem, labelOf, tagCode } from "../labels.js";
 import { startPage } from "../layout.js";
 import { nextBagStatuses } from "../rules.js";
 import {
@@ -23,7 +23,7 @@ const MAX_NOTE = 500;
 if (startPage(["agent", "supervisor"])) {
   const bagId = getIdParam("id");
   const states = createStates(document.getElementById("view"), {
-    backHref: "/staff/bags",
+    backHref: "/admin/bags",
     backLabel: "Volver a maletas",
   });
 
@@ -98,23 +98,12 @@ if (startPage(["agent", "supervisor"])) {
         apiGet(`/bags/${bagId}`),
         apiGet(`/bags/${bagId}/events`),
       ]);
-      const history = events.map((event) =>
-        h(
-          "li",
-          {},
-          h("span", { class: "history-date", text: formatDateTime(event.created_at) }),
-          " ",
-          badge(BAG_STATUS, event.status),
-          " ",
-          h("span", { text: event.location }),
-          event.note ? h("span", { class: "muted", text: ` - ${event.note}` }) : null,
-        ),
-      );
+      const history = events.map(historyItem);
       states.content.replaceChildren(
         h(
           "div",
           { class: "detail-header" },
-          h("h2", { text: `Maleta ${bag.tag_code}` }),
+          h("h2", {}, "Maleta ", tagCode(bag.tag_code)),
           badge(BAG_STATUS, bag.status),
         ),
         h(

@@ -1,6 +1,6 @@
 # Flujos de UX y wireframes de BagTrack
 
-Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7), `docs/specs/api.md` y `docs/specs/acceptance-criteria.md`. Este documento guía los issues #20 (pasajero), #21 (agente) y #22 (supervisor). No define alcance nuevo: cada pantalla corresponde a un RF del PRD.
+Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7), `docs/specs/api.md` y `docs/specs/acceptance-criteria.md`. Este documento guía los issues #20 (pasajero), #21 (agente) y #22 (supervisor). Desde el issue #70 la interfaz se divide en un portal público y un portal de administración (ADR-0008); las rutas de este documento ya reflejan esa división. No define alcance nuevo: cada pantalla corresponde a un RF del PRD.
 
 Objetivos medibles de diseño:
 
@@ -19,30 +19,36 @@ Objetivos medibles de diseño:
 
 | Pantalla | Ruta de página | Rol | RF |
 |---|---|---|---|
-| Inicio de sesión | `/login` | público | RF-01 |
-| Registro | `/register` | público | RF-01 |
+| Presentación | `/` | público | RF-01 |
+| Inicio de sesión | `/login` | passenger (portal público) | RF-01 |
+| Registro | `/register` | público (siempre crea pasajeros) | RF-01 |
 | Mis maletas | `/passenger/bags` | passenger | RF-04 |
 | Detalle de maleta e historial | `/passenger/bags/view?id={id}` | passenger | RF-04 |
 | Nuevo reclamo | `/passenger/claims/new?bag_id={id}` | passenger | RF-05 |
 | Mis reclamos | `/passenger/claims` | passenger | RF-06 |
 | Detalle de reclamo | `/passenger/claims/view?id={id}` | passenger | RF-06 |
-| Notificaciones | `/notifications` | todos | RF-09 |
-| Maletas (personal) | `/staff/bags` | agent, supervisor | RF-04 |
-| Registrar maleta | `/staff/bags/new` | agent, supervisor | RF-02 |
-| Detalle de maleta y cambio de estado | `/staff/bags/view?id={id}` | agent, supervisor | RF-03 |
-| Reclamos (personal) | `/staff/claims` | agent, supervisor | RF-07 |
-| Detalle de reclamo y cambio de estado | `/staff/claims/view?id={id}` | agent, supervisor | RF-08 |
-| Panel del supervisor | `/supervisor/dashboard` | supervisor | RF-10 |
+| Notificaciones (pasajero) | `/notifications` | passenger | RF-09 |
+| Entrada de administración | `/admin` | agent, supervisor | RF-01 |
+| Inicio de sesión (administración) | `/admin/login` | agent, supervisor | RF-01 |
+| Maletas (personal) | `/admin/bags` | agent, supervisor | RF-04 |
+| Registrar maleta | `/admin/bags/new` | agent, supervisor | RF-02 |
+| Detalle de maleta y cambio de estado | `/admin/bags/view?id={id}` | agent, supervisor | RF-03 |
+| Reclamos (personal) | `/admin/claims` | agent, supervisor | RF-07 |
+| Detalle de reclamo y cambio de estado | `/admin/claims/view?id={id}` | agent, supervisor | RF-08 |
+| Panel del supervisor | `/admin/dashboard` | supervisor | RF-10 |
+| Notificaciones (personal) | `/admin/notifications` | agent, supervisor | RF-09 |
 
 Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de ruta para que cada página sea un archivo HTML estático sin lógica de enrutamiento en el servidor.
 
 ### 2.1 Redirección posterior al login
 
-| Rol | Destino |
-|---|---|
-| passenger | `/passenger/bags` |
-| agent | `/staff/bags` |
-| supervisor | `/supervisor/dashboard` |
+| Rol | Portal | Destino |
+|---|---|---|
+| passenger | público (`/login`) | `/passenger/bags` |
+| agent | administración (`/admin/login`) | `/admin/bags` |
+| supervisor | administración (`/admin/login`) | `/admin/dashboard` |
+
+Cada formulario acepta solo los roles de su portal. Si una cuenta de otro portal inicia sesión, no se guarda la sesión y se muestra "Esta cuenta no puede iniciar sesión en este portal." (en `/login`, sin enlace ni mención a la administración) o "Esta cuenta es de pasajero. Ingresa por el portal público." (en `/admin/login`, con enlace al inicio de sesión público). Ninguna página pública enlaza `/admin`. Los guardas de página redirigen al personal que abre una página pública a `/admin` y al pasajero que abre una página de administración a `/`; `/admin` y `/` enrutan según el rol de la sesión y sin sesión llevan a su inicio de sesión. Al cerrar sesión cada portal vuelve a su propio inicio de sesión. Es una separación de interfaz: la API sigue validando el rol en cada endpoint.
 
 ### 2.2 Flujo de navegación
 
@@ -50,24 +56,25 @@ Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de
                         +----------+      +-----------+
           (sin token)   |  /login  |<---->| /register |
         +-------------->+----------+      +-----------+
+        |   (portal admin: /admin/login, mismo flujo, solo agent y supervisor)
         |                    | POST /auth/login
         |        +-----------+------------------------+
         |        |                   |                |
         |   passenger              agent          supervisor
         |        v                   v                v
-        |  /passenger/bags      /staff/bags    /supervisor/dashboard
-        |     |      |             |   |              |   (enlaces a /staff/*)
-        |     |      v             |   +-> /staff/bags/new
+        |  /passenger/bags      /admin/bags    /admin/dashboard
+        |     |      |             |   |              |   (enlaces a /admin/*)
+        |     |      v             |   +-> /admin/bags/new
         |     |  /passenger/       |   |
         |     |  claims            v   v
-        |     |      |        /staff/bags/view?id   /staff/claims
+        |     |      |        /admin/bags/view?id   /admin/claims
         |     v      v                                   |
         | /passenger/bags/view?id --> /passenger/        v
-        |     |        claims/new         claims/   /staff/claims/view?id
+        |     |        claims/new         claims/   /admin/claims/view?id
         |     +--------(si elegible)-----> view?id
         |
-        +-- cualquier 401 en cualquier pantalla: limpiar sesión y volver a /login
-   /notifications: accesible desde el encabezado de todos los roles
+        +-- cualquier 401 en cualquier pantalla: limpiar sesión y volver al login de su portal
+   /notifications (pasajero) y /admin/notifications (personal): accesibles desde el encabezado
 ```
 
 ## 3. Estructura común de pantalla
@@ -265,7 +272,7 @@ Notificaciones
 
 El supervisor usa las mismas pantallas (herencia de capacidades, ADR-0002).
 
-### 6.1 Maletas (`/staff/bags`)
+### 6.1 Maletas (`/admin/bags`)
 
 ```
 Maletas                                       [ Registrar maleta ]
@@ -278,10 +285,10 @@ Etiqueta exacta: [BT-______]  Estado: [Todos v]  [ Buscar ]
 ```
 
 - Endpoint: `GET /bags?tag_code=&status=&limit=50&offset=0`. La búsqueda por etiqueta es de coincidencia exacta. Validación en cliente del filtro: si se escribe, debe cumplir `^BT-[0-9]{6}$`.
-- Cada fila enlaza a `/staff/bags/view?id={id}`. Vacío: "No hay maletas con esos filtros."
+- Cada fila enlaza a `/admin/bags/view?id={id}`. Vacío: "No hay maletas con esos filtros."
 - La API no devuelve el nombre del dueño (solo `owner_id`); la tabla no lo muestra (brecha B4).
 
-### 6.2 Registrar maleta (`/staff/bags/new`)
+### 6.2 Registrar maleta (`/admin/bags/new`)
 
 ```
 Registrar maleta
@@ -297,10 +304,10 @@ Ubicación inicial         [Mostrador de registro]
 
 - Envío: `POST /bags` con `tag_code`, `owner_email`, `flight_number`, `departure_date`, `description`, `weight_kg`, `location`. Los campos opcionales vacíos no se envían.
 - Validaciones (api.md): `tag_code` con `^BT-[0-9]{6}$`; `owner_email` con formato de correo; `flight_number` no vacío; `departure_date` formato `AAAA-MM-DD` (campo `type="date"`); `description` obligatoria, hasta 255 caracteres; `weight_kg` mayor que 0; `location` hasta 120 caracteres (límite de `bag_events.location`).
-- 201: redirigir a `/staff/bags/view?id={id}` con "Maleta registrada."
+- 201: redirigir a `/admin/bags/view?id={id}` con "Maleta registrada."
 - Errores: 409 "El código de etiqueta ya existe" o "Vuelo ambiguo: indica la fecha de salida" (se muestra el `detail` y se enfoca el campo correspondiente); 404 "No existe el vuelo o el pasajero indicado" (`detail`); 422 por formato o porque el dueño no es pasajero; 403 se trata según la sección 4.
 
-### 6.3 Detalle de maleta y cambio de estado (`/staff/bags/view?id={id}`)
+### 6.3 Detalle de maleta y cambio de estado (`/admin/bags/view?id={id}`)
 
 ```
 < Volver a maletas
@@ -335,7 +342,7 @@ Historial
 - Validaciones: estado obligatorio; ubicación obligatoria, 1 a 120 caracteres; nota hasta 500 caracteres (contador).
 - 409: "Transición no permitida" con el `detail` y recarga del detalle (otro agente pudo cambiar el estado antes). 422: mensajes por campo. 404: mensaje de la sección 4.
 
-### 6.4 Reclamos (`/staff/claims`)
+### 6.4 Reclamos (`/admin/claims`)
 
 ```
 Reclamos
@@ -348,11 +355,11 @@ Estado: [Todos v]  Tipo: [Todos v]  [ Filtrar ]
 +----+-----------+------------+----------------+--------------+-----------+
 ```
 
-- Endpoint: `GET /claims?status=&type=&limit=50&offset=0` (RF-07). Cada número enlaza a `/staff/claims/view?id={id}`.
+- Endpoint: `GET /claims?status=&type=&limit=50&offset=0` (RF-07). Cada número enlaza a `/admin/claims/view?id={id}`.
 - La columna "Atrasado" usa `is_overdue`: texto "Sí" con un icono de texto "(!)" y el color de advertencia; nunca solo color (ver sección 9).
 - Vacío: "No hay reclamos con esos filtros."
 
-### 6.5 Detalle de reclamo y cambio de estado (`/staff/claims/view?id={id}`)
+### 6.5 Detalle de reclamo y cambio de estado (`/admin/claims/view?id={id}`)
 
 ```
 < Volver a reclamos
@@ -371,11 +378,11 @@ Comentario (obligatorio para Resuelto y Rechazado)  máx. 1000
 - Transiciones ofrecidas (ADR-0006): `abierto` ofrece en_revision, resuelto y rechazado; `en_revision` ofrece resuelto y rechazado; `resuelto` y `rechazado` no ofrecen nada y el formulario se reemplaza por "Reclamo cerrado" más la nota de resolución.
 - Validaciones: el comentario es obligatorio y no puede ser solo espacios si el estado es Resuelto o Rechazado (BR-07, CA-06); se valida en el cliente al enviar y se marca el campo con `aria-invalid="true"` y `aria-describedby` al mensaje. Máximo 1000 caracteres.
 - 422 de comentario: "Indica un comentario para cerrar el reclamo." 409: "Transición no permitida"; se recarga el detalle. 404: sección 4.
-- Enlace "Ver maleta" a `/staff/bags/view?id={bag_id}`.
+- Enlace "Ver maleta" a `/admin/bags/view?id={bag_id}`.
 
 ## 7. Pantalla del supervisor (issue #22)
 
-### 7.1 Panel (`/supervisor/dashboard`)
+### 7.1 Panel (`/admin/dashboard`)
 
 ```
 Panel de supervisión              Actualizado: 05/12/2026 14:30 [ Actualizar ]
@@ -406,7 +413,7 @@ Enlaces: [Ver todos los reclamos]  [Ver maletas]
 - Endpoint: `GET /dashboard` (solo supervisor). Todas las claves de estado vienen siempre, con 0 si no hay datos.
 - Tarjetas: `open_claims`, `overdue_claims.count`, y el total de maletas calculado en el cliente como la suma de `bags_by_status`.
 - Las dos distribuciones se muestran como tablas simples (`<table>` con `<caption>`), sin gráficos, para ser accesibles y no requerir bibliotecas. Opcional: una barra horizontal hecha con un `<progress>` o un `<div>` con ancho proporcional y el número escrito al lado.
-- La tabla de atrasados enlaza cada número a `/staff/claims/view?id={id}`. Vacío: "No hay reclamos atrasados." (con la tarjeta en estado neutro).
+- La tabla de atrasados enlaza cada número a `/admin/claims/view?id={id}`. Vacío: "No hay reclamos atrasados." (con la tarjeta en estado neutro).
 - Estados: cargando, error con "Reintentar", 401 a login, 403 si el rol no es supervisor (un agente que abra la ruta ve el mensaje de la sección 4).
 - Actualización manual con el botón "Actualizar". Sin sondeo automático en el MVP, para mantener el código simple.
 
@@ -481,8 +488,87 @@ Formato de fechas: se convierten desde ISO 8601 UTC a la zona horaria local del 
 ### 9.5 Diseño responsivo y tipografía
 
 - Una columna con ancho máximo de 960 px; en pantallas menores de 640 px, las tablas se envuelven en `<div class="table-wrap">` con `overflow-x: auto`.
-- Fuente del sistema (`system-ui, sans-serif`), tamaño base 16 px, interlineado 1,5. Sin fuentes externas ni imágenes obligatorias.
-- Sin animaciones; se respeta `prefers-reduced-motion` por omisión al no usarlas.
+- Fuente del sistema (`system-ui, sans-serif`), tamaño base 16 px, interlineado 1,5. Sin fuentes externas; las imágenes son ilustraciones SVG propias y decorativas (ver 9.6).
+- Animaciones solo de `transform` y `opacity` (entradas, esqueleto de carga, bucles decorativos de la portada); todo se desactiva con `prefers-reduced-motion: reduce` (ver 9.6).
+
+### 9.6 Diseño visual
+
+Resultado del proceso de la skill `interface-design` (issues #72 y #76). Es solo presentación: no cambia la API, las rutas ni el comportamiento. La versión 2 (#76) responde a la petición del director de una interfaz más viva: más color, imágenes nítidas y animaciones.
+
+**Intención.** El pasajero es una persona preocupada, con el teléfono en la mano, que quiere saber dónde está su maleta y presentar un reclamo; la interfaz debe sentirse clara, cercana y tranquila. El agente trabaja en el mostrador con tareas repetidas; necesita tablas densas y rápidas de leer. El supervisor necesita ver de un vistazo cuántos reclamos están atrasados. Dominio explorado: carrusel de equipaje, etiqueta de maleta, plataforma, pista, manifiesto, ruta del vuelo, código IATA, hora dorada en la plataforma. Mundo de color: azul de crepúsculo, ámbar de amanecer, verde azulado de señalización, asfalto, papel crema de la etiqueta y rojo de señal.
+
+**Elemento distintivo.** La etiqueta de equipaje en papel: la marca lleva su orificio, cada código `BT-000000` se muestra como una ficha con borde perforado (`.tag-code`), el historial se dibuja como una línea de ruta que se traza sola y termina en un punto de destino que pulsa, y la portada muestra una etiqueta que se balancea sobre la escena.
+
+**Paleta.** Una sola hoja (`styles.css`) y una capa de tema (`admin.css`) con los mismos nombres y distintos valores. Nombres del dominio: `--apron` (fondo), `--paper` (tarjeta), `--ink`, `--ink-soft`, `--ink-faint` (tres niveles de texto), `--route` y `--route-bright` (color de acción), `--dusk` (cielo de crepúsculo `#0B1F4D`), `--sunrise` y `--sunrise-bright` (ámbar `#F59E0B` y `#FBBF24`), `--teal` (`#0F766E`), `--signal` (atrasado o error), `--cleared` (éxito), `--tag-*` (etiqueta), `--tarmac` y `--runway` (administración). Fondo con degradado de cielo en la parte superior de cada página, tarjetas con franja de color y lavados suaves (azul, verde azulado, ámbar), cabecera con filete degradado azul, verde azulado y ámbar, botones con degradado y sombra de color, profundidad por sombras en capas (anillo más dos capas, y una sombra mayor al elevar). Base de 4 px, radios de 8, 10 y 14 px, escala tipográfica de razón 1,25.
+
+| Portal | Identidad |
+|---|---|
+| Público | Claro y cálido: cielo azul claro que se funde con el fondo `#F3F6FA`, tarjetas blancas con franja superior azul, verde azulado o ámbar, acción azul `#1D4ED8`, portada de crepúsculo con botón de amanecer `#FBBF24`. |
+| Administración | Denso y operativo con más vida: fondo `#EDF1F5` con lavado verde azulado, cabecera de asfalto `#0F172A` con línea central de pista ámbar, título de página sobre banner oscuro con radar y pista, tablas con cabecera de asfalto y filete ámbar, fichas KPI tintadas (ámbar y verde azulado), acción verde azulado `#0F766E`. |
+
+**Conjunto de imágenes.** Ilustraciones vectoriales SVG propias en `app/static/img/` (independientes de la resolución: nítidas en pantallas 4K y retina), sin URL externas, CDN, fotos ni recursos de terceros. Cada archivo pesa menos de 6 KB y el conjunto completo unos 25 KB. Las imágenes decorativas llevan `alt=""` y `aria-hidden="true"`; la cinta de equipaje de la portada tiene texto alternativo.
+
+| Archivo | Uso |
+|---|---|
+| `hero-scene.svg`, `hero-plane.svg`, `hero-clouds.svg` | Portada: terminal y avión a la hora dorada, carro de equipaje, avión y nubes como capas animables |
+| `conveyor.svg` | Cinta de equipaje con maletas, banda final de la portada |
+| `auth-scene.svg` | Lado ilustrado de iniciar sesión y crear cuenta |
+| `admin-banner.svg`, `admin-aside.svg` | Banner de título y lado ilustrado del acceso de administración |
+| `empty-bags.svg`, `empty-claims.svg`, `empty-notifications.svg` | Estados vacíos |
+| `icon-bag.svg`, `icon-route.svg`, `icon-claim.svg` | Iconos de los tres pasos de la portada |
+| `icon-check.svg`, `icon-alert.svg` | Iconos de mensajes y errores de campo (máscara CSS con el color del texto) |
+| `favicon.svg` | Icono de la pestaña |
+
+**Inventario de animaciones.** Solo `transform` y `opacity`; `will-change` únicamente en nubes y avión.
+
+| Animación | Dónde |
+|---|---|
+| Entrada escalonada (subida suave, 55 ms entre elementos) | Títulos, tarjetas, filas de tablas, notificaciones, pasos de la portada |
+| Avión que cruza, nubes a la deriva, etiqueta que se balancea, punto del eyebrow que late | Portada |
+| Maleta que recorre la línea de estados | Portada, sección de etapas |
+| Línea de historial que se traza y punto de destino con anillo que pulsa | Detalle de maleta |
+| Punto que late en estados Abierto, Retrasado, Extraviado y "Atrasado (!)" | Insignias de estado |
+| Punto que late junto a "Reclamos atrasados" | Panel del supervisor |
+| Cifras que cuentan de 0 al valor (JavaScript sin `innerHTML`, 650 ms) | Panel del supervisor |
+| Barrido de brillo sobre bloques de carga (esqueleto) | Sustituye al indicador giratorio |
+| Elevación y sombra al pasar el cursor, pulsación con escala 0,97, transición de color y de anillo de foco | Botones, tarjetas, filas, entradas |
+| Mensajes y errores de campo que entran con una breve caída | Alertas con icono |
+
+**Política de movimiento reducido.** Al final de `styles.css`, `@media (prefers-reduced-motion: reduce)` desactiva todas las transiciones y animaciones (`animation: none`, `transition: none`), incluidas las del avión, las nubes y el esqueleto; los elementos quedan en su estado final visible. El conteo de cifras comprueba `matchMedia` y escribe el valor final de inmediato. Ningún contenido depende del movimiento.
+
+**Jerarquía.** En el panel del supervisor el punto focal es el panel de reclamos atrasados: cifra grande en rojo, franja de aviso y las filas debajo; las fichas KPI y las distribuciones por estado bajan de nivel. En las listas, las filas atrasadas se marcan con borde rojo y fondo suave además del texto "Sí (!)". En los detalles, el estado actual acompaña al código de la maleta. La portada tiene un único foco (título y botón de amanecer sobre el cielo), seguido de tres pasos, las etapas y una banda de cierre.
+
+**Estados.** Carga con esqueleto, vacío con ilustración y borde discontinuo, error, sin permiso y no encontrado con borde y lavado rojos, campo inválido con borde, fondo, icono y texto de error, mensajes con icono y franja lateral. En móvil, la ilustración de acceso pasa a una banda bajo el formulario.
+
+**Contraste medido** (fórmula WCAG 2.1; texto 4,5:1, componentes 3:1). El texto sobre degradados e ilustraciones se calculó sobre el peor color posible bajo el velo de la portada (opacidad mínima de 0,84 junto al texto en escritorio y 0,75 en anchos medios; blanco, crema o coral).
+
+| Par | Relación |
+|---|---|
+| Texto `#0F1A2B` sobre fondo público `#F3F6FA` / banda de título `#E3EFFF` | 16,11 / 15,01 |
+| Secundario `#364559` / terciario `#526176` sobre `#D6E6FF` (degradado de cielo) | 7,72 / 4,99 |
+| Enlace `#1D4ED8` sobre `#D6E6FF` | 5,30 |
+| Enlace `#0F766E` sobre lavado de administración `#E0EEED` | 4,59 |
+| Portada: `#E6ECFA` / eyebrow `#FDE68A` sobre velo 0,84 en el peor caso | 9,34 / 8,88 |
+| Portada en anchos medios: `#E6ECFA` / `#FDE68A` sobre velo 0,75 en el peor caso | 6,08 / 5,78 |
+| Botón de amanecer `#1C1305` sobre `#FCD34D` / `#FBBF24` | 12,72 / 10,99 |
+| Botón fantasma blanco sobre velo (peor caso) | 10,58 |
+| Botón blanco sobre `#2563EB` / `#1D4ED8` / `#1E3A8A` | 5,17 / 6,70 / 10,36 |
+| Botón de administración blanco sobre `#0F766E` / `#115E59` | 5,47 / 7,58 |
+| Lado ilustrado: blanco / `#E6ECFA` / `#FCD34D` sobre velo 0,88 | 12,65 / 10,69 / 8,77 |
+| Lado ilustrado de administración: blanco / `#FBBF24` | 13,60 / 8,15 |
+| Banda de cierre: `#E6ECFA` sobre `#1E3A8A` / `#0F766E` | 8,75 / 4,62 |
+| Banner de administración `#F8FAFC` sobre `#10303A` / `#0F172A` / con ámbar al 45 % | 13,33 / 17,06 / 4,79 |
+| Cabecera de tabla `#1E3A8A` sobre `#E1EBFF`; `#E2E8F0` sobre `#1E293B` | 8,65 / 11,87 |
+| Ficha KPI ámbar `#5C2A07` sobre `#FFF4DD` / `#FFE7B5` | 10,75 / 9,70 |
+| Ficha KPI verde azulado `#064E45` sobre `#E6F6F3` / `#C4ECE6` | 8,63 / 7,55 |
+| Numeral de los pasos `#526176` sobre `#EAF0FF` | 5,53 |
+| Borde de control `#627086` sobre `#F7F9FC` | 4,76 |
+| Enlace de cabecera `#CBD5E1` sobre asfalto `#0F172A` / `#0F4F4B` | 12,02 / 6,31 |
+| Insignias: neutral / info / advertencia / éxito / hecho / peligro | 12,22 / 8,49 / 8,15 / 8,57 / 9,27 / 8,20 |
+| Etiqueta `#3A2E0B` sobre papel `#FBF3DC` | 12,03 |
+| Error `#B91C1C` sobre blanco / sobre `#FEF2F2` | 6,47 / 5,91 |
+
+Foco visible de 3 px en todos los controles (ámbar sobre la cabecera oscura) más un halo suave en las entradas, objetivos de al menos 24 por 24 px (44 px en botones y navegación), sin desbordamiento horizontal de la página a 390 px en las 18 pantallas (comprobado en el navegador con un iframe de 390 px; las tablas conservan `.table-wrap`), sin emojis ni recursos externos.
 
 ## 10. Brechas detectadas en la API (`api.md`)
 
@@ -506,14 +592,16 @@ Cada pantalla es un archivo HTML estático con un módulo JavaScript pequeño. N
 ```
 app/static/
 ├── css/
-│   └── styles.css            # único archivo CSS: variables, layout, tablas, formularios, insignias
+│   ├── styles.css            # base compartida: variables, layout, tablas, formularios, insignias
+│   └── admin.css             # capa de tema del portal de administración (body[data-portal="admin"])
 ├── js/
 │   ├── api.js                # fetch con base /api/v1, cabecera Bearer, manejo central de 401 y errores
 │   ├── auth.js               # guardar/leer/borrar sesión, requireRole(role), redirección por rol
 │   ├── ui.js                 # estados (cargando, vacío, error), mensajes, errores por campo, foco
 │   ├── labels.js             # etiquetas y clases de insignias, formato de fechas
 │   ├── layout.js             # pinta el encabezado y el menú según el rol
-│   ├── login.js
+│   ├── home.js               # presentación pública: redirige si hay sesión
+│   ├── login.js              # compartido por /login y /admin/login (según data-portal)
 │   ├── register.js
 │   ├── notifications.js
 │   ├── passenger/
@@ -522,15 +610,16 @@ app/static/
 │   │   ├── claim-new.js      # nuevo reclamo (5.5)
 │   │   ├── claims.js         # lista de reclamos (5.6)
 │   │   └── claim-detail.js   # detalle de reclamo (5.7)
-│   ├── staff/
+│   ├── admin/
+│   │   ├── index.js          # entrada /admin: enruta por rol
 │   │   ├── bags.js           # lista (6.1)
 │   │   ├── bag-new.js        # registro (6.2)
 │   │   ├── bag-detail.js     # detalle y cambio de estado (6.3)
 │   │   ├── claims.js         # lista (6.4)
-│   │   └── claim-detail.js   # detalle y cambio de estado (6.5)
-│   └── supervisor/
-│       └── dashboard.js      # panel (7.1)
+│   │   ├── claim-detail.js   # detalle y cambio de estado (6.5)
+│   │   └── dashboard.js      # panel (7.1)
 └── pages/
+    ├── index.html            # presentación pública
     ├── login.html
     ├── register.html
     ├── notifications.html
@@ -540,17 +629,19 @@ app/static/
     │   ├── claim-new.html
     │   ├── claims.html
     │   └── claim-detail.html
-    ├── staff/
-    │   ├── bags.html
-    │   ├── bag-new.html
-    │   ├── bag-detail.html
-    │   ├── claims.html
-    │   └── claim-detail.html
-    └── supervisor/
-        └── dashboard.html
+    └── admin/
+        ├── index.html        # entrada /admin
+        ├── login.html
+        ├── dashboard.html
+        ├── bags.html
+        ├── bag-new.html
+        ├── bag-detail.html
+        ├── claims.html
+        ├── claim-detail.html
+        └── notifications.html
 ```
 
-Cada página HTML incluye `<link rel="stylesheet" href="/static/css/styles.css">` y un único `<script type="module" src="/static/js/...">`. Los módulos comunes (`api.js`, `auth.js`, `ui.js`, `labels.js`, `layout.js`) se importan con `import`.
+Cada página HTML declara su portal con `<body data-portal="public">` o `<body data-portal="admin">`, incluye `<link rel="stylesheet" href="/static/css/styles.css">` (en las páginas de administración, además, `admin.css` con el tema) y un único `<script type="module" src="/static/js/...">`. Los módulos comunes (`api.js`, `auth.js`, `ui.js`, `labels.js`, `layout.js`) se importan con `import`.
 
 ### 11.1 Rutas del servidor
 
@@ -558,7 +649,7 @@ El servidor monta `app/static` en `/static` (`StaticFiles`) y expone las rutas d
 
 | Ruta de página | Archivo |
 |---|---|
-| `GET /` | redirige a `/login` |
+| `GET /` | `pages/index.html` (presentación; con sesión redirige según el rol) |
 | `GET /login` | `pages/login.html` |
 | `GET /register` | `pages/register.html` |
 | `GET /notifications` | `pages/notifications.html` |
@@ -567,12 +658,17 @@ El servidor monta `app/static` en `/static` (`StaticFiles`) y expone las rutas d
 | `GET /passenger/claims/new` | `pages/passenger/claim-new.html` |
 | `GET /passenger/claims` | `pages/passenger/claims.html` |
 | `GET /passenger/claims/view` | `pages/passenger/claim-detail.html` |
-| `GET /staff/bags` | `pages/staff/bags.html` |
-| `GET /staff/bags/new` | `pages/staff/bag-new.html` |
-| `GET /staff/bags/view` | `pages/staff/bag-detail.html` |
-| `GET /staff/claims` | `pages/staff/claims.html` |
-| `GET /staff/claims/view` | `pages/staff/claim-detail.html` |
-| `GET /supervisor/dashboard` | `pages/supervisor/dashboard.html` |
+| `GET /admin` | `pages/admin/index.html` (enruta según el rol) |
+| `GET /admin/login` | `pages/admin/login.html` |
+| `GET /admin/notifications` | `pages/admin/notifications.html` |
+| `GET /admin/bags` | `pages/admin/bags.html` |
+| `GET /admin/bags/new` | `pages/admin/bag-new.html` |
+| `GET /admin/bags/view` | `pages/admin/bag-detail.html` |
+| `GET /admin/claims` | `pages/admin/claims.html` |
+| `GET /admin/claims/view` | `pages/admin/claim-detail.html` |
+| `GET /admin/dashboard` | `pages/admin/dashboard.html` |
+
+Las rutas anteriores `/staff/bags`, `/staff/bags/new`, `/staff/bags/view`, `/staff/claims`, `/staff/claims/view` y `/supervisor/dashboard` responden 308 hacia su equivalente `/admin/...` y conservan la cadena de consulta. Todas las páginas y redirecciones se sirven con `Cache-Control: no-store`.
 
 Las páginas HTML no contienen datos sensibles (solo el cascarón); por eso pueden servirse sin autenticación. Cada módulo llama a `requireRole(...)` al cargar. Se recomienda un router propio (`app/routers/pages.py`) excluido del esquema OpenAPI (`include_in_schema=False`) para no romper la prueba de comparación de rutas documentadas de `api.md` sección 9.
 
@@ -583,8 +679,9 @@ Las páginas HTML no contienen datos sensibles (solo el cascarón); por eso pued
 | #20 | Base común (`styles.css`, módulos comunes, montaje de estáticos y `pages.py`), login, registro, notificaciones y pantallas del pasajero (5.1 a 5.8). |
 | #21 | Pantallas del agente (6.1 a 6.5). |
 | #22 | Panel del supervisor (7.1). |
+| #70 | División en portal público y portal de administración (ADR-0008): rutas `/admin/*`, tema `admin.css`, inicios de sesión por portal y guardas. |
 
-El módulo `api.js` expone una función única, por ejemplo `apiRequest(method, path, body)`, que agrega la cabecera `Authorization`, convierte las respuestas en `{status, data}` o lanza un error con `status` y `detail`, y ante un 401 borra la sesión y redirige a `/login?expired=1`.
+El módulo `api.js` expone una función única, por ejemplo `apiRequest(method, path, body)`, que agrega la cabecera `Authorization`, convierte las respuestas en `{status, data}` o lanza un error con `status` y `detail`, y ante un 401 borra la sesión y redirige al login de su portal con `?expired=1`.
 
 ## 12. Trazabilidad con los objetivos
 

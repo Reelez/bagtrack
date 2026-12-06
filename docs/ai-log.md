@@ -147,6 +147,20 @@ Registro de interacciones relevantes con agentes de IA. Una entrada por interacc
 - Revisión humana: el director autorizó la ejecución continua el 2026-12-05 y pidió que el proyecto funcione al 100 %; los hallazgos provienen de una pasada de QA en navegador hecha por un agente de propósito general. La verificación en navegador del arreglo queda pendiente tras el redespliegue. Las notificaciones sembradas conservan el texto anterior; los nombres de propietario o reclamante para el personal siguen como brecha B4.
 - Aprendizaje: las pruebas con `TestClient` no ejercen la caché del navegador ni el bfcache; solo una pasada en navegador real los expuso. Además, la salida de Node en Windows no es UTF-8 por defecto, por lo que las pruebas que la leen deben fijar la codificación.
 
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: dividir la interfaz web en un portal público (pasajeros) y un portal de administración (agentes y supervisores) dentro de la misma aplicación FastAPI (issue #70).
+- Prompt/instrucción (resumen): el orquestador pidió rutas `/admin/*` con redirecciones 308 desde `/staff/*` y `/supervisor/dashboard`, inicios de sesión que rechazan los roles del otro portal sin guardar la sesión, guardas de página por portal, un tema propio para la administración con contraste AA y objetivos táctiles de al menos 24 px, reutilización de los módulos compartidos, pruebas, ADR-0008 y actualización de README, ux-flows, CHANGELOG y este registro, sin modificar OpenAPI ni `api.md`.
+- Resultado: rama `feat/70-public-admin-portals` y PR hacia `develop`; `app/routers/pages.py` (tablas de páginas públicas, de administración y de redirecciones), cabecera `no-store` también para las redirecciones, `app/static/css/admin.css`, módulos `auth.js`, `layout.js`, `ui.js`, `api.js` y `login.js` con lógica por portal (`data-portal`), páginas `index`, `admin/index`, `admin/login` y `admin/notifications`, y traslado de las pantallas del personal a `pages/admin` y `js/admin` con `git mv`. Pruebas nuevas de rutas, redirecciones, cabeceras y ayudantes puros de los guardas.
+- Revisión humana: el director pidió la división el 2026-12-06 y eligió la opción 1 (dos puntos de entrada en la misma aplicación) en el chat. La revisión visual, la de teclado y las pruebas del flujo completo en un navegador real quedan pendientes: el agente no tiene navegador y solo verificó con pruebas automáticas, `curl` sobre una instancia local con SQLite y `node --check`.
+- Aprendizaje: la separación por portal en el navegador no es un control de seguridad; quedó dicho en el ADR y en el README para no sobrestimarla. Escribir archivos con Python en Windows convierte los finales de línea, así que se editaron en modo binario para conservar CRLF y LF.
+
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: mejorar la calidad visual de los portales público y de administración sin cambiar API, rutas ni comportamiento (issue #72).
+- Prompt/instrucción (resumen): el orquestador pidió aplicar la skill `interface-design` (brief de intención, exploración del dominio, elemento distintivo, jerarquía, tokens, estados) priorizando el portal de administración y el panel del supervisor, con contraste AA, foco visible, objetivos de 24 px y sin desbordamiento horizontal a 390 px.
+- Resultado: rama `feat/72-visual-polish` y PR hacia `develop`; `styles.css` y `admin.css` rehechos sobre un sistema único de tokens, ayudantes `tagCode`, `tagLink` y `historyItem` en `labels.js`, columnas numéricas y clase de fila en `renderTable`, panel de atrasados reorganizado en `dashboard.js` y página de inicio con presentación. Verificado en navegador a 1400 px y a 390 px (marco de 390 px) y con las pruebas del repositorio.
+- Revisión humana: el director instaló la skill `interface-design` y pidió las mejoras visuales el 2026-12-06; la revisión del PR queda pendiente.
+- Aprendizaje: la ventana del navegador de pruebas no cambió el ancho de la ventana gráfica, por lo que el ancho móvil se emuló con un iframe del mismo origen; los módulos JavaScript quedan en la caché del navegador y hay que forzar la recarga para ver cambios.
+
 ## Retrospectiva
 
 Cierre del proyecto al 2026-12-05, escrita por `docs-writer` con base en el repositorio y en GitHub. Pregunta guía del curso: ¿cómo utilizar IA con multiagentes para acelerar el ciclo completo de desarrollo de software sin sacrificar calidad?
@@ -223,3 +237,17 @@ Aviso de honestidad: la supervisión humana efectiva fue menor que la que sugier
 ### Mejoras futuras (issue #32)
 
 Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de código, documentadas en `docs/future-improvements.md`: pruebas de concurrencia en PostgreSQL (#57), limitación de intentos de inicio de sesión (#59) y marcado de notificaciones como leídas (#55). Quedan registradas sin priorizar las cabeceras de seguridad y CSP (#56) y el límite del panel (#58). Ninguna amplía el alcance del MVP.
+
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: que el portal público no exponga la URL del portal de administración y que los archivos locales del skill no entren al repositorio (issue #74).
+- Prompt/instrucción (resumen): el director pidió eliminar el enlace directo al portal de administración de lo que ve el público, ignorar los archivos del skill instalado y abrir el PR a `main`.
+- Resultado: se quitó el enlace de la portada, el rechazo de una cuenta de personal en `/login` usa un mensaje neutro sin enlace, se añadió una prueba que impide mencionar la administración en las páginas públicas y se actualizaron `.gitignore`, README, ADR-0008 y `ux-flows.md`. 572 pruebas, cobertura 99,67 %.
+- Revisión humana: el director dio la instrucción en el chat el 2026-12-06; la ejecución la hizo el orquestador. Limitación: ocultar la URL es discreción del punto de entrada y no un control de acceso; la API sigue validando el rol en cada endpoint y la ruta `/admin/login` sigue existiendo para quien la conozca.
+- Aprendizaje: la URL también se filtraba por el enlace del mensaje de rechazo del login público, no solo por la portada; conviene buscar todas las rutas del otro portal en los textos visibles.
+
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: rediseño visual v2 de ambos portales, con más color, imágenes nítidas y animaciones (issue #76).
+- Prompt/instrucción (resumen): usar la skill `interface-design` para que la interfaz deje de verse simple: paleta más viva, ilustraciones propias, animaciones que respeten `prefers-reduced-motion`, contraste AA, 390 px sin desbordamiento y ningún cambio de comportamiento ni de API.
+- Resultado: paleta de crepúsculo y amanecer, 16 ilustraciones SVG propias (unos 25 KB), animaciones de `transform` y `opacity`, esqueleto de carga, estados vacíos ilustrados, acceso con ilustración lateral, alertas con icono y cifras del panel que cuentan. Se añadieron pruebas de tipo de contenido, peso y recursos externos de los SVG y de que toda imagen referenciada existe. 575 pruebas, cobertura 99,67 %. Revisión en navegador a 1400 y 390 px de las 18 pantallas sin desbordamiento.
+- Revisión humana: el director pidió el 2026-12-06 una interfaz más viva, con más color, imágenes nítidas 4K y animaciones; las imágenes son SVG propios en lugar de fotos rasterizadas porque son independientes de la resolución, pesan poco y no dependen de terceros. Pendiente la revisión visual del director.
+- Aprendizaje: una animación con `fill-mode: both` mantiene el último fotograma y anula los estados `:hover` con `transform`; las entradas usan `backwards`. Las pruebas existentes prohíben `http` en el CSS, por lo que las ilustraciones van en archivos y no como URI de datos.

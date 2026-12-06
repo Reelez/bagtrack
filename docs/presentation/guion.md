@@ -56,7 +56,7 @@ Narración mientras se ejecutan los pasos del plan de la sección siguiente:
 
 1. Levantar la pila: `docker compose up -d`, esperar a que `app` y `db` estén `healthy`.
 2. Recargar los datos con fechas nuevas: `docker compose exec app python -m app.seed --reset`.
-3. Dejar en `retrasado` la maleta `BT-900002` de Ana, que el seed deja en `en_transito`: entrar como `agent1@example.com` en una ventana aparte, abrir `/staff/bags`, buscar `BT-900002` y cambiar su estado a `retrasado` (ubicación "PTY sorting hall"). Es necesario porque un reclamo exige maleta retrasada o extraviada (BR-05) y las maletas retrasadas de Ana (`BT-900013`) ya tienen un reclamo abierto (BR-06).
+3. Dejar en `retrasado` la maleta `BT-900002` de Ana, que el seed deja en `en_transito`: entrar como `agent1@example.com` en una ventana aparte, abrir `/admin/bags` (iniciar sesión en `/admin/login`), buscar `BT-900002` y cambiar su estado a `retrasado` (ubicación "PTY sorting hall"). Es necesario porque un reclamo exige maleta retrasada o extraviada (BR-05) y las maletas retrasadas de Ana (`BT-900013`) ya tienen un reclamo abierto (BR-06).
 4. Abrir cuatro pestañas o perfiles: pasajera, agente, MailHog (`http://localhost:8025`) y supervisor. Contraseña de todos los usuarios de demostración: `Demo12345`.
 5. Respaldo: tener una captura de cada pantalla y la salida de `python3 scripts/smoke_test.py` (12 de 12 pasos) por si la demo en vivo falla.
 
@@ -67,9 +67,9 @@ Narración mientras se ejecutan los pasos del plan de la sección siguiente:
 | 1 | 0:00 a 0:15 | Pasajera `ana@example.com` | Iniciar sesión en `/login` | Llega a `/passenger/bags` con sus maletas |
 | 2 | 0:15 a 0:30 | Pasajera | Abrir `BT-900002` | Estado `retrasado` e historial de eventos |
 | 3 | 0:30 a 0:50 | Pasajera | Presentar reclamo de tipo `retrasada` con una descripción breve | El reclamo queda `abierto` y aparece en `/passenger/claims` |
-| 4 | 0:50 a 1:10 | Agente `agent1@example.com` | En `/staff/claims`, abrir el reclamo y pasarlo a `en_revision` con un comentario | Estado actualizado; el correo sale a MailHog |
+| 4 | 0:50 a 1:10 | Agente `agent1@example.com` | En `/admin/claims`, abrir el reclamo y pasarlo a `en_revision` con un comentario | Estado actualizado; el correo sale a MailHog |
 | 5 | 1:10 a 1:20 | Cualquiera | Mostrar MailHog en `http://localhost:8025` | Correo dirigido a `ana@example.com` |
-| 6 | 1:20 a 1:30 | Supervisor `supervisor@example.com` | Abrir `/supervisor/dashboard` | Reclamos abiertos, atrasados y distribución por estado |
+| 6 | 1:20 a 1:30 | Supervisor `supervisor@example.com` | Abrir `/admin/dashboard` | Reclamos abiertos, atrasados y distribución por estado |
 
 Valores esperados del panel con el seed recién cargado y los pasos 1 a 4 hechos: 5 reclamos abiertos (4 del seed más el nuevo; `abierto` y `en_revision` cuentan como abiertos) y 2 atrasados (`BT-900004` y `BT-900005`). Son valores derivados del seed y de la salida de la prueba de humo (4 abiertos y 2 atrasados antes del reclamo nuevo); confirmarlos en el ensayo, porque no se ejecutó este recorrido exacto con navegador.
 

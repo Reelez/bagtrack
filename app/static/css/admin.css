@@ -1,0 +1,179 @@
+/* BagTrack Administracion: theme layer loaded after styles.css on admin pages.
+   Same token names as the public portal with different values: a dark
+   tarmac header with a runway centre line, a teal route colour, runway amber
+   as the single warm accent, tinted KPI tiles, dark table headers and a
+   denser rhythm (smaller body text, tighter cells, wider page). */
+
+body[data-portal="admin"] {
+  --apron: #edf1f5;
+  --field: #f5f8fa;
+  --paper-sunk: #e3e9f0;
+  --page-wash: linear-gradient(180deg, #e0eeed 0%, #e8f0f2 40%, rgba(237, 241, 245, 0) 100%);
+  --route: #0f766e;
+  --route-bright: #0f766e;
+  --route-deep: #115e59;
+  --route-wash: #e6f6f3;
+  --sky-wash: #e6f2f1;
+  --glow: rgba(15, 118, 110, 0.24);
+  --shadow-lift: 0 0 0 1px rgba(15, 118, 110, 0.2), 0 14px 28px -12px rgba(15, 118, 110, 0.4),
+    0 4px 10px -4px rgba(15, 26, 43, 0.16);
+  --radius-card: 10px;
+  --max-width: 72rem;
+  --font-body: 0.9375rem;
+  --cell-pad-y: 0.5625rem;
+
+  --tarmac: #0f172a;
+  --tarmac-line: #334155;
+  --runway: #fbbf24;
+
+  --header-bg: var(--tarmac);
+  --header-bg-image: linear-gradient(100deg, #0f172a 0%, #10303a 70%, #0f4f4b 100%);
+  --header-ink: #f8fafc;
+  --header-link: #cbd5e1;
+  --header-link-hover: #ffffff;
+  --header-mark: var(--runway);
+  --header-seam: var(--runway);
+  --header-current: var(--runway);
+  --beacon: var(--route);
+  --stripe: repeating-linear-gradient(90deg, var(--runway) 0 28px, transparent 28px 44px);
+
+  --table-head-bg: #1e293b;
+  --table-head-ink: #e2e8f0;
+  --table-head-line: var(--runway);
+  --table-accent: #0f766e;
+  --zebra: rgba(15, 118, 110, 0.045);
+  --row-hover: #e4f3f1;
+}
+
+body[data-portal="admin"] .site-header {
+  border-bottom-width: 3px;
+}
+
+body[data-portal="admin"] .site-header::before {
+  height: 3px;
+  background-color: #0b1220;
+}
+
+body[data-portal="admin"] .site-header :focus-visible {
+  outline-color: var(--runway);
+}
+
+body[data-portal="admin"] h1 {
+  font-size: 1.5rem;
+}
+
+/* Page title: a dark tarmac banner with the runway and radar illustration. */
+body[data-portal="admin"] main > h1 {
+  display: flex;
+  align-items: center;
+  min-height: 5.5rem;
+  padding: 1.25rem 1.75rem;
+  background: #0f172a url("/static/img/admin-banner.svg") right center / cover no-repeat;
+  color: #f8fafc;
+  border-radius: var(--radius-card);
+  box-shadow: 0 16px 30px -20px rgba(15, 23, 42, 0.8), 0 0 0 1px rgba(15, 23, 42, 0.5);
+}
+
+body[data-portal="admin"] main > h1::before {
+  width: 6px;
+  background: linear-gradient(180deg, var(--runway), #2dd4bf);
+}
+
+body[data-portal="admin"] main > h1::after {
+  display: none;
+}
+
+body[data-portal="admin"] .role-badge {
+  display: inline-block;
+  padding: 0.0625rem 0.625rem;
+  border-radius: 4px;
+  background: var(--runway);
+  color: #111827;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Buttons inside the dark header are ghost buttons. */
+body[data-portal="admin"] .site-header .button-secondary {
+  background: transparent;
+  border-color: #94a3b8;
+  color: #f8fafc;
+}
+
+body[data-portal="admin"] .site-header .button-secondary:hover {
+  background: rgba(248, 250, 252, 0.1);
+  border-color: #f8fafc;
+  color: #ffffff;
+}
+
+body[data-portal="admin"] .tag-code {
+  font-size: 0.78125em;
+}
+
+body[data-portal="admin"] .auth-card {
+  border-top: 6px solid var(--runway);
+}
+
+body[data-portal="admin"] .auth-aside {
+  background: #0b1220;
+}
+
+body[data-portal="admin"] .auth-aside::before {
+  background: linear-gradient(180deg, rgba(11, 18, 32, 0.95) 0%, rgba(11, 18, 32, 0.88) 40%, rgba(11, 18, 32, 0) 74%);
+}
+
+body[data-portal="admin"] .aside-kicker {
+  color: var(--runway);
+}
+
+@media (min-width: 900px) {
+  body[data-portal="admin"] .auth-card {
+    border-top: 0;
+    box-shadow: inset 0 6px 0 var(--runway);
+  }
+}
+
+/* Overdue hero: hazard stripe above the focal panel, like apron markings. */
+body[data-portal="admin"] .overdue-panel.is-active {
+  border-top: 0;
+  position: relative;
+}
+
+body[data-portal="admin"] .overdue-panel.is-active::before {
+  content: "";
+  display: block;
+  height: 8px;
+  background: repeating-linear-gradient(-45deg, var(--tarmac) 0 10px, var(--runway) 10px 20px);
+}
+
+/* Dark filter bar and dense forms keep the operational feel. */
+body[data-portal="admin"] .filter-form {
+  box-shadow: var(--shadow-card), inset 5px 0 0 var(--runway);
+}
+
+body[data-portal="admin"] .content form,
+body[data-portal="admin"] #view > form {
+  border-top-color: var(--runway);
+}
+
+body[data-portal="admin"] .history,
+body[data-portal="admin"] .table-wrap {
+  border-top-color: var(--table-accent);
+}
+
+body[data-portal="admin"] .detail-list {
+  box-shadow: var(--shadow-card), inset 5px 0 0 var(--runway);
+}
+
+@media (max-width: 640px) {
+  body[data-portal="admin"] {
+    --font-body: 1rem;
+  }
+
+  body[data-portal="admin"] main > h1 {
+    min-height: 4.5rem;
+    padding: 1rem 1.25rem;
+  }
+}

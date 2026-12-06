@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.routers.pages import PAGE_FILES
+from app.routers.pages import LEGACY_REDIRECTS, PAGE_FILES
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -13,8 +13,17 @@ def test_page_shells_are_not_cacheable(client: TestClient, route: str) -> None:
     assert response.headers["pragma"] == "no-cache"
 
 
-def test_root_redirect_is_not_cacheable(client: TestClient) -> None:
-    response = client.get("/", follow_redirects=False)
+@pytest.mark.parametrize("route", sorted(LEGACY_REDIRECTS))
+def test_legacy_redirects_are_not_cacheable(client: TestClient, route: str) -> None:
+    response = client.get(route, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("route", ["/", "/admin", "/admin/login", "/admin/dashboard"])
+def test_portal_entry_points_are_not_cacheable(client: TestClient, route: str) -> None:
+    response = client.get(route, follow_redirects=False)
+    assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 
 

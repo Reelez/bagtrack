@@ -1,5 +1,5 @@
 import { apiGet, buildQuery } from "../api.js";
-import { BAG_STATUS, badge, flightText } from "../labels.js";
+import { BAG_STATUS, badge, flightText, tagLink } from "../labels.js";
 import { startPage } from "../layout.js";
 import { TAG_CODE_PATTERN } from "../rules.js";
 import {
@@ -8,7 +8,6 @@ import {
   createStates,
   fillSelect,
   focusFirstInvalid,
-  link,
   renderTable,
   setFieldError,
 } from "../ui.js";
@@ -23,6 +22,7 @@ if (startPage(["agent", "supervisor"])) {
 
   const states = createStates(document.getElementById("view"), {
     emptyMessage: "No hay maletas con esos filtros.",
+    emptyImage: "bags",
   });
   const pager = createPager(LIMIT, () => load());
 
@@ -44,7 +44,7 @@ if (startPage(["agent", "supervisor"])) {
         renderTable(
           "Maletas",
           [
-            { header: "Etiqueta", cell: (bag) => link(`/staff/bags/view?id=${bag.id}`, bag.tag_code) },
+            { header: "Etiqueta", cell: (bag) => tagLink(`/admin/bags/view?id=${bag.id}`, bag.tag_code) },
             { header: "Vuelo", cell: (bag) => flightText(bag.flight) },
             { header: "Descripción", cell: (bag) => bag.description },
             { header: "Estado", cell: (bag) => badge(BAG_STATUS, bag.status) },
