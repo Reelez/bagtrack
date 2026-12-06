@@ -44,7 +44,7 @@ if (startPage(["agent", "supervisor"])) {
         renderTable(
           "Maletas",
           [
-            { header: "Etiqueta", cell: (bag) => link(`/staff/bags/view?id=${bag.id}`, bag.tag_code) },
+            { header: "Etiqueta", cell: (bag) => link(`/admin/bags/view?id=${bag.id}`, bag.tag_code) },
             { header: "Vuelo", cell: (bag) => flightText(bag.flight) },
             { header: "Descripción", cell: (bag) => bag.description },
             { header: "Estado", cell: (bag) => badge(BAG_STATUS, bag.status) },

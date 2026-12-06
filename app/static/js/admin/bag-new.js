@@ -34,7 +34,7 @@ if (startPage(["agent", "supervisor"])) {
     h("div", { class: "field" }, h("label", { for: "description", text: `Descripción * (máximo ${MAX_DESCRIPTION} caracteres)` }), description, counter),
     field("weight_kg", "Peso (kg)", h("input", { id: "weight_kg", name: "weight_kg", type: "number", min: "0.01", step: "0.01" })),
     field("location", "Ubicación inicial", h("input", { id: "location", name: "location", type: "text", maxlength: MAX_LOCATION, placeholder: "Mostrador de registro" })),
-    h("div", { class: "actions" }, submit, h("a", { class: "button button-secondary", href: "/staff/bags", text: "Cancelar" })),
+    h("div", { class: "actions" }, submit, h("a", { class: "button button-secondary", href: "/admin/bags", text: "Cancelar" })),
   );
   attachCounter(description, counter, MAX_DESCRIPTION);
   view.append(form);
@@ -107,7 +107,7 @@ if (startPage(["agent", "supervisor"])) {
     try {
       const { data } = await apiPost("/bags", buildPayload());
       setFlash("Maleta registrada.");
-      window.location.assign(`/staff/bags/view?id=${data.id}`);
+      window.location.assign(`/admin/bags/view?id=${data.id}`);
     } catch (err) {
       setSubmitting(submit, false);
       showBagError(err);

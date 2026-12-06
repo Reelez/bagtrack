@@ -41,7 +41,11 @@ def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
 
 def _is_private_path(path: str) -> bool:
     """Page shells and API responses must never be cached (/static and /health may)."""
-    return path.startswith(f"{API_PREFIX}/") or path == "/" or path in pages.PAGE_FILES
+    return (
+        path.startswith(f"{API_PREFIX}/")
+        or path in pages.PAGE_FILES
+        or path in pages.LEGACY_REDIRECTS
+    )
 
 
 async def _no_store_for_private(

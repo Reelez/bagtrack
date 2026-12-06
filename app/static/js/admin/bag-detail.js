@@ -23,7 +23,7 @@ const MAX_NOTE = 500;
 if (startPage(["agent", "supervisor"])) {
   const bagId = getIdParam("id");
   const states = createStates(document.getElementById("view"), {
-    backHref: "/staff/bags",
+    backHref: "/admin/bags",
     backLabel: "Volver a maletas",
   });
 
