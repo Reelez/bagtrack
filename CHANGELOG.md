@@ -9,6 +9,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.
 
+### Added (issue #84)
+
+- Seed `python -m app.seed` para el modelo de consulta por ticket (ADR-0009): 3 usuarios del personal, 6 vuelos, 10 tickets de demostración con códigos fijos y cédulas ficticias guardadas solo como HMAC con `ID_HASH_KEY` (6 con correo y 4 sin él), 11 maletas en los seis estados con rutas de eventos con ubicación, 6 reclamos en los cuatro estados (dos con más de 48 horas) y 32 notificaciones. Imprime los tickets de demostración; vuelve a calcular el hash de un ticket de demostración cuando cambia `ID_HASH_KEY`; sigue siendo idempotente y admite `--reset`. La tabla de tickets de demostración, marcados como datos públicos y ficticios, está en el README.
+- `scripts/smoke_test.py` reescrito para los flujos sin cuentas de pasajero: consulta con código y cédula, 404 uniforme, ruta de una maleta, registro por `ticket_code`, reclamo con el token de consulta, resolución por el agente con comentario, correos en MailHog y panel; opciones `--skip-mailhog` y `--check-throttling` (bloquea un código aleatorio, nunca un ticket de demostración).
+- `docker-compose.yml` pasa al servicio `app` las variables opcionales de consulta (`TICKET_TOKEN_EXPIRE_MINUTES`, `LOOKUP_*`) y el mensaje de `ID_HASH_KEY` indica longitud y diferencia con `JWT_SECRET`.
+
+### Changed (issue #84)
+
+- README y `docs/deployment.md`: generación de `JWT_SECRET` e `ID_HASH_KEY`, variables de consulta, aviso de que la migración `0002` borra los datos operativos (copia de seguridad con `pg_dump` antes de actualizar, nuevo seed y nuevo inicio de sesión del personal) y nueva descripción y salida local de la prueba de humo. La ejecución contra Docker Compose con PostgreSQL y MailHog queda pendiente.
+
 ### Added (issue #83)
 
 - API pública de consulta `/tracking/*` (ADR-0009): `POST /tracking/lookup` (código de compra y cédula) devuelve un token de consulta `typ = "ticket"` de 30 minutos, el resumen del ticket y sus maletas; `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}` (con la ruta de eventos, sin identidad del personal), `POST /tracking/claims`, `GET /tracking/claims` y `GET /tracking/claims/{id}`. Todo se limita al ticket del token (BR-04) y aplican BR-05, BR-06, BR-07, BR-09 y BR-10.

@@ -70,18 +70,21 @@ Con la aplicación en marcha, abre http://localhost:8000/ (redirige a `/login`) 
 
 ```bash
 # .env en la raíz con, como mínimo, JWT_SECRET e ID_HASH_KEY (no se versiona)
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"  # ejecútalo dos veces: un valor para JWT_SECRET y otro, distinto, para ID_HASH_KEY
 docker compose build                       # construye la imagen de la aplicación
 docker compose up -d                       # levanta app, db y mailhog y aplica migraciones
 docker compose ps                          # app y db deben aparecer como "healthy"
 docker compose exec app python -m app.seed # carga los datos simulados
-python3 scripts/smoke_test.py              # prueba de humo: PASS o FAIL por paso
+python3 scripts/smoke_test.py              # prueba de humo: PASS, FAIL o SKIP por paso
 docker compose logs -f app                 # registros de la aplicación
 docker compose down                        # detiene (el volumen se conserva; -v lo borra)
 ```
 
 URLs: aplicación y documentación de la API en http://localhost:8000 (`/health`, `/docs`) y correos simulados en http://localhost:8025. Para levantar solo los servicios de apoyo en desarrollo local: `docker compose up -d mailhog db`; con esa base, `DATABASE_URL=postgresql+psycopg://bagtrack:bagtrack@localhost:5432/bagtrack`.
 
-`scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url` y `--mailhog-url`. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto; el procedimiento completo, la salida real y los comandos de reinicio están en `docs/deployment.md`.
+`scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url`, `--mailhog-url`, `--skip-mailhog` (omite la comprobación de MailHog en ejecuciones locales sin él) y `--check-throttling` (bloquea un código de compra aleatorio, nunca uno de demostración, para comprobar el 429; suma cinco fallos al contador de la IP, por lo que debe ejecutarse solo). Recorre el flujo completo con los datos del seed: consulta con el ticket `Q4K7MZ` y su cédula, 404 uniforme con una cédula incorrecta, ruta de una maleta, registro de una maleta nueva por código de compra, reclamo con el token de consulta, resolución por el agente, correos en MailHog y panel del supervisor. Cada ejecución provoca dos consultas fallidas desde tu IP (BR-12): no la repitas más de cuatro veces en 15 minutos o la consulta de los tickets de demostración queda bloqueada para esa IP durante la ventana de bloqueo. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto; el procedimiento completo, la salida real y los comandos de reinicio están en `docs/deployment.md`.
+
+Actualización desde la versión 1.x (cambio incompatible, ADR-0009): haz una copia de seguridad antes de actualizar una base existente (`docker compose exec db pg_dump -U bagtrack bagtrack > respaldo.sql`) y agrega `ID_HASH_KEY` al `.env`, porque `docker compose` se detiene sin ella. La migración `0002` se aplica sola al arrancar y **borra** todas las maletas, eventos, reclamos y notificaciones, además de los usuarios `passenger`; conserva vuelos y personal. Después ejecuta `docker compose exec app python -m app.seed` para cargar los tickets de demostración. Los tokens emitidos antes de la actualización dejan de ser válidos: el personal debe iniciar sesión de nuevo.
 
 ### Variables de entorno
 
@@ -90,7 +93,7 @@ Compose lee el archivo `.env` de la raíz para interpolar estos valores. No se g
 | Variable | Obligatoria | Defecto | Descripción |
 |---|---|---|---|
 | `JWT_SECRET` | Sí | ninguno | Secreto de firma de al menos 32 caracteres; `docker compose` se detiene con un mensaje claro si falta y la aplicación valida longitud y valores de ejemplo al arrancar |
-| `ID_HASH_KEY` | Sí | ninguno | Clave de al menos 32 caracteres, distinta de `JWT_SECRET`, para el HMAC-SHA256 de la cédula de los tickets; `docker compose` se detiene con un mensaje claro si falta y la aplicación la valida al arrancar igual que `JWT_SECRET`. Genérala con `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `ID_HASH_KEY` | Sí | ninguno | Clave de al menos 32 caracteres, distinta de `JWT_SECRET`, para el HMAC-SHA256 de la cédula de los tickets; `docker compose` se detiene con un mensaje claro si falta y la aplicación la valida al arrancar igual que `JWT_SECRET`. Genera cada clave por separado con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Si la cambias, los hashes guardados dejan de coincidir: `python -m app.seed` vuelve a calcular los de los tickets de demostración y los tickets reales deben volver a cargarse |
 | `JWT_EXPIRE_MINUTES` | No | `60` | Vigencia del token del personal |
 | `TICKET_TOKEN_EXPIRE_MINUTES` | No | `30` | Vigencia del token de consulta del pasajero |
 | `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET` | No | `10`, `5` | Fallos de consulta que bloquean una IP o un código de compra (BR-12) |
@@ -134,7 +137,9 @@ python -m app.seed            # carga los datos; ejecutarlo de nuevo no duplica 
 python -m app.seed --reset    # elimina las maletas del seed (con eventos, reclamos y notificaciones) y las vuelve a cargar con fechas nuevas
 ```
 
-Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 6 vuelos, 10 tickets (uno por persona y vuelo, con la cédula guardada solo como HMAC; seed mínimo del issue #82, el conjunto de demostración completo es el issue #84) (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 14 maletas en los seis estados con su historial de eventos, 7 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y las notificaciones correspondientes, marcadas como enviadas solo si el ticket tiene correo. Con `--reset` se conservan los usuarios y vuelos existentes y los datos que no pertenecen al seed.
+Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 6 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 10 tickets de demostración (6 con correo y 4 sin él; la cédula se guarda solo como HMAC-SHA256 con `ID_HASH_KEY`), 11 maletas en los seis estados vinculadas a los tickets, con eventos que tienen ubicación y forman una ruta (mostrador de registro, carga en la aeronave, sala de llegadas, banda o entrega), 6 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y 32 notificaciones, marcadas como enviadas solo si el ticket tiene correo (el seed no envía SMTP). El comando imprime al final los códigos y las cédulas de demostración. Con `--reset` se conservan los usuarios, vuelos y tickets existentes y los datos que no pertenecen al seed.
+
+Las rutas respetan BR-03: un mismo estado no se repite, de modo que el control de seguridad y la carga en la aeronave se reflejan en la ubicación y la nota del evento `en_transito`.
 
 Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es pública, se guarda con hash bcrypt y no debe usarse en ningún entorno real; está definida en la constante `DEMO_PASSWORD` de `app/seed.py`):
 
@@ -143,7 +148,22 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 | `supervisor` | `supervisor@example.com` | `Demo12345` |
 | `agent` | `agent1@example.com`, `agent2@example.com` | `Demo12345` |
 
-Tickets de demostración (códigos y cédulas públicos, solo para desarrollo): ver `TICKETS` en `app/seed.py`; por ejemplo `K7ANA2` con la cédula `8-100-0001`.
+Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo y pruebas: los códigos y las cédulas están en este archivo y en `TICKETS` de `app/seed.py`, no pertenecen a ninguna persona y no deben usarse con datos reales. La consulta normaliza mayúsculas, espacios y guiones (`q4k 7mz` y `8 123 4567` también sirven).
+
+| Código de compra | Cédula | Pasajero | Qué verás |
+|---|---|---|---|
+| `Q4K7MZ` | `8-123-4567` | Ana Pérez | Vuelo CM101 que sale en cuatro horas: `BT-900001` registrada y `BT-900002` cargada en la aeronave (en tránsito). Con correo; es el ticket de la prueba de humo |
+| `R5N8PA` | `PE-12-345` | Luis Chen | `BT-900003` retrasada con un reclamo abierto de 72 horas (atrasado). Con correo |
+| `S6T9QB` | `E-8-12345` | Marta Gómez | `BT-900004` retrasada con un reclamo en revisión de 60 horas (atrasado). Sin correo |
+| `T7V2RC` | `8-765-4321` | Carlos Ruiz | `BT-900005` llegada y `BT-900006` entregada con un reclamo por daño rechazado. Con correo |
+| `U8W3SD` | `4-101-2002` | Diana Castillo | `BT-900007` entregada con un reclamo por daño resuelto. Sin correo |
+| `V9X4TE` | `N-20-1234` | Omar Vargas | `BT-900008` extraviada con un reclamo abierto reciente (5 horas). Con correo |
+| `W2Y5UF` | `3-85-1234` | Elena Quintero | `BT-900009` en tránsito, sin reclamos. Sin correo |
+| `X3Z6VG` | `PE-9-8765` | Pedro Samaniego | `BT-900010` llegada a la sala de llegadas, sin reclamos. Con correo |
+| `Y4A7WH` | `8-555-1212` | Sofía Mendoza | Sin maletas registradas. Sin correo |
+| `Z5B8XJ` | `E-1-23456` | Kevin Lee | `BT-900011` extraviada y recuperada (llegada), con un reclamo resuelto. Con correo |
+
+Una cédula incorrecta y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
 
 ## Interfaz web
 
