@@ -27,3 +27,11 @@ class PermissionDeniedError(DomainError):
 
 class AuthenticationError(DomainError):
     """Missing, invalid or expired credentials (401)."""
+
+
+class RateLimitedError(DomainError):
+    """Too many failed attempts: locked out for `retry_after` seconds (429)."""
+
+    def __init__(self, message: str = "", retry_after: int = 1) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
