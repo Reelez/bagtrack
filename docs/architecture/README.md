@@ -1,12 +1,16 @@
 # Arquitectura de BagTrack
 
-Documento de la versión original de la arquitectura (Fase 2). La versión final se actualizará en la Fase 8.
+Este documento reúne la versión original de la arquitectura (Fase 2) y la versión final del sistema implementado y desplegado (Fase 8).
 
-- Diagrama editable: `docs/architecture/architecture.drawio` (abrir con draw.io / diagrams.net).
-- Exportación `.png`: pendiente. No había una herramienta de exportación (CLI de draw.io) disponible al crear el diagrama; se generará desde draw.io (Archivo, Exportar como, PNG) como `docs/architecture/architecture.png`.
+| Versión | Diagrama editable | Vista en Markdown |
+|---|---|---|
+| Original (Fase 2) | `docs/architecture/architecture.drawio` | Sección "Vista general (versión original)" |
+| Final (Fase 8) | `docs/architecture/architecture-final.drawio` | Sección "Arquitectura final" |
+
+- Los diagramas `.drawio` se abren con draw.io / diagrams.net.
+- Exportaciones `.png`: pendientes, para ambos diagramas. Ni en la Fase 2 ni en la Fase 8 hubo una herramienta de exportación local (CLI de draw.io, Mermaid CLI o Inkscape no están instalados) y no se generó ninguna imagen de forma artificial. Para producirlas: abrir cada `.drawio` en draw.io, Archivo, Exportar como, PNG, y guardar como `docs/architecture/architecture.png` y `docs/architecture/architecture-final.png`.
 - Decisiones: ver `docs/adr/README.md`.
-
-## Vista general
+## Vista general (versión original)
 
 ```mermaid
 flowchart LR
@@ -52,3 +56,64 @@ Estructura de código prevista en `app/`: `routers/`, `services/`, `repositories
 1. Cambio de estado de maleta: router (rol agent o supervisor) -> servicio valida la transición (BR-03) -> repositorio guarda `bag_events` y actualiza `bags.status` y se crea la notificación en la misma transacción -> tras confirmar, se envía el correo a MailHog y se marca `sent_at`.
 2. Creación de reclamo: router (rol passenger) -> servicio valida propiedad (BR-04), elegibilidad (BR-05) y unicidad de reclamo abierto (BR-06) -> persiste el reclamo y la notificación -> envío SMTP.
 3. Panel: router (rol supervisor) -> servicio agrega totales y calcula reclamos atrasados (BR-08) -> respuesta JSON.
+
+## Arquitectura final
+
+Diagrama editable: `docs/architecture/architecture-final.drawio`. Refleja el sistema tal como quedó implementado y verificado en la Fase 7 (Docker Compose sobre Ubuntu 24.04 bajo WSL 2).
+
+```mermaid
+flowchart LR
+    subgraph Cliente
+        B["Navegador<br/>HTML + JavaScript sin frameworks<br/>JWT en sessionStorage"]
+    end
+
+    subgraph Compose["Docker Compose (Ubuntu 24.04 bajo WSL 2)"]
+        subgraph App["Contenedor app: FastAPI (Python 3.12, usuario sin privilegios)"]
+            EP["entrypoint.sh<br/>alembic upgrade head, luego uvicorn"]
+            PG["Páginas estáticas<br/>14 páginas HTML + app/static"]
+            R["Routers /api/v1<br/>auth, bags, claims, notifications, dashboard, health"]
+            S["Servicios<br/>BR-01..BR-10, máquinas de estado, panel"]
+            N["Servicio de notificaciones<br/>guarda en la transacción, envía tras el commit"]
+            RP["Repositorios<br/>SQLAlchemy, with_for_update(of=...)"]
+            C["Núcleo<br/>config validada, JWT HS256, bcrypt, sesión BD"]
+        end
+        DB[("PostgreSQL 16<br/>volumen bagtrack_pgdata")]
+        MH["MailHog<br/>SMTP 1025 / web 8025"]
+        SM["scripts/smoke_test.py<br/>12 pasos"]
+    end
+
+    subgraph Desarrollo["Ciclo de desarrollo"]
+        AG["Agentes de IA (Claude Code)<br/>9 subagentes, 3 skills"]
+        GH["GitHub<br/>issues, ramas feat/n-nombre, PRs"]
+        CI["GitHub Actions<br/>ruff, bandit, pytest, cobertura 80%"]
+    end
+
+    B -->|"HTML y estáticos"| PG
+    B -->|"HTTP (JSON + JWT)"| R
+    R --> S
+    S --> N
+    S --> RP
+    N --> RP
+    RP -->|SQL| DB
+    N -->|"SMTP"| MH
+    EP -.->|migraciones| DB
+    C -.-> R
+    C -.-> S
+    SM -.->|HTTP| R
+    AG -->|"push y PR"| GH
+    GH -->|dispara| CI
+```
+
+Cambios respecto de la versión original:
+
+| Aspecto | Original (Fase 2) | Final (Fase 8) |
+|---|---|---|
+| Frontend | Jinja2 o archivos estáticos (por decidir) | Solo archivos estáticos: 14 páginas HTML sin datos servidas por `app/routers/pages.py` y módulos JavaScript en `app/static/` (ADR-0005); no se usa Jinja2 |
+| Notificaciones | Parte de los servicios | Servicio propio (`notification_service` y `mailer`): guarda en la transacción y envía por SMTP después del `commit`; un fallo de SMTP no revierte el cambio |
+| Despliegue | Contenedores previstos | Dockerfile, servicio `app` en Compose, entrypoint con migraciones, healthchecks y prueba de humo 12 de 12 |
+| Repositorios | Acceso a datos con SQLAlchemy | Además, bloqueo de filas con `with_for_update(of=...)`, corregido tras el primer despliegue sobre PostgreSQL (issue #29) |
+| Seguridad | JWT y bcrypt | Además, `JWT_SECRET` validado al arrancar (mínimo 32 caracteres, algoritmo HS256) y PostgreSQL y MailHog solo en `127.0.0.1` |
+| Calidad | No incluida | CI con ruff, bandit y pytest con cobertura mínima del 80% |
+| Seed | No incluido | `python -m app.seed` idempotente (RF-11) |
+
+Límites del diagrama final: el despliegue se verificó en Ubuntu bajo WSL 2, no en un servidor remoto; no hay TLS ni proxy inverso. El diagrama no los dibuja porque no existen.

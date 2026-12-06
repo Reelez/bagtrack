@@ -118,3 +118,101 @@ Registro de interacciones relevantes con agentes de IA. Una entrada por interacc
 - Resultado: la imagen se construyó y la pila levantó sin cambios (`app` y `db` en `healthy`, migración `0001` aplicada en PostgreSQL, proceso con `uid` 10001). El seed se cargó e hizo idempotente en PostgreSQL (segunda ejecución sin altas; `--reset` correcto). La primera prueba de humo detectó un fallo exclusivo de PostgreSQL: `FOR UPDATE` sobre una consulta con `LEFT OUTER JOIN` por las relaciones `lazy="joined"` producía HTTP 500 en `POST /bags/{id}/events` y `PATCH /claims/{id}/status`. Se corrigió con `with_for_update(of=...)` y una prueba de regresión con el dialecto de PostgreSQL; tras redesplegar, la prueba de humo pasó 12 de 12 pasos, dos veces. Documentación en `docs/deployment.md`, README y CHANGELOG.
 - Revisión humana: el director autorizó la ejecución continua de las fases 2 a 8 el 2026-12-05 y delegó la aprobación; la revisión del `code-reviewer` queda pendiente. El destino fue el Ubuntu 24.04 local bajo WSL 2, no un servidor remoto: no se verificaron cortafuegos, TLS ni acceso por red. La integración de Docker Desktop con WSL no estaba activa, de modo que se usó `docker.exe` de Windows desde Ubuntu.
 - Aprendizaje: las pruebas con SQLite no detectan bloqueos de filas ni otras diferencias del dialecto; la primera ejecución real sobre PostgreSQL es un control necesario y conviene cubrir esos casos con pruebas que compilen para el dialecto o, a futuro, con PostgreSQL en CI (issue #57).
+
+## 2026-12-05 · Fase 6 · agente: code-reviewer
+- Objetivo: revisar el código de los PR #33 a #53 ya integrados en `develop` y producir hallazgos accionables (issue #26). Esta entrada se agregó en la Fase 8: la auditoría del registro detectó que la revisión no tenía entrada propia.
+- Prompt/instrucción (resumen): el director pidió, por medio del orquestador, una revisión adversarial de `app/`, `tests/`, `migrations/` y `app/static/` frente al PRD, BR-01 a BR-10, CA-01 a CA-10, ADR-0002 y ADR-0006, con evidencia por archivo y línea, sin modificar código (el agente solo dispone de herramientas de lectura y `Bash`).
+- Resultado: revisión publicada como comentario del issue #26 con veredicto "aprobado con observaciones", sin bloqueantes, 3 hallazgos importantes (I-1 dependencias con vulnerabilidades conocidas, I-2 secreto JWT sin validar, I-3 sin limitación de intentos de login), 8 menores (M-1 a M-8) y 4 detalles menores (N-1 a N-4). Línea base que verificó: 424 pruebas aprobadas, cobertura del 99 %, ruff y bandit sin hallazgos. Los hallazgos dieron lugar al PR #60 y a los issues #55 a #59.
+- Revisión humana: el director delegó la aprobación; la aprobación final de la revisión no se registró de forma explícita fuera de la delegación general. Limitación: fue una única revisión consolidada posterior a la fusión de 21 PR, no una revisión por PR antes de integrar como pide la definición de terminado; los PR #54 y #60 a #63 no tienen comentario de revisión del `code-reviewer`.
+- Aprendizaje: la lectura manual encontró lo que las herramientas automáticas no podían ver: el secreto JWT de ejemplo válido (I-2) y que `read_at` nunca se escribe (M-1). También señaló desde entonces (M-6) la falta de pruebas del bloqueo de filas sobre PostgreSQL, que se manifestó como un fallo real en el despliegue de la Fase 7; la advertencia se registró como mejora futura y no se atendió antes.
+
+## 2026-12-05 · Fase 8 · agente: docs-writer
+- Objetivo: documentación de cierre (issue #30): README final, CHANGELOG 1.0.0, AI Log completo con retrospectiva, diagrama de arquitectura final, mapa de temas y lista de entregables.
+- Prompt/instrucción (resumen): el director pidió, por medio del orquestador, auditar este registro contra el formato del PRD y los PR integrados, reescribir el README, dejar el CHANGELOG con una entrada 1.0.0 agrupada por fase con números reales, crear `docs/architecture/architecture-final.drawio` sin tocar el original, actualizar `temas-aplicados.md` solo con lo verificable y crear `docs/closing-checklist.md` con evidencia y pendientes, usando `gh` para las cifras y sin inventar datos.
+- Resultado: rama `feat/30-final-docs` y PR #64; `README.md` reescrito (con finales de línea CRLF, como el original); `CHANGELOG.md`; entradas nuevas y retrospectiva en este archivo; `docs/architecture/architecture-final.drawio` (XML validado) y vista Mermaid en `docs/architecture/README.md`; `docs/specs/temas-aplicados.md` actualizado con reservas explícitas; `docs/closing-checklist.md`. No se generó ningún `.png` porque no hay herramienta de exportación local (draw.io, Mermaid CLI e Inkscape no están instalados). Cifras verificadas en el momento: `pytest --collect-only` reporta 490 pruebas y la suite pasa los 490 con 99,66 % de cobertura; `gh` cuenta 27 PR integrados y 36 issues.
+- Revisión humana: pendiente. El director debe confirmar la lista de temas de `temas-aplicados.md`, los supuestos documentados y qué hacer con las exportaciones `.png`, `.env.example` y la fusión a `main`.
+- Aprendizaje: auditar el registro contra los PR y los trailers de commit expuso una omisión (la revisión de código sin entrada) y varias entradas con "revisión pendiente" que ya estaban resueltas por otros documentos; conviene que cada PR actualice su propia entrada de resultado al cerrar.
+
+## 2026-12-05 · Fase 8 · agente: docs-writer
+- Objetivo: materiales de presentación (issue #31) y mejoras futuras (issue #32).
+- Prompt/instrucción (resumen): el director pidió, por medio del orquestador, guion de máximo 4 minutos y cinco láminas compatibles con Marp según la sección 13 del PRD, plan de demostración, preguntas probables con respuestas honestas y una nota de entrega, además de verificar los issues #55 a #59, elegir las tres mejoras más valiosas, documentarlas en `docs/future-improvements.md` y completar los issues sin crear duplicados.
+- Resultado: ramas `feat/31-presentation` (PR #65; `docs/presentation/guion.md`, `slides.md`, `preguntas.md` y `entrega.md`) y `feat/32-future-improvements` (PR #66; `docs/future-improvements.md` y criterios de aceptación agregados a los issues #55, #57 y #59). La tarea #32 está etiquetada para `product-analyst`, pero la ejecutó `docs-writer` por indicación del orquestador. Las láminas no se exportaron a PDF: no se instaló ninguna herramienta de Marp.
+- Revisión humana: pendiente. El director debe ensayar el guion con cronómetro, porque el tiempo de 4 minutos es una estimación por número de palabras y no una medición, y confirmar la elección de las tres mejoras.
+- Aprendizaje: las cifras de la presentación se tomaron de `gh`, `git log` y de la ejecución de la suite en el momento de escribirlas; si el repositorio cambia antes del 16 de diciembre hay que repetir esa verificación.
+
+## Retrospectiva
+
+Cierre del proyecto al 2026-12-05, escrita por `docs-writer` con base en el repositorio y en GitHub. Pregunta guía del curso: ¿cómo utilizar IA con multiagentes para acelerar el ciclo completo de desarrollo de software sin sacrificar calidad?
+
+### Cifras verificadas
+
+| Medida | Valor | Cómo se verificó |
+|---|---|---|
+| Fases completadas | 0 a 7; la Fase 8 es este cierre | Plan del PRD, sección 11, y PR integrados |
+| Pull Requests integrados | 27 (#2 y #33 a #54, #60 a #63), todos hacia `develop` | `gh pr list --state merged` |
+| Issues | 36 en total: 28 cerrados antes del cierre y 8 abiertos (#30 a #32 y #55 a #59) | `gh issue list --state all` |
+| Commits en `develop` | 89: 61 sin contar fusiones y 28 fusiones | `git log` |
+| Autoría de los 61 commits | 100 % `Authored-by: agent:<rol>` (devops 11, backend-dev 32, architect 6, frontend-dev 4, product-analyst 3, qa-engineer 2, docs-writer 2, ux-designer 1); ninguno `Authored-by: human` | `git log --no-merges` |
+| Pruebas | 490 aprobadas | `pytest` |
+| Cobertura de `app/` | 99,66 % (umbral: 80 %) | `pytest --cov=app` |
+| Calidad estática | ruff y bandit sin hallazgos | `docs/quality-report.md`, CI |
+| Despliegue | Ubuntu 24.04 bajo WSL 2, prueba de humo 12 de 12 | `docs/deployment.md` |
+| Entradas en este registro antes del cierre | 15 | Auditoría de este archivo |
+
+Las fusiones de los PR #33 a #63 ocurrieron entre las 22:35 UTC del 2026-12-05 y las 00:13 UTC del 2026-12-06, con 27 comentarios de aprobación delegada. Esa ventana mide cuándo se integró el trabajo, no cuánto tardó escribirlo ni cuánto trabajo humano consumió; el tiempo de desarrollo no se midió.
+
+### Auditoría de este registro
+
+Se contrastó el registro con el formato del PRD (sección 12) y con los PR y los trailers de commit. Todas las entradas tienen los cinco campos. Brechas encontradas y su tratamiento:
+
+| Brecha | Tratamiento |
+|---|---|
+| La revisión de código del `code-reviewer` (Fase 6, issue #26) no tenía entrada | Se agregó una entrada |
+| No había entradas de la Fase 8 | Se agregaron dos entradas de `docs-writer` y esta retrospectiva |
+| Varias entradas dicen "la revisión del `code-reviewer` queda pendiente" | Esa revisión se hizo después, de forma consolidada, en el issue #26; los PR #54 y #60 a #63 no recibieron comentario de revisión. Se deja constancia en lugar de reescribir las entradas anteriores |
+| No existen entradas con agente `human` | Corresponde a los hechos: ningún commit tiene `Authored-by: human`; las decisiones del director se registran en el campo "Revisión humana" |
+| Algunas entradas agrupan varios PR (por ejemplo, #38 a #41) | Se mantienen agrupadas porque la intervención fue una sola |
+| El registro no contiene entradas de las conversaciones de aprobación | Las aprobaciones delegadas quedan documentadas en los comentarios de los PR y en las entradas |
+
+### Qué funcionó
+
+- Especificaciones primero. Partir del PRD y derivar `outcome.md`, reglas de negocio, criterios de aceptación y `api.md` antes del código redujo las contradicciones: las pruebas de contrato (`tests/test_openapi_contract.py` y `tests/test_ca_traceability.py`) no encontraron diferencias entre documento y código, y los diez criterios de aceptación tienen pruebas con su identificador. Los ADR resolvieron por escrito vacíos del PRD (transiciones del reclamo, códigos 401, 403 y 404) antes de implementarlos.
+- Roles con entrega por documento. El `ux-designer` entregó `docs/design/ux-flows.md` con las brechas contra la API (B1 a B8) y el `frontend-dev` construyó sobre él; el `architect` fijó el contrato que el `backend-dev` implementó. Cada rol trabajó con un contexto acotado.
+- Flujo de issues, ramas, PR y CI. Todo el trabajo quedó trazable a un issue y a un PR, con commits identificables por rol y un CI que impone ruff, bandit y cobertura mínima.
+- Pruebas de comportamiento sin simular la base de datos. Las 490 pruebas ejercitan rutas, base de datos y notificaciones reales (SQLite); se mantuvo la cobertura en 99,66 %.
+- Una verificación real al final. La prueba de humo del issue #29 sobre PostgreSQL y MailHog reales detectó un error que ninguna prueba anterior podía ver.
+- Revisión adversarial. La lectura del `code-reviewer` identificó riesgos reales (secreto JWT de ejemplo, notificaciones que nunca se marcan como leídas) que luego se corrigieron o se registraron como mejoras.
+
+### Qué falló o quedó limitado
+
+- Error exclusivo de PostgreSQL detectado solo en el despliegue. `SELECT ... FOR UPDATE` sobre una consulta con `LEFT OUTER JOIN` devolvía HTTP 500 en `POST /bags/{id}/events` y `PATCH /claims/{id}/status` (issue #29, PR #63). SQLite ignora `FOR UPDATE`, así que 488 pruebas y 99,66 % de cobertura no lo detectaron: la cobertura mide líneas ejecutadas, no equivalencia con el motor de producción. La revisión ya había advertido la falta de pruebas contra PostgreSQL (M-6). La prueba de regresión solo compila la sentencia con el dialecto de PostgreSQL; la concurrencia real sigue sin probarse (issue #57).
+- Revisión de código tardía y única. La definición de terminado pide revisión del `code-reviewer` en cada PR; ocurrió una vez, de forma consolidada, después de integrar 21 PR.
+- Herramientas de los subagentes. Según lo reportado por el orquestador, en varias intervenciones el subagente que redactó el contenido no pudo ejecutar `git` o `gh` en su sesión y el orquestador hizo los commits, los push y los PR. El repositorio no permite distinguirlo: todos los commits de agentes comparten el autor de Git `Claude (agent:devops)` y solo el trailer `Authored-by` indica el rol. La autoría por rol es, por tanto, una convención declarada y no una prueba independiente.
+- Finales de línea. Escribir archivos con scripts en Windows convirtió finales de línea y obligó a commits correctivos (PR #43 y #44); el repositorio mezcla LF y CRLF (el README y las primeras 50 líneas de este archivo usan CRLF) y `.gitattributes` solo fija LF para scripts y archivos de Docker.
+- Reglas de denegación. Los agentes no pueden leer ni editar `.env.example`, de modo que las variables de Compose y SMTP y el valor de ejemplo del secreto JWT no se reflejaron allí; es una tarea pendiente del director y el README documenta las variables.
+- Entorno de despliegue. No hubo servidor Ubuntu remoto: se usó Ubuntu 24.04 bajo WSL 2 con el `docker.exe` de Windows. No se verificaron cortafuegos, TLS, acceso por red ni reinicio del anfitrión. En las fases 3 y 7 el demonio de Docker no estaba disponible al inicio y la verificación se aplazó.
+- Elementos sin verificar. Uso real del MCP de GitHub y de los skills; exportaciones `.png` de los diagramas; revisión visual y de teclado de la interfaz en un navegador; pruebas de carga; concurrencia en PostgreSQL; limitación de intentos de inicio de sesión (riesgo aceptado, ADR-0002).
+- Contradicción de normas. La regla del repositorio sobre el trailer `Co-Authored-By` contradice la preferencia global del director y exigió su aprobación explícita (Fase 0).
+
+### Reparto entre humano y agentes
+
+| Quién | Qué hizo |
+|---|---|
+| Director (humano) | Definió el tema y el PRD, creó el repositorio y las reglas, delegó la aprobación de la Fase 0, dio su "ok" en el chat a la Fase 1 (cuya fusión ejecutó Claude con su cuenta) y el 2026-12-05 autorizó la ejecución continua de las fases 2 a 8 delegando las aprobaciones; sus decisiones quedan en el campo "Revisión humana" de cada entrada |
+| Agentes (Claude Code) | Redactaron y escribieron el 100 % de los commits (61), las especificaciones, el código, las pruebas, el CI, el despliegue y la documentación, y ejecutaron los pasos de GitHub con `gh` |
+| Aprobación de los PR | Los 27 PR llevan el comentario "Approved by director (executed by Claude on the user's behalf ...)"; GitHub impide aprobar el propio PR, y las fusiones las ejecutó el agente con la cuenta del director (27 fusiones con su nombre de autor) |
+
+Aviso de honestidad: la supervisión humana efectiva fue menor que la que sugiere el flujo formal. El director delegó la aprobación de la Fase 0, aprobó en el chat la Fase 1 y, desde la Fase 2, delegó todas las aprobaciones en el agente, de modo que el control humano real fueron las reglas iniciales, el PRD y la revisión de los resultados finales, no la revisión de cada PR. Los supuestos tomados por delegación están marcados en los ADR y en las entradas de este registro y siguen sujetos a su revisión.
+
+### Lecciones
+
+1. La cobertura alta no sustituye la verificación en el entorno real: ejecutar la prueba de humo en PostgreSQL antes y no al final habría adelantado el hallazgo. Si el motor de pruebas difiere del de producción, hay que probar ambos en el CI (issue #57).
+2. Las especificaciones verificables por máquina (contrato OpenAPI y trazabilidad de criterios de aceptación) son la mejor defensa contra la deriva entre documentos y código cuando varios agentes escriben por separado.
+3. La revisión debe ocurrir por PR y antes de integrar; una revisión consolidada posterior convierte los hallazgos en deuda.
+4. Los límites del entorno (reglas de denegación, herramientas disponibles por subagente, finales de línea) conviene comprobarlos al inicio con una tarea trivial, no descubrirlos a mitad del proyecto.
+5. Delegar la aprobación acelera, pero traslada la responsabilidad de la calidad al diseño del proceso; por eso conviene registrar qué se verificó y qué no, como hace este registro.
+6. Los agentes tienden a declarar lo que hicieron con confianza; las afirmaciones relevantes (cifras, resultados de despliegue) se verificaron con comandos y deben seguir verificándose.
+
+### Mejoras futuras (issue #32)
+
+Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de código, documentadas en `docs/future-improvements.md`: pruebas de concurrencia en PostgreSQL (#57), limitación de intentos de inicio de sesión (#59) y marcado de notificaciones como leídas (#55). Quedan registradas sin priorizar las cabeceras de seguridad y CSP (#56) y el límite del panel (#58). Ninguna amplía el alcance del MVP.
