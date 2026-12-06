@@ -1,6 +1,6 @@
 // Shared header and navigation, drawn per role into <header id="site-header">.
 import { apiGet } from "./api.js";
-import { ROLE_LABELS, logout, requireRole } from "./auth.js";
+import { ROLE_LABELS, hasSession, logout, requireRole, shouldLeaveOnPageShow } from "./auth.js";
 import { consumeFlash, h } from "./ui.js";
 
 const NOTIFICATIONS = { href: "/notifications", text: "Notificaciones", badge: true };
@@ -76,6 +76,12 @@ export function mountLayout(user) {
 export function startPage(allowedRoles) {
   const user = requireRole(allowedRoles);
   if (!user) return null;
+  // A bfcache-restored page skips the scripts: re-check the session after logout.
+  window.addEventListener("pageshow", (event) => {
+    if (shouldLeaveOnPageShow(event.persisted, hasSession())) {
+      window.location.replace("/login");
+    }
+  });
   mountLayout(user);
   consumeFlash();
   return user;

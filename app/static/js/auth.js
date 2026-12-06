@@ -68,6 +68,11 @@ export function requireRole(allowedRoles) {
   return null;
 }
 
+/** True when a page restored from the back/forward cache no longer has a session. */
+export function shouldLeaveOnPageShow(persisted, sessionActive) {
+  return Boolean(persisted) && !sessionActive;
+}
+
 export function logout() {
   clearSession();
   window.location.assign("/login");

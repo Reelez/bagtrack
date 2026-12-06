@@ -1,6 +1,8 @@
 """FastAPI application factory."""
 
-from fastapi import FastAPI, Request
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -37,10 +39,26 @@ def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
     )
 
 
+def _is_private_path(path: str) -> bool:
+    """Page shells and API responses must never be cached (/static and /health may)."""
+    return path.startswith(f"{API_PREFIX}/") or path == "/" or path in pages.PAGE_FILES
+
+
+async def _no_store_for_private(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    if _is_private_path(request.url.path):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 def create_app() -> FastAPI:
     """Build the FastAPI application."""
     app = FastAPI(title=get_settings().app_name, version="0.1.0")
     app.add_exception_handler(DomainError, _handle_domain_error)
+    app.middleware("http")(_no_store_for_private)
     app.include_router(health.router)
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(bags.router, prefix=API_PREFIX)

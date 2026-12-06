@@ -140,6 +140,13 @@ Registro de interacciones relevantes con agentes de IA. Una entrada por interacc
 - Revisión humana: pendiente. El director debe ensayar el guion con cronómetro, porque el tiempo de 4 minutos es una estimación por número de palabras y no una medición, y confirmar la elección de las tres mejoras.
 - Aprendizaje: las cifras de la presentación se tomaron de `gh`, `git log` y de la ejecución de la suite en el momento de escribirlas; si el repositorio cambia antes del 16 de diciembre hay que repetir esa verificación.
 
+## 2026-12-05 · Fase 8 · agente: backend-dev
+- Objetivo: corregir los hallazgos de una pasada de QA en navegador real (issue #67): caché de páginas privadas tras cerrar sesión (B1), textos de notificaciones con valores internos (C1) y botón Actualizar visible sin permiso en el panel (C3).
+- Prompt/instrucción (resumen): el orquestador pidió `Cache-Control: no-store` en las páginas y en `/api/v1/*` (no en `/static` ni `/health`), un manejador `pageshow` que revalide la sesión, etiquetas legibles en español con una sola fuente de verdad y ocultar la barra de acciones del panel ante un 403.
+- Resultado: rama `fix/67-qa-findings`; middleware en `app/main.py`, `app/core/labels.py` (mapa de etiquetas verificado contra `labels.js` por prueba), `shouldLeaveOnPageShow` en `auth.js` usado por `layout.js`, y `dashboard.js` oculta la barra con el 403. Pruebas nuevas en `tests/test_cache_headers.py` y `tests/test_labels.py`; 513 pruebas aprobadas, cobertura del 99,67 %.
+- Revisión humana: el director autorizó la ejecución continua el 2026-12-05 y pidió que el proyecto funcione al 100 %; los hallazgos provienen de una pasada de QA en navegador hecha por un agente de propósito general. La verificación en navegador del arreglo queda pendiente tras el redespliegue. Las notificaciones sembradas conservan el texto anterior; los nombres de propietario o reclamante para el personal siguen como brecha B4.
+- Aprendizaje: las pruebas con `TestClient` no ejercen la caché del navegador ni el bfcache; solo una pasada en navegador real los expuso. Además, la salida de Node en Windows no es UTF-8 por defecto, por lo que las pruebas que la leen deben fijar la codificación.
+
 ## Retrospectiva
 
 Cierre del proyecto al 2026-12-05, escrita por `docs-writer` con base en el repositorio y en GitHub. Pregunta guía del curso: ¿cómo utilizar IA con multiagentes para acelerar el ciclo completo de desarrollo de software sin sacrificar calidad?

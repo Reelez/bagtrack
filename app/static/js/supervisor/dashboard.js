@@ -91,12 +91,15 @@ if (startPage(["agent", "supervisor"])) {
 
   async function load() {
     refresh.disabled = true;
+    toolbar.hidden = false;
     states.show("loading");
     try {
       const { data } = await apiGet("/dashboard");
       render(data);
       states.show("content");
     } catch (err) {
+      // Without permission a refresh can never succeed: do not offer it.
+      if (err && err.status === 403) toolbar.hidden = true;
       states.fail(err);
     } finally {
       refresh.disabled = false;

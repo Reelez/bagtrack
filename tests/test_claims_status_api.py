@@ -173,7 +173,7 @@ def test_ca07_exactly_one_notification_per_change_for_the_claimant(
     assert {n.user_id for n in notifications} == {passenger.id}
     assert all(n.related_claim_id == claim.id for n in notifications)
     assert all(n.related_bag_id == claim.bag_id for n in notifications)
-    assert "resuelto" in notifications[1].body
+    assert "Resuelto" in notifications[1].body
     assert "Done." in notifications[1].body
 
 

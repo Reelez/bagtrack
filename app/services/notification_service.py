@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from app.core.labels import bag_status_label, claim_status_label, claim_type_label
 from app.models import Bag, BagEvent, Claim, Notification, User
 from app.repositories import notification_repository, user_repository
 from app.services import mailer
@@ -25,7 +26,7 @@ def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notific
             subject=f"Actualización de tu maleta {bag.tag_code}",
             body=(
                 f"El estado de tu maleta {bag.tag_code} cambió a "
-                f"'{event.status}' (ubicación: {event.location})."
+                f"'{bag_status_label(event.status)}' (ubicación: {event.location})."
             ),
             related_bag_id=bag.id,
         ),
@@ -34,14 +35,16 @@ def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notific
 
 def notify_claim_created(db: Session, claim: Claim, bag: Bag) -> Notification:
     """Create exactly one notification for the claimant about a new claim."""
+    claim_type = claim_type_label(claim.type).lower()
+    claim_status = claim_status_label(claim.status)
     return notification_repository.add(
         db,
         Notification(
             user_id=claim.claimant_id,
             subject=f"Reclamo registrado para la maleta {bag.tag_code}",
             body=(
-                f"Tu reclamo #{claim.id} ({claim.type}) sobre la maleta "
-                f"{bag.tag_code} fue registrado con estado '{claim.status}'."
+                f"Tu reclamo #{claim.id} ({claim_type}) sobre la maleta "
+                f"{bag.tag_code} fue registrado con estado '{claim_status}'."
             ),
             related_bag_id=bag.id,
             related_claim_id=claim.id,
@@ -53,7 +56,7 @@ def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notifica
     """Create exactly one notification for the claimant about a claim status change."""
     body = (
         f"El estado de tu reclamo #{claim.id} sobre la maleta {bag.tag_code} "
-        f"cambió a '{claim.status}'."
+        f"cambió a '{claim_status_label(claim.status)}'."
     )
     if claim.resolution_note:
         body += f" Comentario: {claim.resolution_note}"
