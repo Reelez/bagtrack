@@ -176,7 +176,7 @@ def test_frontend_enums_and_transitions_match_backend() -> None:
     result = subprocess.run(  # noqa: S603  # nosec B603 - fixed command, no user input
         [shutil.which("node"), str(script)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=60,
         check=True,
     )
@@ -190,6 +190,12 @@ def test_frontend_enums_and_transitions_match_backend() -> None:
         assert set(front["claimTransitions"][current.value]) == {
             t.value for t in targets
         }
+
+    from app.core import labels
+
+    assert front["bagLabels"] == labels.BAG_STATUS_LABELS
+    assert front["claimLabels"] == labels.CLAIM_STATUS_LABELS
+    assert front["typeLabels"] == labels.CLAIM_TYPE_LABELS
 
 
 def test_form_payload_fields_match_api_schemas() -> None:

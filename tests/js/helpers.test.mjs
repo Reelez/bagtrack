@@ -53,4 +53,9 @@ assert.equal(api.buildQuery({ status: "", limit: 50, offset: 0 }), "?limit=50&of
 assert.equal(api.buildQuery({ a: "x y" }), "?a=x+y");
 assert.equal(api.buildQuery({}), "");
 
+// A bfcache-restored page without a session must leave; a normal load must not.
+assert.equal(auth.shouldLeaveOnPageShow(true, false), true);
+assert.equal(auth.shouldLeaveOnPageShow(true, true), false);
+assert.equal(auth.shouldLeaveOnPageShow(false, false), false);
+
 console.log("helpers ok");

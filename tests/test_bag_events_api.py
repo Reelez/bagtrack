@@ -118,7 +118,7 @@ def test_ca07_exactly_one_notification_per_change(
     assert all(n.user_id == passenger.id for n in notes)
     assert all(n.related_bag_id == bag.id and n.related_claim_id is None for n in notes)
     assert bag.tag_code in notes[1].subject
-    assert "retrasado" in notes[1].body and "MIA" in notes[1].body
+    assert "Retrasado" in notes[1].body and "MIA" in notes[1].body
 
 
 def test_rejected_change_creates_no_notification(

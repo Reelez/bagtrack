@@ -5,7 +5,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-Sin cambios pendientes. Las mejoras futuras están registradas como issues (#55 a #59) y descritas en `docs/future-improvements.md`.
+### Fixed
+
+- Hallazgos de la pasada de QA en navegador (issue #67): `Cache-Control: no-store` en las páginas y en `/api/v1/*` con revalidación de sesión en `pageshow` (B1); textos de notificaciones con etiquetas legibles en español en lugar de valores internos (C1); el panel del supervisor oculta el botón Actualizar cuando la API responde 403 (C3).
+
+Las mejoras futuras están registradas como issues (#55 a #59) y descritas en `docs/future-improvements.md`.
 
 ## [1.0.0] - 2026-12-05
 
