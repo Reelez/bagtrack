@@ -1,6 +1,6 @@
 # ADR-0004: Notificaciones persistidas y correo simulado con MailHog
 
-- Estado: Aceptada
+- Estado: Aceptada. Reemplazada en parte por ADR-0009 (2026-12-06): el destinatario es el ticket y el correo se envía a `tickets.email` si existe.
 - Fecha: 2026-12-05
 - Referencias: RF-09, BR-09, CA-01, CA-07
 
