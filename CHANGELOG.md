@@ -1,45 +1,44 @@
 # Changelog
 
 Todos los cambios relevantes de este proyecto se documentan en este archivo.
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+Sin cambios pendientes. Las mejoras futuras están registradas como issues (#55 a #59) y descritas en `docs/future-improvements.md`.
+
+## [1.0.0] - 2026-12-05
+
+Primera versión completa del MVP, integrada en `develop`. La fusión a `main` y la etiqueta `v1.0.0` quedan a decisión del director: al cierre de esta entrada, `main` solo contiene el andamiaje inicial. Las referencias son a los issues y Pull Requests de `Reelez/bagtrack`.
+
 ### Added
 
-- Contenerización (Fase 7, issue #28): `Dockerfile` (`python:3.12-slim`, usuario sin privilegios, solo dependencias de ejecución, `HEALTHCHECK` sobre `/health`), `docker/entrypoint.sh` que aplica `alembic upgrade head` antes de iniciar uvicorn, `.dockerignore`, `.gitattributes` (finales de línea LF para scripts y archivos de Docker) y servicio `app` en `docker-compose.yml` con `JWT_SECRET` obligatorio, `DATABASE_URL` hacia el servicio `db` y `SMTP_HOST=mailhog`. Sección de despliegue en el README.
-
-- Despliegue y prueba de humo (Fase 7, issue #29): `scripts/smoke_test.py` (biblioteca estándar; salud, inicio de sesión de los tres roles, maleta, reclamo, notificación, entrega en MailHog y panel), `docs/deployment.md` con el despliegue real en Ubuntu 24.04 bajo WSL, la salida de la prueba y los comandos de reinicio, e instrucciones de despliegue en el README.
-
-### Fixed
-
-- Primer despliegue real sobre PostgreSQL (issue #29): `POST /bags/{id}/events` y `PATCH /claims/{id}/status` devolvían 500 porque `SELECT ... FOR UPDATE` se aplicaba al lado anulable de un `LEFT OUTER JOIN`; los bloqueos de fila usan ahora `with_for_update(of=...)`, con prueba de regresión para el dialecto de PostgreSQL.
-
-### Security
-
-- Remediación de la revisión de código de la Fase 6 (issue #26): la configuración falla al arrancar si `JWT_SECRET` falta, es `change-me` o tiene menos de 32 caracteres y `JWT_ALGORITHM` queda fijado a `HS256` (I-2); se suben los mínimos de `python-jose` a 3.4 y se retiran `python-multipart` y `jinja2`, que no se usan (I-1, N-2); PostgreSQL y MailHog se publican solo en `127.0.0.1` (M-7).
-- Riesgos aceptados registrados en ADR-0002: sin limitación de intentos de login (I-3) y enumeración de correos por el 409 del registro (N-4).
+- Fase 0, preparación (issue #1, PR #2): estructura del repositorio con ramas `main` y `develop`, `CLAUDE.md`, nueve subagentes en `.claude/agents/`, skills `pr-checklist`, `conventional-commits` y `ai-log-entry`, configuración del MCP de GitHub en `.mcp.json` sin token, plantillas de PR e issues, carpetas `docs/`, `app/`, `tests/` y `migrations/`, `.env.example` y AI Development Log.
+- Fase 1, descubrimiento y backlog (issue #3, PR #33): `outcome.md`, `business-rules.md`, `acceptance-criteria.md` y `temas-aplicados.md` en `docs/specs/`, y 29 issues de backlog (#4 a #32) etiquetados por fase, prioridad, tipo y agente.
+- Fase 2, arquitectura y datos: diagrama original `architecture.drawio` y ADR-0001 a ADR-0007 (issue #15, PR #34), `data-model.md` con diagrama ER en Mermaid (issue #16, PR #35) y `api.md` con CA-09 y CA-10 (issue #17, PR #36).
+- Fase 3, núcleo backend: estructura en capas, modelos SQLAlchemy, migración inicial de Alembic y utilidades de bcrypt y JWT (issue #18, PR #37); registro e inicio de sesión con JWT y control de acceso por rol (issue #4, PR #38, RF-01); registro de maletas con código `BT-` y seis dígitos (issue #5, PR #39, RF-02); cambio de estado de maleta con historial y máquina de estados BR-03 (issue #6, PR #40, RF-03); consulta de maletas e historial por el pasajero (issue #7, PR #41, RF-04).
+- Fase 4, reclamos y notificaciones: servicio MailHog y ajustes SMTP (issue #19, PR #42); creación de reclamos (issue #8, PR #43, RF-05), consulta por el pasajero (issue #9, PR #44, RF-06), listado con filtros por estado y tipo (issue #10, PR #45, RF-07) y cambio de estado con comentario (issue #11, PR #46, RF-08); notificaciones guardadas y enviadas por SMTP después del `commit`, con `GET /notifications` (issue #12, PR #47, RF-09).
+- Fase 5, panel, datos simulados e interfaz: panel del supervisor `GET /dashboard` con totales, reclamos abiertos y atrasados (issue #13, PR #48, RF-10); `python -m app.seed` idempotente con opción `--reset` (issue #14, PR #49, RF-11); flujos y wireframes en `docs/design/ux-flows.md` (issue #23, PR #50); interfaz del pasajero y base común de `app/static/` (issue #20, PR #51); interfaz del personal (issue #21, PR #52); pantalla del panel del supervisor (issue #22, PR #53).
+- Fase 6, calidad y CI/CD: pipeline de GitHub Actions con ruff, bandit, pytest con cobertura mínima del 80%, pruebas de ayudantes de JavaScript con Node y migración en SQLite, e insignia en el README (issue #25, PR #54); revisión de código del `code-reviewer` publicada en el issue #26; puerta de calidad con prueba de contrato OpenAPI contra `api.md`, trazabilidad automática CA-01 a CA-10, pruebas de rendimiento (mediana menor que 500 ms) e informe `docs/quality-report.md` (issues #27 y #24, PR #61).
+- Fase 7, despliegue: `Dockerfile` (`python:3.12-slim`, usuario sin privilegios, solo dependencias de ejecución, `HEALTHCHECK` sobre `/health`), `docker/entrypoint.sh` que aplica `alembic upgrade head` antes de iniciar uvicorn, `.dockerignore`, `.gitattributes` y servicio `app` en `docker-compose.yml` con `JWT_SECRET` obligatorio (issue #28, PR #62); `scripts/smoke_test.py` con la biblioteca estándar (12 pasos), `docs/deployment.md` con el despliegue real en Ubuntu 24.04 bajo WSL 2 y su salida, e instrucciones en el README (issue #29, PR #63).
+- Fase 8, cierre: README final, este historial, AI Development Log completo con retrospectiva, diagrama de arquitectura final `architecture-final.drawio` con su vista Mermaid, `docs/closing-checklist.md` y actualización de `docs/specs/temas-aplicados.md` (issue #30); guion, láminas y preguntas de la presentación en `docs/presentation/` (issue #31); `docs/future-improvements.md` con las mejoras priorizadas (issue #32) y mejoras futuras derivadas de la revisión: marcar notificaciones como leídas (#55), cabeceras de seguridad y CSP (#56), pruebas de concurrencia en PostgreSQL (#57), límite del panel (#58) y limitación de intentos de login (#59).
 
 ### Changed
 
-- BR-01 se valida también en `bag_service.register_bag` con el mismo patrón que el esquema (M-2); `flight_number` se normaliza con `strip` y mayúsculas (M-5); un fallo al confirmar `sent_at` tras el envío SMTP se registra y ya no produce un 500 (M-3).
+- Remediación de la revisión de código (issue #26, PR #60): BR-01 se valida también en `bag_service.register_bag` con el mismo patrón que el esquema (M-2); `flight_number` se normaliza con `strip` y mayúsculas (M-5); un fallo al confirmar `sent_at` tras el envío SMTP se registra y ya no produce un 500 (M-3).
+- `docs/architecture/README.md` incluye ahora la arquitectura final junto con la original; el README se reescribió con la guía completa de instalación, ejecución, pruebas, roles de agentes y estructura (issue #30).
 
-### Added
+### Fixed
 
-- Puerta de calidad de la Fase 6 (issues #27 y #24): prueba de contrato que compara el OpenAPI real con `docs/specs/api.md`, verificación automática de la trazabilidad CA-01 a CA-10, pruebas de rendimiento (mediana menor que 500 ms sobre datos de `app.seed`) e informe `docs/quality-report.md`.
-- Mejoras futuras derivadas de la revisión (Fase 8): marcar notificaciones como leídas (#55), cabeceras de seguridad y CSP (#56), pruebas de concurrencia en PostgreSQL (#57), límite o paginación del panel (#58) y limitación de intentos de login (#59).
+- Primer despliegue real sobre PostgreSQL (issue #29, PR #63): `POST /bags/{id}/events` y `PATCH /claims/{id}/status` devolvían 500 porque `SELECT ... FOR UPDATE` se aplicaba al lado anulable de un `LEFT OUTER JOIN`; los bloqueos de fila usan ahora `with_for_update(of=...)`, con prueba de regresión para el dialecto de PostgreSQL. SQLite ignora `FOR UPDATE`, por lo que ninguna de las 488 pruebas anteriores podía detectarlo.
 
-- Pipeline de integración continua (Fase 6, issue #25): `.github/workflows/ci.yml` con ruff, bandit, pytest con cobertura mínima del 80%, pruebas de ayudantes JavaScript con Node y prueba de humo de Alembic sobre SQLite; insignia de estado en el README.
-- Panel del supervisor en la interfaz web (Fase 5, issue #22): tarjetas de reclamos abiertos y atrasados, total de maletas, distribuciones por estado y tabla de reclamos atrasados; acceso denegado para quien no es supervisor (RF-10, BR-08).
-- Interfaz web del personal (Fase 5, issue #21): lista y registro de maletas, cambio de estado con ubicación y nota, lista de reclamos con filtros y cambio de estado con comentario; opciones restringidas según BR-03 y ADR-0006. Pruebas de contrato entre las enumeraciones del frontend y las del backend.
-- Interfaz web del pasajero (Fase 5, issue #20): base común (`app/static/`, rutas de página en `app/routers/pages.py`, cliente de API, sesión en `sessionStorage`, hoja de estilos accesible), inicio de sesión, registro, mis maletas con historial, reclamo, mis reclamos y notificaciones.
-- Datos simulados (RF-11): `python -m app.seed` idempotente con usuarios de los tres roles, vuelos, maletas en todos los estados, reclamos (incluidos atrasados) y notificaciones; opción `--reset`. Contraseña de demostración documentada en el README.
-- Panel del supervisor (RF-10): `GET /dashboard` con totales por estado, reclamos abiertos y reclamos atrasados (BR-08); solo `supervisor`.
-- Reclamos (Fase 4): `POST /claims`, `GET /claims` con filtros `status` y `type`, `GET /claims/{id}` y `PATCH /claims/{id}/status` con la máquina de estados de ADR-0006 (RF-05 a RF-08).
-- Notificaciones (RF-09): `GET /notifications` y envío SMTP posterior al `commit`; un fallo del SMTP se registra y deja `sent_at` en `NULL` sin revertir el cambio.
-- Estructura inicial del repositorio con ramas `main` y `develop`.
-- `CLAUDE.md` con las reglas del proyecto.
-- Nueve subagentes en `.claude/agents/` y skills `pr-checklist`, `conventional-commits` y `ai-log-entry`.
-- Configuración del MCP de GitHub en `.mcp.json` sin token.
-- Plantillas de Pull Request e issues.
-- Carpetas `docs/`, `app/`, `tests/` y `migrations/`, `.env.example` y AI Development Log.
+### Security
+
+- La configuración falla al arrancar si `JWT_SECRET` falta, es `change-me` o tiene menos de 32 caracteres y `JWT_ALGORITHM` queda fijado a `HS256` (I-2); se suben los mínimos de `python-jose` a 3.4 y se retiran `python-multipart` y `jinja2`, que no se usan (I-1, N-2); PostgreSQL y MailHog se publican solo en `127.0.0.1` (M-7). Referencia: issue #26, PR #60.
+- Riesgos aceptados registrados en ADR-0002: sin limitación de intentos de login (I-3, mejora futura #59) y enumeración de correos por el 409 del registro (N-4).
+- Contraseñas con hash bcrypt, nunca en texto plano; bandit sin hallazgos sobre `app/`.
+
+### Notas de versión
+
+- Verificación al 2026-12-05: 490 pruebas aprobadas, cobertura de `app/` del 99,66 %, ruff y bandit sin hallazgos, CI en verde y prueba de humo 12 de 12.
+- Limitaciones: despliegue verificado en Ubuntu bajo WSL 2 y no en un servidor remoto, sin TLS; las pruebas usan SQLite y la concurrencia en PostgreSQL no está cubierta (#57); sin verificación en navegador automatizado; los diagramas no tienen exportación `.png`. Detalle en `docs/closing-checklist.md`.
