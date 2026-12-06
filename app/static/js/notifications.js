@@ -6,7 +6,7 @@ import { createPager, createStates, h, link } from "./ui.js";
 
 const LIMIT = 50;
 
-const user = startPage(["passenger", "agent", "supervisor"]);
+const user = startPage();
 if (user) {
   const states = createStates(document.getElementById("view"), { emptyMessage: "No tienes notificaciones." });
   const pager = createPager(LIMIT, () => load());

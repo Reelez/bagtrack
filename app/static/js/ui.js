@@ -1,6 +1,6 @@
 // DOM helpers. Every dynamic value reaches the page as a text node or through
 // setAttribute with values the code builds itself; HTML strings are never parsed.
-import { getUser, homeFor } from "./auth.js";
+import { currentPortal, getUser, homeFor, loginPathFor } from "./auth.js";
 
 const FLASH_KEY = "bagtrack_flash";
 
@@ -41,7 +41,7 @@ export function getIdParam(name) {
 
 // ---- Global messages ----
 
-export function showMessage(text, kind = "success") {
+export function showMessage(text, kind = "success", action = null) {
   const status = document.getElementById("message-area");
   const alert = document.getElementById("alert-area");
   if (!status || !alert) return;
@@ -49,6 +49,7 @@ export function showMessage(text, kind = "success") {
   alert.replaceChildren();
   const target = kind === "error" ? alert : status;
   const box = h("p", { class: `message message-${kind}`, tabindex: "-1", text: text });
+  if (action) box.append(" ", h("a", { href: action.href, text: action.text }));
   target.append(box);
   box.focus();
 }
@@ -118,7 +119,7 @@ export function createStates(root, options = {}) {
       "div",
       { class: "state-box" },
       h("p", { role: "alert", text: "No tienes permiso para ver esta página." }),
-      h("a", { href: user ? homeFor(user.role) : "/login", text: "Ir al inicio" }),
+      h("a", { href: user ? homeFor(user.role) : loginPathFor(currentPortal()), text: "Ir al inicio" }),
     ),
   );
   add(

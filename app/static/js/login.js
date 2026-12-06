@@ -1,5 +1,5 @@
 import { apiPost } from "./api.js";
-import { getUser, hasSession, homeFor, saveSession } from "./auth.js";
+import { checkLoginRole, currentPortal, getUser, hasSession, homeFor, saveSession } from "./auth.js";
 import {
   applyServerErrors,
   clearFieldErrors,
@@ -14,6 +14,7 @@ import { isValidEmail } from "./rules.js";
 
 const form = document.getElementById("login-form");
 const submit = form.querySelector("button[type='submit']");
+const portal = currentPortal();
 
 if (hasSession()) {
   window.location.replace(homeFor(getUser().role));
@@ -48,6 +49,15 @@ form.addEventListener("submit", async (event) => {
       { email: emailValue, password: password.value },
       { auth: false },
     );
+    // Each portal only accepts its own roles. A rejected account is never saved:
+    // the token stays in this local variable and is dropped with it.
+    const verdict = checkLoginRole(portal, data.user.role);
+    if (!verdict.ok) {
+      setSubmitting(submit, false);
+      password.value = "";
+      showMessage(verdict.message, "error", { href: verdict.href, text: verdict.linkText });
+      return;
+    }
     saveSession(data);
     window.location.assign(homeFor(data.user.role));
   } catch (err) {
