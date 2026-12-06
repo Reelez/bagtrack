@@ -5,8 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "specs" / "acceptance-criteria.md"
-# CA-11 to CA-15 and CA-17 need the tracking API (issues #83 and #87).
-CA_IDS = [f"CA-{n:02d}" for n in (*range(1, 11), 16)]
+CA_IDS = [f"CA-{n:02d}" for n in range(1, 18)]
 _TEST_NAME_CA = re.compile(r"^test_ca_?(\d{2})_")
 
 

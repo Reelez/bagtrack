@@ -1,0 +1,154 @@
+"""Public ticket tracking: lookup, tracked bags and claims (RF-04 to RF-06).
+
+BR-04: every query is scoped to the ticket of the token; a resource of another
+ticket is as missing as a nonexistent one. BR-11: the ID document is checked with
+an HMAC compared in constant time, and an unknown ticket and a wrong document get
+the same answer. BR-12: failures feed the limiter, which also refuses lookups while
+a key is locked. Neither the ID document nor its hash is ever logged or returned.
+"""
+
+import hmac
+import logging
+
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.exceptions import NotFoundError, RateLimitedError
+from app.core.security import create_ticket_token
+from app.core.tickets import hash_cedula
+from app.models import Bag, BagEvent, Claim, Ticket
+from app.repositories import bag_repository, claim_repository, ticket_repository
+from app.schemas.claim import ClaimCreate
+from app.schemas.ticket import FlightOut
+from app.schemas.tracking import (
+    LookupOut,
+    LookupRequest,
+    TicketSummaryOut,
+    TrackedBagDetailOut,
+    TrackedBagOut,
+    TrackedClaimOut,
+    TrackedEventOut,
+)
+from app.services import bag_service, claim_service
+from app.services.lookup_limiter import LookupLimiter
+
+logger = logging.getLogger(__name__)
+
+LOOKUP_NOT_FOUND = "No encontramos una compra con ese código y esa cédula."
+# Compared against when the ticket does not exist, so both paths do the same work.
+_DUMMY_HASH = "0" * 64
+
+
+def mask_ticket_code(ticket_code: str) -> str:
+    """Keep only the first two characters for logs (ADR-0009)."""
+    return f"{ticket_code[:2]}****"
+
+
+def _lockout_message(retry_after: int) -> str:
+    minutes = max(1, -(-retry_after // 60))
+    return (
+        "Demasiados intentos fallidos. "
+        f"Vuelve a intentarlo en {minutes} minuto{'s' if minutes != 1 else ''}."
+    )
+
+
+def lookup(
+    db: Session, limiter: LookupLimiter, client_ip: str, data: LookupRequest
+) -> LookupOut:
+    """Verify ticket code and ID document and issue a ticket token (BR-11, BR-12)."""
+    retry_after = limiter.retry_after(client_ip, data.ticket_code)
+    if retry_after is not None:
+        logger.warning(
+            "Lookup refused (locked) ip=%s ticket=%s",
+            client_ip,
+            mask_ticket_code(data.ticket_code),
+        )
+        raise RateLimitedError(_lockout_message(retry_after), retry_after)
+
+    ticket = ticket_repository.get_by_code(db, data.ticket_code)
+    stored_hash = ticket.cedula_hash if ticket is not None else _DUMMY_HASH
+    # Always hash and always compare, whether or not the ticket exists.
+    matches = hmac.compare_digest(hash_cedula(data.cedula), stored_hash)
+    if ticket is None or not matches:
+        limiter.record_failure(client_ip, data.ticket_code)
+        logger.warning(
+            "Lookup failed ip=%s ticket=%s",
+            client_ip,
+            mask_ticket_code(data.ticket_code),
+        )
+        raise NotFoundError(LOOKUP_NOT_FOUND)
+
+    limiter.reset_ticket(data.ticket_code)
+    settings = get_settings()
+    return LookupOut(
+        access_token=create_ticket_token(ticket.id),
+        expires_in=settings.ticket_token_expire_minutes * 60,
+        ticket=ticket_summary(ticket),
+        bags=list_bags(db, ticket),
+    )
+
+
+def ticket_summary(ticket: Ticket) -> TicketSummaryOut:
+    return TicketSummaryOut(
+        ticket_code=ticket.ticket_code,
+        passenger_name=ticket.passenger_name,
+        flight=FlightOut.model_validate(ticket.flight),
+        email_notifications=bool(ticket.email),
+    )
+
+
+def _tracked_bag(
+    bag: Bag, events: list[BagEvent], open_claim_id: int | None
+) -> TrackedBagOut:
+    last = events[-1] if events else None
+    return TrackedBagOut(
+        id=bag.id,
+        tag_code=bag.tag_code,
+        description=bag.description,
+        weight_kg=float(bag.weight_kg) if bag.weight_kg is not None else None,
+        status=bag.status,
+        current_location=last.location if last is not None else None,
+        last_update_at=last.created_at if last is not None else bag.created_at,
+        open_claim_id=open_claim_id,
+    )
+
+
+def list_bags(db: Session, ticket: Ticket) -> list[TrackedBagOut]:
+    """Bags of the ticket with status, current location and open claim."""
+    bags = bag_repository.list_for_ticket(db, ticket.id)
+    ids = [bag.id for bag in bags]
+    history = bag_repository.list_events_for_bags(db, ids)
+    open_claims = claim_repository.open_claim_ids_for_bags(db, ids)
+    return [_tracked_bag(bag, history[bag.id], open_claims.get(bag.id)) for bag in bags]
+
+
+def get_bag_detail(db: Session, ticket: Ticket, bag_id: int) -> TrackedBagDetailOut:
+    """A bag of the ticket with its route; 404 for a foreign or missing bag."""
+    bag = bag_service.get_ticket_bag(db, ticket.id, bag_id)
+    events = bag_repository.list_events(db, bag.id)
+    open_claim = claim_repository.get_open_for_bag(db, bag.id)
+    base = _tracked_bag(bag, events, open_claim.id if open_claim else None)
+    return TrackedBagDetailOut(
+        **base.model_dump(),
+        flight=FlightOut.model_validate(ticket.flight),
+        events=[TrackedEventOut.model_validate(event) for event in events],
+    )
+
+
+def create_claim(db: Session, ticket: Ticket, data: ClaimCreate) -> TrackedClaimOut:
+    """Create a claim on a bag of the ticket (BR-04, BR-05, BR-06, BR-09)."""
+    claim = claim_service.create_claim(db, ticket, data)
+    return TrackedClaimOut.model_validate(claim)
+
+
+def list_claims(db: Session, ticket: Ticket) -> list[TrackedClaimOut]:
+    claims = claim_repository.list_for_ticket(db, ticket.id)
+    return [TrackedClaimOut.model_validate(claim) for claim in claims]
+
+
+def get_claim(db: Session, ticket: Ticket, claim_id: int) -> TrackedClaimOut:
+    """A claim of the ticket; a foreign or missing claim is a 404 (BR-04, CA-15)."""
+    claim: Claim | None = claim_repository.get_by_id(db, claim_id)
+    if claim is None or claim.ticket_id != ticket.id:
+        raise NotFoundError("Claim not found")
+    return TrackedClaimOut.model_validate(claim)
