@@ -12,7 +12,7 @@ if (startPage(["passenger"])) {
   fillSelect(statusSelect, CLAIM_STATUS, "Todos");
   fillSelect(typeSelect, CLAIM_TYPE, "Todos");
 
-  const states = createStates(document.getElementById("view"), { emptyMessage: "No has presentado reclamos." });
+  const states = createStates(document.getElementById("view"), { emptyMessage: "No has presentado reclamos.", emptyImage: "claims" });
   const pager = createPager(LIMIT, () => load());
 
   async function load() {

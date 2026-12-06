@@ -1,7 +1,7 @@
 import { apiGet } from "../api.js";
 import { BAG_STATUS, CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, tagCode } from "../labels.js";
 import { startPage } from "../layout.js";
-import { clear, createStates, h, link, renderTable } from "../ui.js";
+import { clear, countUp, createStates, h, link, renderTable } from "../ui.js";
 
 // Agents may open the route and receive the API 403 as an explicit message;
 // passengers are redirected to their own home. The API is the real barrier.
@@ -89,7 +89,8 @@ if (startPage(["agent", "supervisor"])) {
     const totalBags = Object.values(data.bags_by_status).reduce((sum, n) => sum + n, 0);
     const totalClaims = Object.values(data.claims_by_status).reduce((sum, n) => sum + n, 0);
 
-    clear(states.content).append(
+    const panels = clear(states.content);
+    panels.append(
       overduePanel(data.overdue_claims),
       h(
         "div",
@@ -104,6 +105,7 @@ if (startPage(["agent", "supervisor"])) {
         distribution("Reclamos por estado", data.claims_by_status, CLAIM_STATUS, totalClaims),
       ),
     );
+    for (const figure of panels.querySelectorAll(".overdue-count, .stat-value")) countUp(figure, figure.textContent);
     updated.textContent = `Actualizado: ${formatDateTime(data.generated_at)}`;
   }
 

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BagTrack - Seguimiento de equipaje</title>
+<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/styles.css">
 </head>
 <body data-portal="public">
@@ -11,30 +12,68 @@
 <header class="site-header">
 <div class="header-inner">
 <span class="brand">BagTrack</span>
+<nav class="header-cta" aria-label="Acceso">
+<a href="/login" class="nav-link">Iniciar sesión</a>
+<a href="/register" class="button button-small">Crear cuenta</a>
+</nav>
 </div>
 </header>
 <main id="main" tabindex="-1">
 <div id="message-area" role="status" aria-live="polite"></div>
 <div id="alert-area" role="alert"></div>
 <section class="hero">
-<div>
-<h1 id="page-title">Seguimiento de equipaje</h1>
+<img class="hero-scene" src="/static/img/hero-scene.svg" alt="" width="1200" height="560" aria-hidden="true" decoding="async" fetchpriority="high">
+<img class="hero-clouds" src="/static/img/hero-clouds.svg" alt="" width="1600" height="220" aria-hidden="true" decoding="async">
+<img class="hero-plane" src="/static/img/hero-plane.svg" alt="" width="240" height="80" aria-hidden="true" decoding="async">
+<div class="hero-body">
+<p class="eyebrow">Portal del pasajero</p>
+<h1 id="page-title">Sabe dónde está tu <span class="accent">equipaje</span></h1>
 <p class="lead">Consulta el estado y el historial de tus maletas y presenta un reclamo si se retrasan, se extravían o llegan dañadas.</p>
 <p class="actions">
-<a href="/login" class="button">Iniciar sesión</a>
-<a href="/register" class="button button-secondary">Crear cuenta</a>
+<a href="/login" class="button button-sun">Iniciar sesión</a>
+<a href="/register" class="button button-ghost">Crear cuenta</a>
 </p>
 </div>
 <div class="hero-tag" aria-hidden="true">
+<span class="hero-tag-label">Equipaje</span>
 <span class="hero-tag-code">BT-123456</span>
 <ul class="hero-tag-route"><li></li><li></li><li></li><li></li></ul>
 </div>
 </section>
+<h2 class="section-title">Cómo funciona</h2>
+<p class="section-lead">Tres pasos, desde el mostrador hasta la entrega.</p>
 <ol class="steps">
-<li><strong>Consulta tus maletas</strong><span>Revisa el estado actual de cada maleta registrada a tu nombre.</span></li>
-<li><strong>Sigue su recorrido</strong><span>Mira el historial de movimientos, del registro a la entrega.</span></li>
-<li><strong>Presenta un reclamo</strong><span>Si hay un problema, inicia el reclamo y recibe la respuesta del personal.</span></li>
+<li><img src="/static/img/icon-bag.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Consulta tus maletas</strong><span>Revisa el estado actual de cada maleta registrada a tu nombre.</span></li>
+<li><img src="/static/img/icon-route.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Sigue su recorrido</strong><span>Mira el historial de movimientos, del registro a la entrega.</span></li>
+<li><img src="/static/img/icon-claim.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Presenta un reclamo</strong><span>Si hay un problema, inicia el reclamo y recibe la respuesta del personal.</span></li>
 </ol>
+<section class="route-demo" aria-labelledby="route-title">
+<h2 id="route-title">Cada etapa, a la vista</h2>
+<p>Tu maleta pasa por estados claros. Siempre sabrás en cuál está.</p>
+<ol class="route-line">
+<li><span class="badge badge-neutral">Registrado</span></li>
+<li><span class="badge badge-info">En tránsito</span></li>
+<li><span class="badge badge-success">Llegado</span></li>
+<li><span class="badge badge-done">Entregado</span></li>
+</ol>
+</section>
+<ul class="perk-list">
+<li><strong>Estado actual</strong>Un vistazo a cada maleta de tu cuenta.</li>
+<li><strong>Historial completo</strong>Fecha, lugar y estado de cada movimiento.</li>
+<li><strong>Avisos</strong>Notificaciones cuando cambia el estado.</li>
+<li><strong>Reclamos en línea</strong>Sin filas ni papeleo en el aeropuerto.</li>
+</ul>
+<section class="cta-band" aria-labelledby="cta-title">
+<div>
+<h2 id="cta-title">Empieza en menos de un minuto</h2>
+<p>Crea tu cuenta y consulta tus maletas cuando quieras.</p>
+<p class="actions">
+<a href="/register" class="button button-sun">Crear cuenta</a>
+<a href="/login" class="button button-ghost">Ya tengo cuenta</a>
+</p>
+</div>
+<img src="/static/img/conveyor.svg" alt="Cinta de equipaje con maletas de colores avanzando hacia la entrega" width="640" height="300" loading="lazy" decoding="async">
+</section>
 <noscript><p>Esta aplicación requiere JavaScript habilitado.</p></noscript>
 </main>
 <script type="module" src="/static/js/home.js"></script>

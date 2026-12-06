@@ -8,7 +8,7 @@ const LIMIT = 50;
 
 const user = startPage();
 if (user) {
-  const states = createStates(document.getElementById("view"), { emptyMessage: "No tienes notificaciones." });
+  const states = createStates(document.getElementById("view"), { emptyMessage: "No tienes notificaciones.", emptyImage: "notifications" });
   const pager = createPager(LIMIT, () => load());
 
   function renderItem(item) {

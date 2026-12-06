@@ -22,6 +22,7 @@ if (startPage(["agent", "supervisor"])) {
 
   const states = createStates(document.getElementById("view"), {
     emptyMessage: "No hay maletas con esos filtros.",
+    emptyImage: "bags",
   });
   const pager = createPager(LIMIT, () => load());
 

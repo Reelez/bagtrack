@@ -167,6 +167,51 @@ def test_static_assets_are_served_with_content_type(client: TestClient) -> None:
     assert client.get("/static/js/missing.js").status_code == 404
 
 
+IMG_DIR = STATIC_DIR / "img"
+MAX_SVG_BYTES = 60_000
+
+
+def test_svg_illustrations_are_served_as_images(client: TestClient) -> None:
+    files = sorted(IMG_DIR.glob("*.svg"))
+    assert len(files) >= 10
+    for path in files:
+        response = client.get(f"/static/img/{path.name}")
+        assert response.status_code == 200, path.name
+        assert response.headers["content-type"].startswith("image/svg+xml"), path.name
+
+
+def test_svg_illustrations_are_small_and_self_contained() -> None:
+    for path in IMG_DIR.glob("*.svg"):
+        text = path.read_text(encoding="utf-8")
+        assert len(text.encode("utf-8")) < MAX_SVG_BYTES, path.name
+        assert "<script" not in text and "javascript:" not in text, path.name
+        assert not re.search(r"\son[a-z]+\s*=", text), path.name
+        # Only the SVG namespace may appear as a URL: no external resources.
+        urls = set(re.findall(r"https?://[^\"')\s]+", text))
+        assert urls <= {
+            "http://www.w3.org/2000/svg",
+            "http://www.w3.org/1999/xlink",
+        }, path.name
+
+
+def test_every_referenced_image_exists() -> None:
+    sources = [
+        *PAGES_DIR.rglob("*.html"),
+        *JS_DIR.rglob("*.js"),
+        *(STATIC_DIR / "css").glob("*.css"),
+    ]
+    referenced = set()
+    for source in sources:
+        text = source.read_text(encoding="utf-8")
+        referenced |= set(re.findall(r"/static/img/([\w.-]+\.svg)", text))
+    referenced |= {f"empty-{name}.svg" for name in ("bags", "claims", "notifications")}
+    assert referenced
+    for name in referenced:
+        assert (IMG_DIR / name).is_file(), name
+    unused = {p.name for p in IMG_DIR.glob("*.svg")} - referenced
+    assert not unused, unused
+
+
 def test_js_relative_imports_resolve() -> None:
     pattern = re.compile(r'from\s+"(\.{1,2}/[^"]+)"')
     for source in JS_DIR.rglob("*.js"):
