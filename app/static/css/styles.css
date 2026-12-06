@@ -1324,6 +1324,35 @@ progress::-moz-progress-bar {
     margin-left: 0;
   }
 
+  th,
+  td {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+
+  .filter-form .field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .filter-form .button {
+    width: 100%;
+  }
+
+  .stat-row {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+
+  .stat a {
+    grid-column: auto;
+  }
+
   .content form,
   #view > form {
     padding: 1.25rem;
