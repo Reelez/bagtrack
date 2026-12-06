@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

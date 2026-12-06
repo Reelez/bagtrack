@@ -253,3 +253,33 @@ Máx. 5 láminas y 4 minutos: (1) problema y outcome, (2) arquitectura original 
 ## 14. Definición de terminado (DoD)
 
 Una tarea está terminada cuando: tiene issue y PR enlazados, pruebas pasando en CI, revisión del `code-reviewer` y mía, documentación actualizada y entrada en el AI Log.
+
+---
+
+## Cambio de alcance 2026-12-06
+
+Nota agregada por el agente `architect` (issue #81). El texto anterior de este PRD se conserva sin cambios como referencia histórica; donde contradiga esta nota, prevalece esta nota.
+
+**Decisión del director (chat, 2026-12-06):**
+
+- El portal público no tiene inicio de sesión ni registro. Se eliminan el rol `passenger`, el autorregistro y el inicio de sesión de pasajeros. El único inicio de sesión es el del personal (`agent`, `supervisor`) en el portal de administración.
+- El pasajero consulta su equipaje con el código de compra de su ticket y su cédula. Esa identidad está vinculada al vuelo comprado y el resultado muestra el estado, el vuelo (número, origen y destino, salida) y la ruta de lugares por los que pasó cada maleta.
+- La experiencia debe ser sencilla: entrada tolerante (mayúsculas, espacios y guiones) y mensajes claros en español.
+- Un pasajero verificado, sin cuenta, puede presentar y seguir reclamos sobre las maletas de ese ticket.
+
+**Cambios respecto de este PRD** (detalles por delegación en ADR-0009, sujetos a revisión del director):
+
+| Sección | Antes | Ahora |
+|---|---|---|
+| 3. Usuarios y roles | `passenger`, `agent`, `supervisor` | `agent` y `supervisor` con cuenta; el pasajero es un actor sin cuenta que se verifica con código de compra y cédula |
+| 4. Alcance | Autenticación JWT para todos | JWT para el personal y token de consulta de 30 minutos para el pasajero verificado; limitación de intentos en la consulta. Se agrega la entidad `tickets` como dato simulado de solo lectura; las reservas siguen fuera de alcance |
+| 6. RF-01 | Registrarse e iniciar sesión (todos) | Iniciar sesión (solo personal); sin registro |
+| 6. RF-02 | Maleta con código, vuelo, dueño y descripción | Maleta con código, código de compra y descripción; el vuelo y el pasajero salen del ticket |
+| 6. RF-04 a RF-06 | "Mis maletas" y "mis reclamos" del pasajero con cuenta | Maletas, ruta y reclamos del ticket verificado |
+| 7. Reglas | BR-04, BR-09 y BR-10 por usuario | BR-04, BR-05, BR-09 y BR-10 por ticket; nuevas BR-11 (verificación) y BR-12 (limitación de intentos), en `docs/specs/business-rules.md` |
+| 8. Modelo de datos | `owner_id`, `claimant_id` y `user_id` apuntan a `users` | Nueva tabla `tickets`; `bags`, `claims` y `notifications` apuntan a `tickets`; se elimina `bags.flight_id` (`docs/specs/data-model.md`) |
+| 8. API | `/auth/register`, lecturas del pasajero en `/bags`, `/claims` y `/notifications` | Sin `/auth/register`; consulta pública en `/tracking/*`; `GET /tickets/{code}` para el personal; `/notifications` como bandeja del personal (`docs/specs/api.md`, sección 10) |
+| 9. Criterios | CA-01 a CA-08 con pasajero con cuenta | CA-01 a CA-10 redactados por ticket y nuevos CA-11 a CA-17 (`docs/specs/acceptance-criteria.md`) |
+| 13. Demo | Login de pasajero, consulta y reclamo | Consulta con código de compra y cédula, ruta de la maleta y reclamo, sin login de pasajero |
+
+Implementación: issues #82 a #88. Versión resultante: 2.0.0 (cambio incompatible; la migración vacía los datos operativos y se vuelve a cargar el seed).

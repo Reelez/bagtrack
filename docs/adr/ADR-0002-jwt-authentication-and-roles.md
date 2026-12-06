@@ -1,6 +1,6 @@
 # ADR-0002: Autenticación JWT, roles y política de códigos 401, 403 y 404
 
-- Estado: Aceptada
+- Estado: Aceptada. Reemplazada en parte por ADR-0009 (2026-12-06): se eliminan el rol `passenger` y `POST /auth/register`; los tokens llevan `typ`.
 - Fecha: 2026-12-05
 - Referencias: RF-01, BR-04, BR-10, CA-04, CA-08, issue #17
 
