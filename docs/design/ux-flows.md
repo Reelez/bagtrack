@@ -488,46 +488,87 @@ Formato de fechas: se convierten desde ISO 8601 UTC a la zona horaria local del 
 ### 9.5 Diseño responsivo y tipografía
 
 - Una columna con ancho máximo de 960 px; en pantallas menores de 640 px, las tablas se envuelven en `<div class="table-wrap">` con `overflow-x: auto`.
-- Fuente del sistema (`system-ui, sans-serif`), tamaño base 16 px, interlineado 1,5. Sin fuentes externas ni imágenes obligatorias.
-- Solo transiciones breves de color y de escala en botones y un indicador de carga giratorio; todo se desactiva con `prefers-reduced-motion: reduce` (ver 9.6).
+- Fuente del sistema (`system-ui, sans-serif`), tamaño base 16 px, interlineado 1,5. Sin fuentes externas; las imágenes son ilustraciones SVG propias y decorativas (ver 9.6).
+- Animaciones solo de `transform` y `opacity` (entradas, esqueleto de carga, bucles decorativos de la portada); todo se desactiva con `prefers-reduced-motion: reduce` (ver 9.6).
 
 ### 9.6 Diseño visual
 
-Resultado del proceso de la skill `interface-design` (issue #72). Es solo presentación: no cambia la API, las rutas ni el comportamiento.
+Resultado del proceso de la skill `interface-design` (issues #72 y #76). Es solo presentación: no cambia la API, las rutas ni el comportamiento. La versión 2 (#76) responde a la petición del director de una interfaz más viva: más color, imágenes nítidas y animaciones.
 
-**Intención.** El pasajero es una persona preocupada, con el teléfono en la mano, que quiere saber dónde está su maleta y presentar un reclamo; la interfaz debe sentirse clara, cercana y tranquila. El agente trabaja en el mostrador con tareas repetidas; necesita tablas densas y rápidas de leer. El supervisor necesita ver de un vistazo cuántos reclamos están atrasados. Dominio explorado: carrusel de equipaje, etiqueta de maleta, plataforma, pista, manifiesto, ruta del vuelo, código IATA. Mundo de color: asfalto, pintura de pista ámbar, papel crema de la etiqueta, azul cielo, verde azulado de señalización, rojo de señal.
+**Intención.** El pasajero es una persona preocupada, con el teléfono en la mano, que quiere saber dónde está su maleta y presentar un reclamo; la interfaz debe sentirse clara, cercana y tranquila. El agente trabaja en el mostrador con tareas repetidas; necesita tablas densas y rápidas de leer. El supervisor necesita ver de un vistazo cuántos reclamos están atrasados. Dominio explorado: carrusel de equipaje, etiqueta de maleta, plataforma, pista, manifiesto, ruta del vuelo, código IATA, hora dorada en la plataforma. Mundo de color: azul de crepúsculo, ámbar de amanecer, verde azulado de señalización, asfalto, papel crema de la etiqueta y rojo de señal.
 
-**Elemento distintivo.** La etiqueta de equipaje en papel: la marca lleva su orificio, cada código `BT-000000` se muestra como una ficha de papel con borde perforado (`.tag-code`), el historial se dibuja como una línea de ruta con una parada por cambio de estado y la portada muestra una etiqueta decorativa.
+**Elemento distintivo.** La etiqueta de equipaje en papel: la marca lleva su orificio, cada código `BT-000000` se muestra como una ficha con borde perforado (`.tag-code`), el historial se dibuja como una línea de ruta que se traza sola y termina en un punto de destino que pulsa, y la portada muestra una etiqueta que se balancea sobre la escena.
 
-**Sistema de tokens.** Una sola hoja (`styles.css`) y una capa de tema (`admin.css`) con los mismos nombres y distintos valores. Nombres del dominio: `--apron` (fondo), `--paper` (tarjeta), `--paper-sunk` (cabecera de tabla), `--field` (entrada), `--ink`, `--ink-soft`, `--ink-faint` (tres niveles de texto), `--seam` y `--control-edge` (divisores y bordes de control), `--route` (color de acción), `--signal` (atrasado o error), `--cleared` (éxito), `--tag-paper` y `--tag-ink` (etiqueta), `--tarmac` y `--runway` (cabecera y acento del portal de administración). Base de 4 px, radios de 6, 8 y 12 px, profundidad por sombras suaves de un anillo más dos capas, escala tipográfica de razón 1,25 con tamaño de cuerpo de 16 px en el portal público y 15 px en el de administración.
+**Paleta.** Una sola hoja (`styles.css`) y una capa de tema (`admin.css`) con los mismos nombres y distintos valores. Nombres del dominio: `--apron` (fondo), `--paper` (tarjeta), `--ink`, `--ink-soft`, `--ink-faint` (tres niveles de texto), `--route` y `--route-bright` (color de acción), `--dusk` (cielo de crepúsculo `#0B1F4D`), `--sunrise` y `--sunrise-bright` (ámbar `#F59E0B` y `#FBBF24`), `--teal` (`#0F766E`), `--signal` (atrasado o error), `--cleared` (éxito), `--tag-*` (etiqueta), `--tarmac` y `--runway` (administración). Fondo con degradado de cielo en la parte superior de cada página, tarjetas con franja de color y lavados suaves (azul, verde azulado, ámbar), cabecera con filete degradado azul, verde azulado y ámbar, botones con degradado y sombra de color, profundidad por sombras en capas (anillo más dos capas, y una sombra mayor al elevar). Base de 4 px, radios de 8, 10 y 14 px, escala tipográfica de razón 1,25.
 
 | Portal | Identidad |
 |---|---|
-| Público | Claro y cercano: fondo `#F3F6FA`, tarjetas blancas de 12 px de radio, acción azul `#1D4ED8`, cabecera blanca con subrayado azul en la página actual, portada con presentación y tres pasos. |
-| Administración | Denso y operativo: fondo `#EDF1F5`, cabecera de asfalto `#0F172A` con filete ámbar `#FBBF24`, acción verde azulado `#0F766E`, tarjetas de 8 px de radio, celdas más compactas y ancho de 72 rem. |
+| Público | Claro y cálido: cielo azul claro que se funde con el fondo `#F3F6FA`, tarjetas blancas con franja superior azul, verde azulado o ámbar, acción azul `#1D4ED8`, portada de crepúsculo con botón de amanecer `#FBBF24`. |
+| Administración | Denso y operativo con más vida: fondo `#EDF1F5` con lavado verde azulado, cabecera de asfalto `#0F172A` con línea central de pista ámbar, título de página sobre banner oscuro con radar y pista, tablas con cabecera de asfalto y filete ámbar, fichas KPI tintadas (ámbar y verde azulado), acción verde azulado `#0F766E`. |
 
-**Jerarquía.** En el panel del supervisor el punto focal es el panel de reclamos atrasados: cifra grande en rojo, franja de aviso sobre el panel y las filas debajo; las cifras secundarias y las distribuciones por estado bajan de nivel. En las listas, las filas atrasadas se marcan con borde rojo y fondo suave además del texto "Sí (!)". En los detalles, el estado actual acompaña al código de la maleta.
+**Conjunto de imágenes.** Ilustraciones vectoriales SVG propias en `app/static/img/` (independientes de la resolución: nítidas en pantallas 4K y retina), sin URL externas, CDN, fotos ni recursos de terceros. Cada archivo pesa menos de 6 KB y el conjunto completo unos 25 KB. Las imágenes decorativas llevan `alt=""` y `aria-hidden="true"`; la cinta de equipaje de la portada tiene texto alternativo.
 
-**Estados.** Carga con indicador, vacío con borde discontinuo, error, sin permiso y no encontrado con borde rojo, campo inválido con borde y fondo de error, mensajes de éxito y error con franja lateral.
+| Archivo | Uso |
+|---|---|
+| `hero-scene.svg`, `hero-plane.svg`, `hero-clouds.svg` | Portada: terminal y avión a la hora dorada, carro de equipaje, avión y nubes como capas animables |
+| `conveyor.svg` | Cinta de equipaje con maletas, banda final de la portada |
+| `auth-scene.svg` | Lado ilustrado de iniciar sesión y crear cuenta |
+| `admin-banner.svg`, `admin-aside.svg` | Banner de título y lado ilustrado del acceso de administración |
+| `empty-bags.svg`, `empty-claims.svg`, `empty-notifications.svg` | Estados vacíos |
+| `icon-bag.svg`, `icon-route.svg`, `icon-claim.svg` | Iconos de los tres pasos de la portada |
+| `icon-check.svg`, `icon-alert.svg` | Iconos de mensajes y errores de campo (máscara CSS con el color del texto) |
+| `favicon.svg` | Icono de la pestaña |
 
-**Contraste medido** (fórmula WCAG 2.1, relación mínima 4,5:1 para texto y 3:1 para componentes):
+**Inventario de animaciones.** Solo `transform` y `opacity`; `will-change` únicamente en nubes y avión.
+
+| Animación | Dónde |
+|---|---|
+| Entrada escalonada (subida suave, 55 ms entre elementos) | Títulos, tarjetas, filas de tablas, notificaciones, pasos de la portada |
+| Avión que cruza, nubes a la deriva, etiqueta que se balancea, punto del eyebrow que late | Portada |
+| Maleta que recorre la línea de estados | Portada, sección de etapas |
+| Línea de historial que se traza y punto de destino con anillo que pulsa | Detalle de maleta |
+| Punto que late en estados Abierto, Retrasado, Extraviado y "Atrasado (!)" | Insignias de estado |
+| Punto que late junto a "Reclamos atrasados" | Panel del supervisor |
+| Cifras que cuentan de 0 al valor (JavaScript sin `innerHTML`, 650 ms) | Panel del supervisor |
+| Barrido de brillo sobre bloques de carga (esqueleto) | Sustituye al indicador giratorio |
+| Elevación y sombra al pasar el cursor, pulsación con escala 0,97, transición de color y de anillo de foco | Botones, tarjetas, filas, entradas |
+| Mensajes y errores de campo que entran con una breve caída | Alertas con icono |
+
+**Política de movimiento reducido.** Al final de `styles.css`, `@media (prefers-reduced-motion: reduce)` desactiva todas las transiciones y animaciones (`animation: none`, `transition: none`), incluidas las del avión, las nubes y el esqueleto; los elementos quedan en su estado final visible. El conteo de cifras comprueba `matchMedia` y escribe el valor final de inmediato. Ningún contenido depende del movimiento.
+
+**Jerarquía.** En el panel del supervisor el punto focal es el panel de reclamos atrasados: cifra grande en rojo, franja de aviso y las filas debajo; las fichas KPI y las distribuciones por estado bajan de nivel. En las listas, las filas atrasadas se marcan con borde rojo y fondo suave además del texto "Sí (!)". En los detalles, el estado actual acompaña al código de la maleta. La portada tiene un único foco (título y botón de amanecer sobre el cielo), seguido de tres pasos, las etapas y una banda de cierre.
+
+**Estados.** Carga con esqueleto, vacío con ilustración y borde discontinuo, error, sin permiso y no encontrado con borde y lavado rojos, campo inválido con borde, fondo, icono y texto de error, mensajes con icono y franja lateral. En móvil, la ilustración de acceso pasa a una banda bajo el formulario.
+
+**Contraste medido** (fórmula WCAG 2.1; texto 4,5:1, componentes 3:1). El texto sobre degradados e ilustraciones se calculó sobre el peor color posible bajo el velo de la portada (opacidad mínima de 0,84 junto al texto en escritorio y 0,75 en anchos medios; blanco, crema o coral).
 
 | Par | Relación |
 |---|---|
-| Texto `#0F1A2B` sobre fondo público `#F3F6FA` | 16,11 |
-| Texto secundario `#364559` / terciario `#526176` sobre `#F3F6FA` | 9,00 / 5,82 |
-| Enlace `#1D4ED8` sobre `#F3F6FA` | 6,18 |
-| Botón blanco sobre `#1D4ED8` / sobre `#0F766E` | 6,70 / 5,47 |
-| Enlace `#0F766E` sobre fondo de administración `#EDF1F5` | 4,82 |
-| Borde de control `#627086` sobre `#F7F9FC` / `#F3F6FA` | 4,76 / 4,63 |
-| Enlace de cabecera `#CBD5E1` sobre asfalto `#0F172A` | 12,02 |
-| Insignia de rol `#111827` sobre `#FBBF24` | 10,63 |
-| Contador blanco sobre `#B91C1C` | 6,47 |
-| Insignias: neutral / info / advertencia / éxito / hecho / peligro | 11,89 / 8,49 / 8,15 / 8,57 / 9,27 / 8,20 |
+| Texto `#0F1A2B` sobre fondo público `#F3F6FA` / banda de título `#E3EFFF` | 16,11 / 15,01 |
+| Secundario `#364559` / terciario `#526176` sobre `#D6E6FF` (degradado de cielo) | 7,72 / 4,99 |
+| Enlace `#1D4ED8` sobre `#D6E6FF` | 5,30 |
+| Enlace `#0F766E` sobre lavado de administración `#E0EEED` | 4,59 |
+| Portada: `#E6ECFA` / eyebrow `#FDE68A` sobre velo 0,84 en el peor caso | 9,34 / 8,88 |
+| Portada en anchos medios: `#E6ECFA` / `#FDE68A` sobre velo 0,75 en el peor caso | 6,08 / 5,78 |
+| Botón de amanecer `#1C1305` sobre `#FCD34D` / `#FBBF24` | 12,72 / 10,99 |
+| Botón fantasma blanco sobre velo (peor caso) | 10,58 |
+| Botón blanco sobre `#2563EB` / `#1D4ED8` / `#1E3A8A` | 5,17 / 6,70 / 10,36 |
+| Botón de administración blanco sobre `#0F766E` / `#115E59` | 5,47 / 7,58 |
+| Lado ilustrado: blanco / `#E6ECFA` / `#FCD34D` sobre velo 0,88 | 12,65 / 10,69 / 8,77 |
+| Lado ilustrado de administración: blanco / `#FBBF24` | 13,60 / 8,15 |
+| Banda de cierre: `#E6ECFA` sobre `#1E3A8A` / `#0F766E` | 8,75 / 4,62 |
+| Banner de administración `#F8FAFC` sobre `#10303A` / `#0F172A` / con ámbar al 45 % | 13,33 / 17,06 / 4,79 |
+| Cabecera de tabla `#1E3A8A` sobre `#E1EBFF`; `#E2E8F0` sobre `#1E293B` | 8,65 / 11,87 |
+| Ficha KPI ámbar `#5C2A07` sobre `#FFF4DD` / `#FFE7B5` | 10,75 / 9,70 |
+| Ficha KPI verde azulado `#064E45` sobre `#E6F6F3` / `#C4ECE6` | 8,63 / 7,55 |
+| Numeral de los pasos `#526176` sobre `#EAF0FF` | 5,53 |
+| Borde de control `#627086` sobre `#F7F9FC` | 4,76 |
+| Enlace de cabecera `#CBD5E1` sobre asfalto `#0F172A` / `#0F4F4B` | 12,02 / 6,31 |
+| Insignias: neutral / info / advertencia / éxito / hecho / peligro | 12,22 / 8,49 / 8,15 / 8,57 / 9,27 / 8,20 |
 | Etiqueta `#3A2E0B` sobre papel `#FBF3DC` | 12,03 |
-| Aviso "No leída" blanco sobre `#1D4ED8` / `#0F766E` | 6,70 / 5,47 |
+| Error `#B91C1C` sobre blanco / sobre `#FEF2F2` | 6,47 / 5,91 |
 
-Foco visible de 3 px en todos los controles (ámbar sobre la cabecera oscura), objetivos de al menos 24 por 24 px (44 px en botones y navegación), sin desbordamiento horizontal de la página a 390 px (las tablas conservan `.table-wrap`) y sin emojis ni recursos externos.
+Foco visible de 3 px en todos los controles (ámbar sobre la cabecera oscura) más un halo suave en las entradas, objetivos de al menos 24 por 24 px (44 px en botones y navegación), sin desbordamiento horizontal de la página a 390 px en las 18 pantallas (comprobado en el navegador con un iframe de 390 px; las tablas conservan `.table-wrap`), sin emojis ni recursos externos.
 
 ## 10. Brechas detectadas en la API (`api.md`)
 
