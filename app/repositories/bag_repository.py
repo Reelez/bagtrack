@@ -9,8 +9,12 @@ def get_by_id(db: Session, bag_id: int) -> Bag | None:
 
 
 def get_for_update(db: Session, bag_id: int) -> Bag | None:
-    """Load a bag with a row lock (no-op on SQLite) to serialize status changes."""
-    return db.scalar(select(Bag).where(Bag.id == bag_id).with_for_update())
+    """Load a bag with a row lock (no-op on SQLite) to serialize status changes.
+
+    `of=Bag` locks only the bags row: PostgreSQL rejects FOR UPDATE on the
+    nullable side of the outer join that the eager `flight` relationship adds.
+    """
+    return db.scalar(select(Bag).where(Bag.id == bag_id).with_for_update(of=Bag))
 
 
 def get_by_tag_code(db: Session, tag_code: str) -> Bag | None:
