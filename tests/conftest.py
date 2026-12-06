@@ -110,25 +110,10 @@ def auth_headers():
 @pytest.fixture
 def ticket_headers():
     """Build an Authorization header with a ticket token (`typ = ticket`)."""
-    from datetime import UTC, datetime, timedelta
+    from app.core.security import create_ticket_token
 
-    from jose import jwt
-
-    from app.core.config import get_settings
-
-    def _headers(ticket, minutes: int = 30) -> dict[str, str]:
-        settings = get_settings()
-        now = datetime.now(UTC)
-        token = jwt.encode(
-            {
-                "sub": str(ticket.id),
-                "typ": "ticket",
-                "iat": int(now.timestamp()),
-                "exp": int((now + timedelta(minutes=minutes)).timestamp()),
-            },
-            settings.jwt_secret,
-            algorithm=settings.jwt_algorithm,
-        )
+    def _headers(ticket, minutes: int | None = None) -> dict[str, str]:
+        token = create_ticket_token(ticket.id, expires_minutes=minutes)
         return {"Authorization": f"Bearer {token}"}
 
     return _headers
@@ -263,6 +248,50 @@ def make_claim(db: Session, make_bag, make_ticket):
         return claim
 
     return _make
+
+
+@pytest.fixture(autouse=True)
+def _fresh_lookup_limiter():
+    """Every test starts with empty failure counters (the limiter is process-wide)."""
+    from app.services.lookup_limiter import get_lookup_limiter
+
+    get_lookup_limiter.cache_clear()
+    yield
+    get_lookup_limiter.cache_clear()
+
+
+class FakeClock:
+    """Manual monotonic clock for the lookup limiter."""
+
+    def __init__(self, now: float = 1_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def limiter(client: TestClient, clock: FakeClock):
+    """A limiter with the default parameters and a manual clock, used by the app."""
+    from app.services.lookup_limiter import LookupLimiter, get_lookup_limiter
+
+    instance = LookupLimiter(
+        max_failures_per_ip=10,
+        max_failures_per_ticket=5,
+        window_seconds=900,
+        lockout_seconds=900,
+        clock=clock,
+    )
+    client.app.dependency_overrides[get_lookup_limiter] = lambda: instance
+    return instance
 
 
 @pytest.fixture(autouse=True)

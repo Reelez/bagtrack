@@ -56,6 +56,29 @@ def list_bags(
     return list(db.scalars(query.limit(limit).offset(offset)))
 
 
+def list_for_ticket(db: Session, ticket_id: int) -> list[Bag]:
+    """Return every bag of a ticket, oldest first."""
+    query = (
+        select(Bag).where(Bag.ticket_id == ticket_id).order_by(Bag.created_at, Bag.id)
+    )
+    return list(db.scalars(query))
+
+
+def list_events_for_bags(db: Session, bag_ids: list[int]) -> dict[int, list[BagEvent]]:
+    """Return the chronological history of each given bag (id breaks ties)."""
+    history: dict[int, list[BagEvent]] = {bag_id: [] for bag_id in bag_ids}
+    if not bag_ids:
+        return history
+    query = (
+        select(BagEvent)
+        .where(BagEvent.bag_id.in_(bag_ids))
+        .order_by(BagEvent.created_at, BagEvent.id)
+    )
+    for event in db.scalars(query):
+        history[event.bag_id].append(event)
+    return history
+
+
 def list_events(db: Session, bag_id: int) -> list[BagEvent]:
     """Return the bag history in chronological order (id breaks timestamp ties)."""
     query = (

@@ -28,7 +28,7 @@ Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor
 
 | Rol | Qué puede hacer |
 |---|---|
-| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su cédula y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública llega con el issue #83 y la interfaz con los issues #85 y #86 |
+| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su cédula y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública es `/tracking/*` y la interfaz llega con los issues #85 y #86 |
 | `agent` | Iniciar sesión en el portal de administración, ver un ticket por su código, registrar maletas con el código de compra, cambiar su estado con ubicación y nota, listar reclamos con filtros por estado y tipo y cambiarles el estado con comentario, y ver la bandeja de notificaciones |
 | `supervisor` | Todo lo del agente, más el panel con totales por estado, reclamos abiertos y reclamos atrasados (más de 48 horas sin resolverse) |
 
@@ -91,7 +91,10 @@ Compose lee el archivo `.env` de la raíz para interpolar estos valores. No se g
 |---|---|---|---|
 | `JWT_SECRET` | Sí | ninguno | Secreto de firma de al menos 32 caracteres; `docker compose` se detiene con un mensaje claro si falta y la aplicación valida longitud y valores de ejemplo al arrancar |
 | `ID_HASH_KEY` | Sí | ninguno | Clave de al menos 32 caracteres, distinta de `JWT_SECRET`, para el HMAC-SHA256 de la cédula de los tickets; `docker compose` se detiene con un mensaje claro si falta y la aplicación la valida al arrancar igual que `JWT_SECRET`. Genérala con `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `JWT_EXPIRE_MINUTES` | No | `60` | Vigencia del token |
+| `JWT_EXPIRE_MINUTES` | No | `60` | Vigencia del token del personal |
+| `TICKET_TOKEN_EXPIRE_MINUTES` | No | `30` | Vigencia del token de consulta del pasajero |
+| `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET` | No | `10`, `5` | Fallos de consulta que bloquean una IP o un código de compra (BR-12) |
+| `LOOKUP_WINDOW_SECONDS`, `LOOKUP_LOCKOUT_SECONDS` | No | `900`, `900` | Ventana de conteo y duración del bloqueo; el contador vive en memoria de un proceso y se pierde al reiniciar |
 | `DATABASE_URL` | Solo en ejecución local | Ver `app/core/config.py` | URL de la base; en Compose se construye con `POSTGRES_*` apuntando al host `db` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | `bagtrack` | Credenciales del contenedor `db`; cámbialas fuera de desarrollo |
 | `SMTP_HOST`, `SMTP_PORT` | No | `localhost`, `1025` | Servidor SMTP; en Compose son `mailhog` y `1025` y no se leen de `.env` |
@@ -144,7 +147,7 @@ Tickets de demostración (códigos y cédulas públicos, solo para desarrollo): 
 
 ## Interfaz web
 
-Aviso (ADR-0009): las pantallas del portal público de esta sección (inicio de sesión, registro, mis maletas y mis reclamos) corresponden a la versión 1.1.0 y llaman a endpoints que ya no existen; el issue #85 las reemplaza por la consulta con código de compra y cédula. El portal de administración sigue funcionando salvo el formulario de registrar maleta y las columnas de dueño, que se actualizan en el issue #86.
+Aviso (ADR-0009): las pantallas del portal público de esta sección (inicio de sesión, registro, mis maletas y mis reclamos) corresponden a la versión 1.1.0 y llaman a endpoints que ya no existen (la API de reemplazo ya está en `/tracking/*`); el issue #85 las reemplaza por la consulta con código de compra y cédula. El portal de administración sigue funcionando salvo el formulario de registrar maleta y las columnas de dueño, que se actualizan en el issue #86.
 
 La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros y el portal de administración para agentes y supervisores. Cada uno tiene su propio inicio de sesión y su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
 
@@ -176,6 +179,9 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 
 | Endpoint | Descripción |
 |---|---|
+| `POST /tracking/lookup` | Público: verifica código de compra y cédula y devuelve un token de consulta de 30 minutos, el resumen del ticket y sus maletas; 404 uniforme y 429 con `Retry-After` tras demasiados fallos (RF-04) |
+| `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}` | Con token de consulta: resumen, maletas del ticket y detalle con la ruta (RF-04) |
+| `POST /tracking/claims`, `GET /tracking/claims`, `GET /tracking/claims/{id}` | Con token de consulta: crear y consultar reclamos del ticket (RF-05, RF-06) |
 | `POST /auth/login` | Inicia sesión del personal (agent, supervisor) y devuelve un JWT con `typ = "staff"` (RF-01) |
 | `GET /tickets/{code}` | Muestra un ticket por su código de compra (agent, supervisor; RF-02) |
 | `POST /bags` | Registra una maleta por `ticket_code` (agent, supervisor; RF-02) |

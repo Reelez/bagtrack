@@ -9,6 +9,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.
 
+### Added (issue #83)
+
+- API pública de consulta `/tracking/*` (ADR-0009): `POST /tracking/lookup` (código de compra y cédula) devuelve un token de consulta `typ = "ticket"` de 30 minutos, el resumen del ticket y sus maletas; `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}` (con la ruta de eventos, sin identidad del personal), `POST /tracking/claims`, `GET /tracking/claims` y `GET /tracking/claims/{id}`. Todo se limita al ticket del token (BR-04) y aplican BR-05, BR-06, BR-07, BR-09 y BR-10.
+- Respuesta 404 uniforme para código inexistente y cédula incorrecta, con el HMAC siempre calculado y comparado con `hmac.compare_digest`. Limitación de intentos fallidos (BR-12): 10 por IP y 5 por código en 15 minutos, bloqueo de 15 minutos con 429 y `Retry-After`; contador en memoria por proceso, con reloj inyectable y memoria acotada. Los errores 422 de la consulta no repiten la cédula y los registros enmascaran el código.
+- Variables opcionales `TICKET_TOKEN_EXPIRE_MINUTES`, `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET`, `LOOKUP_WINDOW_SECONDS` y `LOOKUP_LOCKOUT_SECONDS`.
+
+### Changed (issue #83)
+
+- `docs/specs/api.md` incorpora la consulta pública a las secciones principales (19 endpoints) y `tests/test_openapi_contract.py` verifica el acceso `ticket`. La trazabilidad cubre CA-01 a CA-17.
+
 ### Added (issue #82)
 
 - Entidad `tickets` (código de compra de 6 caracteres, nombre, cédula guardada solo como HMAC-SHA256, correo opcional y vuelo) y migración Alembic `0002`, reversible en esquema y compatible con SQLite y PostgreSQL. El `upgrade` vacía `notifications`, `claims`, `bag_events` y `bags`, elimina los usuarios `passenger` y conserva vuelos y personal; respalda la base antes de actualizar y vuelve a cargar el seed.

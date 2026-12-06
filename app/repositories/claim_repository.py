@@ -36,6 +36,27 @@ def list_claims(
     return list(db.scalars(query.limit(limit).offset(offset)))
 
 
+def list_for_ticket(db: Session, ticket_id: int) -> list[Claim]:
+    """Return every claim of a ticket, newest first."""
+    query = (
+        select(Claim)
+        .where(Claim.ticket_id == ticket_id)
+        .order_by(Claim.created_at.desc(), Claim.id.desc())
+    )
+    return list(db.scalars(query))
+
+
+def open_claim_ids_for_bags(db: Session, bag_ids: list[int]) -> dict[int, int]:
+    """Map bag id to the id of its open claim (`abierto` or `en_revision`)."""
+    if not bag_ids:
+        return {}
+    open_values = [status.value for status in OPEN_CLAIM_STATUSES]
+    query = select(Claim.bag_id, Claim.id).where(
+        Claim.bag_id.in_(bag_ids), Claim.status.in_(open_values)
+    )
+    return {bag_id: claim_id for bag_id, claim_id in db.execute(query)}
+
+
 def get_for_update(db: Session, claim_id: int) -> Claim | None:
     """Load a claim with a row lock (no-op on SQLite) to serialize status changes.
 

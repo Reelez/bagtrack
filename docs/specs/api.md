@@ -4,13 +4,13 @@ Fuente: `docs/specs/PRD.md`, sección 8 (API), completada con ADR-0002, ADR-0004
 
 Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el director al agente `architect` el 2026-12-05 y el 2026-12-06.
 
-**Estado del documento (2026-12-06).** Las secciones 1 a 9 describen el contrato **implementado de la versión 2.0.0 para el personal** (issue #82: sin cuentas de pasajero, `tickets`, `POST /bags` por código de compra, bandeja de notificaciones del personal), que `tests/test_openapi_contract.py` compara con el OpenAPI real. La **consulta pública por código de compra y cédula** (`/tracking/*`, ADR-0009) sigue en la sección 10 hasta que el issue #83 la traslade a las secciones principales y elimine la sección 10. Entre los PR de #82 y #83 `develop` no tiene forma de crear reclamos; deben integrarse seguidos.
+**Estado del documento (2026-12-06).** Describe el contrato **implementado de la versión 2.0.0** (cambio de alcance del director: sin cuentas de pasajero, consulta por código de compra y cédula; ADR-0009), que `tests/test_openapi_contract.py` compara con el OpenAPI real. El personal (issue #82) y la consulta pública `/tracking/*` (issue #83) están en las secciones 1 a 9.
 
 ## 1. Convenciones generales
 
 - Prefijo de la API: `/api/v1`. Formato: JSON (`Content-Type: application/json`), fechas en ISO 8601 UTC (`2026-12-05T14:30:00Z`).
-- Autenticación: cabecera `Authorization: Bearer <access_token>` en todos los endpoints salvo `POST /auth/login` y `GET /health`. El único inicio de sesión es el del personal (`agent`, `supervisor`); no hay registro ni cuentas de pasajero (ADR-0009).
-- Tipos de token (ADR-0009): el token del personal lleva `typ = "staff"`. Los endpoints de esta versión exigen ese tipo; un token sin `typ` (emitido por la versión 1.1.0), con otro `typ` (por ejemplo el token de consulta `typ = "ticket"`, sección 10), vencido o mal firmado responde 401.
+- Autenticación: cabecera `Authorization: Bearer <access_token>` en todos los endpoints salvo `POST /auth/login`, `POST /tracking/lookup` y `GET /health`. El único inicio de sesión es el del personal (`agent`, `supervisor`); no hay registro ni cuentas de pasajero (ADR-0009).
+- Tipos de token (ADR-0009): el token del personal lleva `typ = "staff"` y el de consulta del pasajero verificado `typ = "ticket"` (sección 3). Cada dependencia exige su tipo: un token del otro tipo, un token sin `typ` (emitido por la versión 1.1.0), vencido o mal firmado responde 401.
 - Paginación en listados: parámetros `limit` (por defecto 50, mínimo 1, máximo 200) y `offset` (por defecto 0). La respuesta es un arreglo JSON.
 - Documentación generada por FastAPI: `GET /openapi.json` y `GET /docs` (fuera del prefijo).
 - Endpoint auxiliar fuera del PRD (supuesto, delegación): `GET /health` público, responde `200 {"status": "ok"}`; lo usará la prueba de humo del despliegue.
@@ -29,13 +29,15 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 
 | Código | Cuándo | Cuerpo |
 |---|---|---|
-| 401 | Sin token, token inválido, vencido, sin `typ = "staff"` o de otro tipo, o credenciales incorrectas. Incluye `WWW-Authenticate: Bearer`. | `{"detail": "..."}` |
+| 401 | Sin token, token inválido, vencido, sin `typ` o de otro tipo (consulta en endpoints del personal y personal en `/tracking/*`), o credenciales incorrectas. Si el ticket o el usuario del `sub` ya no existe, también 401. Incluye `WWW-Authenticate: Bearer`. | `{"detail": "..."}` |
 | 403 | Usuario del personal cuyo rol no permite el endpoint (por ejemplo `agent` en `GET /dashboard`, BR-10). | `{"detail": "..."}` |
-| 404 | El recurso no existe. | `{"detail": "..."}` |
-| 409 | Conflicto de estado o de unicidad: transición inválida (BR-03, BR-07), `tag_code` repetido (BR-01). | `{"detail": "..."}` |
-| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01) o de `ticket_code`, comentario obligatorio ausente (BR-07). | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
+| 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o cédula incorrecta, con un cuerpo único (BR-11). | `{"detail": "..."}` |
+| 409 | Conflicto de estado o de unicidad: transición inválida (BR-03, BR-07), reclamo abierto duplicado (BR-06), `tag_code` repetido (BR-01). | `{"detail": "..."}` |
+| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup` el cuerpo omite `input` y `ctx` para no repetir la cédula. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
 
-Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de esquema, 404 (existencia), 422 de regla de negocio, 409 (conflictos).
+| 429 | Consulta bloqueada por exceso de intentos fallidos (BR-12). Cabecera `Retry-After` en segundos. | `{"detail": "..."}` |
+
+Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de esquema, 404 (existencia y propiedad), 422 de regla de negocio, 409 (conflictos). En `POST /tracking/lookup`: 422 de esquema y de formato normalizado, 429 (bloqueo por IP o por código), 404 o 200.
 
 ### 1.3 Esquemas
 
@@ -53,16 +55,37 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 
 **NotificationOut**: `id`, `ticket_code`, `recipient_email` (correo del ticket o `null`), `subject`, `body`, `related_bag_id` (o `null`), `related_claim_id` (o `null`), `created_at`, `sent_at` (o `null`: el ticket no tiene correo, el envío falló o está pendiente), `read_at` (o `null`; sin uso en la versión 2.0.0).
 
+**TicketSummaryOut** (consulta pública): `ticket_code`, `passenger_name`, `flight` (FlightOut), `email_notifications` (bool: el ticket tiene correo registrado). Nunca incluye la cédula, su hash ni el correo.
+
+**TrackedBagOut**: `id`, `tag_code`, `description`, `weight_kg` (o `null`), `status`, `current_location` (ubicación del último evento; `null` si la maleta no tiene eventos), `last_update_at` (fecha del último evento), `open_claim_id` (id del reclamo `abierto` o `en_revision`, o `null`).
+
+**TrackedEventOut**: `status`, `location`, `note` (o `null`), `created_at`. Sin `created_by`.
+
+**TrackedBagDetailOut**: los campos de TrackedBagOut más `flight` (FlightOut) y `events` (arreglo de TrackedEventOut en orden cronológico ascendente: la ruta de la maleta).
+
+**LookupOut**: `access_token`, `token_type` (`bearer`), `expires_in` (1800), `ticket` (TicketSummaryOut), `bags` (arreglo de TrackedBagOut, orden `created_at` ascendente).
+
+**TrackedClaimOut**: `id`, `bag_id`, `bag_tag_code`, `type`, `description`, `status`, `resolution_note` (o `null`), `created_at`, `resolved_at` (o `null`). Sin `is_overdue` (métrica interna).
+
 ### 1.4 Normalización de identificadores
 
 - `ticket_code`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-HJ-NP-Z2-9]{6}$` (6 caracteres sin `0`, `O`, `1` ni `I`; ejemplo `Q4K7MZ`). Longitud máxima antes de normalizar: 20.
-- `cedula`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes. Longitud máxima antes de normalizar: 40. La cédula solo se usa en la consulta pública (sección 10); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
+- `cedula`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes. Longitud máxima antes de normalizar: 40. La cédula solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
 
 ## 2. Resumen de endpoints
 
-| Método y ruta | RF | Roles permitidos | Descripción |
+Columna "Acceso": `público` (sin token), `ticket` (token de consulta del pasajero verificado) o los roles del personal permitidos.
+
+| Método y ruta | RF | Acceso | Descripción |
 |---|---|---|---|
 | `POST /auth/login` | RF-01 | público | Inicio de sesión del personal |
+| `POST /tracking/lookup` | RF-04 | público | Consulta con código de compra y cédula |
+| `GET /tracking/ticket` | RF-04 | ticket | Resumen del ticket verificado |
+| `GET /tracking/bags` | RF-04 | ticket | Maletas del ticket |
+| `GET /tracking/bags/{id}` | RF-04 | ticket | Detalle de maleta con su ruta |
+| `POST /tracking/claims` | RF-05, RF-09 | ticket | Crear reclamo |
+| `GET /tracking/claims` | RF-06 | ticket | Reclamos del ticket |
+| `GET /tracking/claims/{id}` | RF-06 | ticket | Detalle de reclamo |
 | `GET /tickets/{code}` | RF-02 | agent, supervisor | Ver un ticket por su código de compra |
 | `GET /bags` | RF-04 | agent, supervisor | Listar maletas |
 | `GET /bags/{id}` | RF-04 | agent, supervisor | Detalle de maleta |
@@ -75,9 +98,20 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 | `GET /notifications` | RF-09 | agent, supervisor | Bandeja de notificaciones enviadas |
 | `GET /dashboard` | RF-10 | supervisor | Métricas |
 
-RF-11 (seed) es un comando (`python -m app.seed`), no un endpoint. Para el PRD, `POST /bags` es de `agent`; se admite también `supervisor` porque hereda las capacidades del agente (ADR-0002, supuesto por delegación). La creación y el seguimiento de reclamos por el pasajero (RF-05, RF-06) y la consulta de maletas (RF-04) pasan a `/tracking/*` (sección 10); `POST /auth/register` y `POST /claims` se eliminaron.
+Total: 19 endpoints más `GET /health`. RF-11 (seed) es un comando (`python -m app.seed`), no un endpoint. Para el PRD, `POST /bags` es de `agent`; se admite también `supervisor` porque hereda las capacidades del agente (ADR-0002, supuesto por delegación). La creación y el seguimiento de reclamos por el pasajero (RF-05, RF-06) y la consulta de maletas (RF-04) usan `/tracking/*` (sección 3); `POST /auth/register` y `POST /claims` se eliminaron.
 
-## 3. Autenticación (RF-01)
+## 3. Autenticación y consulta pública (RF-01, RF-04 a RF-06)
+
+### 3.1 Tipos de token
+
+| Tipo | Cómo se obtiene | Claims | Vigencia | Dónde se acepta |
+|---|---|---|---|---|
+| Personal | `POST /auth/login` | `sub` (id de usuario), `role`, `typ = "staff"`, `iat`, `exp` | 60 min (`JWT_EXPIRE_MINUTES`) | Endpoints del personal |
+| Consulta | `POST /tracking/lookup` | `sub` (id de ticket), `typ = "ticket"`, `iat`, `exp` | 30 min (`TICKET_TOKEN_EXPIRE_MINUTES`) | Endpoints `/tracking/*` salvo `lookup` |
+
+Ambos se envían como `Authorization: Bearer <token>` y se firman con HS256 y `JWT_SECRET`. Cada dependencia exige su `typ` y responde **401** con `WWW-Authenticate: Bearer` a un token del otro tipo, sin `typ`, vencido o mal firmado, o cuyo ticket o usuario ya no existe. El token de consulta no se puede revocar antes de expirar (ADR-0009).
+
+### 3.2 Inicio de sesión del personal
 
 ### POST /auth/login
 
@@ -103,6 +137,105 @@ Respuesta 200:
 | 422 | Cuerpo inválido |
 
 El JWT lleva los claims `sub` (id de usuario), `role`, `typ = "staff"`, `iat` y `exp` (ADR-0002, ADR-0009), firmado con HS256 y `JWT_SECRET`.
+
+### 3.3 Consulta pública por código de compra y cédula
+
+La consulta no tiene sesión: el pasajero escribe el código de compra de su ticket y su cédula (BR-11) y recibe un token de consulta de 30 minutos limitado a ese ticket. Todas las rutas excepto `lookup` exigen ese token (BR-04).
+
+### POST /tracking/lookup
+
+Solicitud:
+
+```json
+{ "ticket_code": "q4k-7mz", "cedula": "8-123-4567" }
+```
+
+Validación: ambos campos obligatorios, como texto; se normalizan y validan según la sección 1.4.
+
+Respuesta 200 (`LookupOut`):
+
+```json
+{
+  "access_token": "<jwt>",
+  "token_type": "bearer",
+  "expires_in": 1800,
+  "ticket": {
+    "ticket_code": "Q4K7MZ",
+    "passenger_name": "Ana Pérez",
+    "flight": { "id": 3, "number": "CM123", "origin": "PTY", "destination": "MIA", "departure_at": "2026-12-04T13:30:00Z" },
+    "email_notifications": true
+  },
+  "bags": [
+    { "id": 7, "tag_code": "BT-100234", "description": "Maleta negra mediana", "weight_kg": 18.5,
+      "status": "retrasado", "current_location": "MIA - Banda 4",
+      "last_update_at": "2026-12-05T16:20:00Z", "open_claim_id": null }
+  ]
+}
+```
+
+| Código | Condición |
+|---|---|
+| 200 | Código y cédula corresponden al mismo ticket (BR-11, CA-11) |
+| 404 | Código inexistente o cédula incorrecta; cuerpo único `{"detail": "No encontramos una compra con ese código y esa cédula."}` (BR-11, CA-12) |
+| 422 | Campos ausentes o con formato inválido tras normalizar |
+| 429 | Bloqueo por exceso de intentos fallidos, por IP o por código; cabecera `Retry-After` (BR-12, CA-13) |
+
+Limitación (BR-12, ADR-0009): cuentan solo las respuestas 404. Por defecto, 10 fallos por IP y 5 por código de compra normalizado (exista o no) en 15 minutos; al superarlos, 429 durante 15 minutos aunque los datos sean correctos. Un éxito reinicia el contador del código, no el de la IP. El HMAC de la cédula se calcula y se compara en tiempo constante también cuando el código no existe. Ni la cédula ni su hash se registran en logs ni se devuelven.
+
+### GET /tracking/ticket
+
+| Código | Condición |
+|---|---|
+| 200 | `TicketSummaryOut` del ticket del token |
+| 401 | Sin token de consulta, vencido o de otro tipo (CA-14) |
+
+### GET /tracking/bags
+
+Sin parámetros (un ticket tiene pocas maletas). Orden: `created_at` ascendente.
+
+| Código | Condición |
+|---|---|
+| 200 | Arreglo de `TrackedBagOut` (puede estar vacío) |
+| 401 | Sin token de consulta, vencido o de otro tipo |
+
+### GET /tracking/bags/{id}
+
+| Código | Condición |
+|---|---|
+| 200 | `TrackedBagDetailOut` con la ruta (CA-17) |
+| 401 | Sin token de consulta, vencido o de otro tipo |
+| 404 | La maleta no existe o es de otro ticket (BR-04, CA-04) |
+
+### POST /tracking/claims
+
+Solicitud: `{ "bag_id": 7, "type": "retrasada", "description": "La maleta no llegó en mi vuelo." }`. Campos: `bag_id` obligatorio; `type` obligatorio (`claim_type`); `description` obligatorio, 1 a 1000 caracteres. El reclamo se crea con estado `abierto`, asociado al ticket del token, y se crea una notificación para el ticket (BR-09, CA-01).
+
+Elegibilidad (BR-05): la maleta debe estar en `retrasado` o `extraviado`, o el tipo debe ser `danada` y la maleta estar en `llegado` o `entregado`. Solo puede existir un reclamo abierto (`abierto` o `en_revision`) por maleta (BR-06).
+
+| Código | Condición |
+|---|---|
+| 201 | `TrackedClaimOut` con `status = abierto` (CA-01) |
+| 401 | Sin token de consulta, vencido o de otro tipo |
+| 404 | La maleta no existe o es de otro ticket (BR-04) |
+| 409 | Ya existe un reclamo abierto sobre la maleta (BR-06, CA-10) |
+| 422 | Maleta no elegible según BR-05 (CA-02); datos inválidos |
+
+### GET /tracking/claims
+
+Sin parámetros. Reclamos del ticket del token, `created_at` descendente.
+
+| Código | Condición |
+|---|---|
+| 200 | Arreglo de `TrackedClaimOut` |
+| 401 | Sin token de consulta, vencido o de otro tipo |
+
+### GET /tracking/claims/{id}
+
+| Código | Condición |
+|---|---|
+| 200 | `TrackedClaimOut` |
+| 401 | Sin token de consulta, vencido o de otro tipo |
+| 404 | No existe o es de otro ticket (CA-15) |
 
 ## 4. Tickets y maletas
 
@@ -193,7 +326,7 @@ Historial en orden cronológico ascendente.
 
 ## 5. Reclamos
 
-La creación de reclamos pasó al pasajero verificado por su ticket (`POST /tracking/claims`, sección 10, issue #83). El personal los consulta y cambia su estado.
+La creación de reclamos es del pasajero verificado por su ticket (`POST /tracking/claims`, sección 3). El personal los consulta y cambia su estado.
 
 ### GET /claims
 
@@ -278,199 +411,33 @@ Definiciones: `open_claims` es la cantidad de reclamos en `abierto` o `en_revisi
 
 ## 8. Trazabilidad con criterios de aceptación
 
-Criterios verificables con los endpoints de esta versión; los que dependen de `/tracking/*` están en la sección 10.7.
-
-| CA | Endpoint | Resultado esperado |
-|---|---|---|
-| CA-03 | `POST /bags/{id}/events` | 409 de `entregado` a `en_transito` |
-| CA-05 | `GET /dashboard` | Reclamo de más de 48 horas dentro de `overdue_claims.items` |
-| CA-06 | `PATCH /claims/{id}/status` | 422 al marcar `resuelto` sin `comment` |
-| CA-07 | `POST /bags/{id}/events`, `PATCH /claims/{id}/status` | Exactamente una notificación nueva por cambio, dirigida al ticket |
-| CA-08 | `GET /dashboard`, `POST /bags` | 403 para `agent` en el panel; 401 con token de consulta |
-| CA-09 | `POST /bags` | 422 por formato inválido de `tag_code`; 409 por `tag_code` repetido |
-| CA-16 | `POST /auth/register` | 404: el endpoint no existe |
-
-Matriz RF a endpoint (personal): RF-01 (`POST /auth/login`), RF-02 (`POST /bags`, `GET /tickets/{code}`), RF-03 (`POST /bags/{id}/events`), RF-04 (`GET /bags`, `GET /bags/{id}`, `GET /bags/{id}/events`), RF-07 (`GET /claims`, `GET /claims/{id}`), RF-08 (`PATCH /claims/{id}/status`), RF-09 (efecto de los endpoints de cambio y `GET /notifications`), RF-10 (`GET /dashboard`), RF-11 (comando `python -m app.seed`).
-
-## 9. Validación contra el OpenAPI de FastAPI
-
-La validación se completa durante la implementación (Fases 3 a 5). Procedimiento acordado:
-
-1. Exportar `app.openapi()` y comparar el conjunto de rutas, métodos, parámetros de consulta y códigos de respuesta con las secciones 3 a 7 de este documento.
-2. Automatizarlo como una prueba de pytest que falle si una ruta documentada no existe o si aparece una ruta pública no documentada.
-3. Cada endpoint declara en FastAPI los `responses` de error de este documento para que el OpenAPI los refleje.
-4. Cualquier diferencia se corrige en el código o en este documento antes de aprobar el PR correspondiente.
-
-## 10. Consulta pública por código de compra y cédula (ADR-0009, pendiente del issue #83)
-
-Decisión de alcance del director del 2026-12-06: el pasajero consulta con el código de compra de su ticket y su cédula. Los detalles de esta sección son supuestos por delegación (ADR-0009). Cuando el issue #83 la traslade a las secciones principales, los encabezados de endpoint volverán al nivel `###` que lee la prueba de contrato y esta sección desaparecerá.
-
-### 10.1 Tipos de token
-
-| Tipo | Cómo se obtiene | Claims | Vigencia | Dónde se acepta |
-|---|---|---|---|---|
-| Personal | `POST /auth/login` | `sub` (id de usuario), `role`, `typ = "staff"`, `iat`, `exp` | 60 min (`JWT_EXPIRE_MINUTES`) | Endpoints del personal (secciones 3 a 7) |
-| Consulta | `POST /tracking/lookup` | `sub` (id de ticket), `typ = "ticket"`, `iat`, `exp` | 30 min (`TICKET_TOKEN_EXPIRE_MINUTES`) | Endpoints `/tracking/*` salvo `lookup` |
-
-Ambos se envían como `Authorization: Bearer <token>` y se firman con HS256 y `JWT_SECRET`. Cada dependencia exige su `typ`: un token del otro tipo, un token sin `typ`, uno vencido o mal firmado responden **401** con `WWW-Authenticate: Bearer`. Si el ticket o el usuario del `sub` ya no existe, también 401.
-
-Cambios en la tabla de códigos de error (sección 1.2) que trae la consulta pública:
-
-| Código | Cambio |
-|---|---|
-| 401 | Incluye el token del personal en `/tracking/*`. |
-| 404 | Recurso inexistente o de otro ticket (BR-04). En `POST /tracking/lookup`, código inexistente o cédula incorrecta, con un cuerpo único (BR-11). |
-| 429 | Nuevo. Consulta bloqueada por exceso de intentos fallidos (BR-12). Cabecera `Retry-After` en segundos. Cuerpo `{"detail": "..."}`. |
-
-Orden de evaluación de `POST /tracking/lookup`: 422 de esquema y de formato normalizado, 429 (bloqueo por IP o por código), 404 o 200. En el resto de endpoints se mantiene el orden de la sección 1.2.
-
-### 10.2 Esquemas
-
-**TicketSummaryOut** (consulta pública): `ticket_code`, `passenger_name`, `flight` (FlightOut), `email_notifications` (bool: el ticket tiene correo registrado). Nunca incluye la cédula, su hash ni el correo.
-
-**TrackedBagOut**: `id`, `tag_code`, `description`, `weight_kg` (o `null`), `status`, `current_location` (ubicación del último evento), `last_update_at` (fecha del último evento), `open_claim_id` (id del reclamo `abierto` o `en_revision`, o `null`; resuelve la brecha B1 para el pasajero).
-
-**TrackedEventOut**: `status`, `location`, `note` (o `null`), `created_at`. Sin `created_by`.
-
-**TrackedBagDetailOut**: los campos de TrackedBagOut más `flight` (FlightOut) y `events` (arreglo de TrackedEventOut en orden cronológico ascendente: la ruta de la maleta).
-
-**LookupOut**: `access_token`, `token_type` (`bearer`), `expires_in` (1800), `ticket` (TicketSummaryOut), `bags` (arreglo de TrackedBagOut, orden `created_at` ascendente).
-
-**TrackedClaimOut**: `id`, `bag_id`, `bag_tag_code`, `type`, `description`, `status`, `resolution_note` (o `null`), `created_at`, `resolved_at` (o `null`). Sin `is_overdue` (métrica interna).
-
-### 10.3 Resumen de endpoints
-
-Columna "Acceso": `público` (sin token) o `ticket` (token de consulta).
-
-| Método y ruta | RF | Acceso | Descripción |
-|---|---|---|---|
-| `POST /tracking/lookup` | RF-04 | público | Consulta con código de compra y cédula |
-| `GET /tracking/ticket` | RF-04 | ticket | Resumen del ticket verificado |
-| `GET /tracking/bags` | RF-04 | ticket | Maletas del ticket |
-| `GET /tracking/bags/{id}` | RF-04 | ticket | Detalle de maleta con su ruta |
-| `POST /tracking/claims` | RF-05, RF-09 | ticket | Crear reclamo |
-| `GET /tracking/claims` | RF-06 | ticket | Reclamos del ticket |
-| `GET /tracking/claims/{id}` | RF-06 | ticket | Detalle de reclamo |
-
-Total con la sección 2: 19 endpoints más `GET /health`.
-
-### 10.4 Consulta pública
-
-#### POST /tracking/lookup
-
-Solicitud:
-
-```json
-{ "ticket_code": "q4k-7mz", "cedula": "8-123-4567" }
-```
-
-Validación: ambos campos obligatorios, como texto; se normalizan y validan según la sección 1.4.
-
-Respuesta 200 (`LookupOut`):
-
-```json
-{
-  "access_token": "<jwt>",
-  "token_type": "bearer",
-  "expires_in": 1800,
-  "ticket": {
-    "ticket_code": "Q4K7MZ",
-    "passenger_name": "Ana Pérez",
-    "flight": { "id": 3, "number": "CM123", "origin": "PTY", "destination": "MIA", "departure_at": "2026-12-04T13:30:00Z" },
-    "email_notifications": true
-  },
-  "bags": [
-    { "id": 7, "tag_code": "BT-100234", "description": "Maleta negra mediana", "weight_kg": 18.5,
-      "status": "retrasado", "current_location": "MIA - Banda 4",
-      "last_update_at": "2026-12-05T16:20:00Z", "open_claim_id": null }
-  ]
-}
-```
-
-| Código | Condición |
-|---|---|
-| 200 | Código y cédula corresponden al mismo ticket (BR-11, CA-11) |
-| 404 | Código inexistente o cédula incorrecta; cuerpo único `{"detail": "No encontramos una compra con ese código y esa cédula."}` (BR-11, CA-12) |
-| 422 | Campos ausentes o con formato inválido tras normalizar |
-| 429 | Bloqueo por exceso de intentos fallidos, por IP o por código; cabecera `Retry-After` (BR-12, CA-13) |
-
-Limitación (BR-12, ADR-0009): cuentan solo las respuestas 404. Por defecto, 10 fallos por IP y 5 por código de compra normalizado (exista o no) en 15 minutos; al superarlos, 429 durante 15 minutos aunque los datos sean correctos. Un éxito reinicia el contador del código, no el de la IP. El HMAC de la cédula se calcula y se compara en tiempo constante también cuando el código no existe. Ni la cédula ni su hash se registran en logs ni se devuelven.
-
-#### GET /tracking/ticket
-
-| Código | Condición |
-|---|---|
-| 200 | `TicketSummaryOut` del ticket del token |
-| 401 | Sin token de consulta, vencido o de otro tipo (CA-14) |
-
-#### GET /tracking/bags
-
-Sin parámetros (un ticket tiene pocas maletas). Orden: `created_at` ascendente.
-
-| Código | Condición |
-|---|---|
-| 200 | Arreglo de `TrackedBagOut` (puede estar vacío) |
-| 401 | Sin token de consulta, vencido o de otro tipo |
-
-#### GET /tracking/bags/{id}
-
-| Código | Condición |
-|---|---|
-| 200 | `TrackedBagDetailOut` con la ruta (CA-17) |
-| 401 | Sin token de consulta, vencido o de otro tipo |
-| 404 | La maleta no existe o es de otro ticket (BR-04, CA-04) |
-
-#### POST /tracking/claims
-
-Solicitud: `{ "bag_id": 7, "type": "retrasada", "description": "La maleta no llegó en mi vuelo." }`. Campos: `bag_id` obligatorio; `type` obligatorio (`claim_type`); `description` obligatorio, 1 a 1000 caracteres. El reclamo se crea con estado `abierto`, asociado al ticket del token, y se crea una notificación para el ticket (BR-09, CA-01).
-
-Elegibilidad (BR-05): la maleta debe estar en `retrasado` o `extraviado`, o el tipo debe ser `danada` y la maleta estar en `llegado` o `entregado`. Solo puede existir un reclamo abierto (`abierto` o `en_revision`) por maleta (BR-06).
-
-| Código | Condición |
-|---|---|
-| 201 | `TrackedClaimOut` con `status = abierto` (CA-01) |
-| 401 | Sin token de consulta, vencido o de otro tipo |
-| 404 | La maleta no existe o es de otro ticket (BR-04) |
-| 409 | Ya existe un reclamo abierto sobre la maleta (BR-06, CA-10) |
-| 422 | Maleta no elegible según BR-05 (CA-02); datos inválidos |
-
-#### GET /tracking/claims
-
-Sin parámetros. Reclamos del ticket del token, `created_at` descendente.
-
-| Código | Condición |
-|---|---|
-| 200 | Arreglo de `TrackedClaimOut` |
-| 401 | Sin token de consulta, vencido o de otro tipo |
-
-#### GET /tracking/claims/{id}
-
-| Código | Condición |
-|---|---|
-| 200 | `TrackedClaimOut` |
-| 401 | Sin token de consulta, vencido o de otro tipo |
-| 404 | No existe o es de otro ticket (CA-15) |
-
-### 10.5 Trazabilidad con criterios de aceptación
-
-Criterios que dependen de `/tracking/*` (se agregan a la sección 8 al trasladar esta sección).
-
 | CA | Endpoint | Resultado esperado |
 |---|---|---|
 | CA-01 | `POST /tracking/claims` | 201, reclamo `abierto`, una notificación del ticket en `GET /notifications?ticket_code=` |
 | CA-02 | `POST /tracking/claims` | 422 con maleta en `registrado` |
+| CA-03 | `POST /bags/{id}/events` | 409 de `entregado` a `en_transito` |
 | CA-04 | `GET /tracking/bags/{id}` | 404 con el token del ticket A sobre la maleta del ticket B |
-| CA-07 | `POST /tracking/claims` | Exactamente una notificación nueva por reclamo creado, del ticket |
+| CA-05 | `GET /dashboard` | Reclamo de más de 48 horas dentro de `overdue_claims.items` |
+| CA-06 | `PATCH /claims/{id}/status` | 422 al marcar `resuelto` sin `comment` |
+| CA-07 | `POST /bags/{id}/events`, `PATCH /claims/{id}/status`, `POST /tracking/claims` | Exactamente una notificación nueva por cambio, del ticket |
+| CA-08 | `GET /dashboard`, `POST /bags` | 403 para `agent` en el panel; 401 con token de consulta |
+| CA-09 | `POST /bags` | 422 por formato inválido de `tag_code`; 409 por `tag_code` repetido |
 | CA-10 | `POST /tracking/claims` | 409 con un reclamo abierto previo sobre la misma maleta |
 | CA-11 | `POST /tracking/lookup` | 200 con token, resumen, vuelo y maletas; datos con minúsculas, espacios y guiones |
 | CA-12 | `POST /tracking/lookup` | 404 con cuerpo idéntico para código inexistente y cédula incorrecta |
 | CA-13 | `POST /tracking/lookup` | 429 con `Retry-After` tras el máximo de fallos, incluso con datos correctos |
 | CA-14 | `GET /bags`, `GET /tracking/bags` | 401 con el token del otro tipo |
 | CA-15 | `GET /tracking/claims`, `GET /tracking/claims/{id}` | Solo reclamos del ticket; 404 para el de otro ticket |
+| CA-16 | `POST /auth/register` | 404: el endpoint no existe |
 | CA-17 | `GET /tracking/bags/{id}` | Eventos en orden ascendente con ubicación y sin `created_by` |
 
-Matriz RF a endpoint (consulta pública): RF-04 (`POST /tracking/lookup`, `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}`), RF-05 (`POST /tracking/claims`), RF-06 (`GET /tracking/claims`, `GET /tracking/claims/{id}`).
+Matriz RF a endpoint: RF-01 (`POST /auth/login`, solo personal), RF-02 (`POST /bags`, `GET /tickets/{code}`), RF-03 (`POST /bags/{id}/events`), RF-04 (`POST /tracking/lookup`, `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}`; para el personal, `GET /bags`, `GET /bags/{id}`, `GET /bags/{id}/events`), RF-05 (`POST /tracking/claims`), RF-06 (`GET /tracking/claims`, `GET /tracking/claims/{id}`), RF-07 (`GET /claims`, `GET /claims/{id}`), RF-08 (`PATCH /claims/{id}/status`), RF-09 (efecto de los endpoints de cambio y `GET /notifications`), RF-10 (`GET /dashboard`), RF-11 (comando `python -m app.seed`).
 
-### 10.6 Adaptación de la prueba de contrato
+## 9. Validación contra el OpenAPI de FastAPI
 
-`tests/test_openapi_contract.py` ya usa `ROLES` sin `passenger` y 12 endpoints en el issue #82. Al trasladar esta sección (issue #83): un valor de acceso `ticket` cuya verificación sea "sin token 401, token del personal 401, token de consulta permitido"; `POST /tracking/lookup` como público; el total esperado de endpoints pasa de 12 a 19.
+La validación se completa durante la implementación (Fases 3 a 5). Procedimiento acordado:
+
+1. Exportar `app.openapi()` y comparar el conjunto de rutas, métodos, parámetros de consulta y códigos de respuesta con las secciones 3 a 7 de este documento. El acceso (`público`, `ticket` o roles del personal) se verifica por comportamiento: sin token 401, token del otro tipo 401, y 403 solo entre roles del personal.
+2. Automatizarlo como una prueba de pytest que falle si una ruta documentada no existe o si aparece una ruta pública no documentada.
+3. Cada endpoint declara en FastAPI los `responses` de error de este documento para que el OpenAPI los refleje.
+4. Cualquier diferencia se corrige en el código o en este documento antes de aprobar el PR correspondiente.

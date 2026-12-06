@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     # Server-side key of the HMAC that protects ticket ids (ADR-0009).
     id_hash_key: str = Field(default="", repr=False, validate_default=True)
+    # Public ticket lookup (ADR-0009): ticket token and abuse protection.
+    ticket_token_expire_minutes: int = Field(default=30, ge=1)
+    lookup_max_failures_per_ip: int = Field(default=10, ge=1)
+    lookup_max_failures_per_ticket: int = Field(default=5, ge=1)
+    lookup_window_seconds: int = Field(default=900, ge=1)
+    lookup_lockout_seconds: int = Field(default=900, ge=1)
     # Simulated mail (MailHog) defaults for local development.
     smtp_host: str = "localhost"
     smtp_port: int = 1025
