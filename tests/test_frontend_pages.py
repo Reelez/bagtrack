@@ -134,6 +134,18 @@ def test_pages_do_not_link_to_legacy_urls() -> None:
         assert "/staff/" not in text and "/supervisor/dashboard" not in text, source
 
 
+def test_public_pages_do_not_expose_the_admin_portal() -> None:
+    """Public pages neither link nor name the admin portal."""
+    for route in EXPECTED_PUBLIC:
+        source = PAGES_DIR / PAGE_FILES[route]
+        text = source.read_text(encoding="utf-8")
+        assert "/admin" not in text, source
+        assert "administración" not in text.lower(), source
+    auth_js = (JS_DIR / "auth.js").read_text(encoding="utf-8")
+    public_block = auth_js.split("public: {", 1)[1].split("},", 1)[0]
+    assert "/admin" not in public_block and "administración" not in public_block.lower()
+
+
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
 def test_page_has_accessible_structure(client: TestClient, route: str) -> None:
     html = client.get(route).text

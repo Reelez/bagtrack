@@ -48,7 +48,7 @@ Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de
 | agent | administración (`/admin/login`) | `/admin/bags` |
 | supervisor | administración (`/admin/login`) | `/admin/dashboard` |
 
-Cada formulario acepta solo los roles de su portal. Si una cuenta de otro portal inicia sesión, no se guarda la sesión y se muestra "Esta cuenta es de administración. Ingresa por el portal de administración." (en `/login`) o "Esta cuenta es de pasajero. Ingresa por el portal público." (en `/admin/login`), con un enlace al inicio de sesión correcto. Los guardas de página redirigen al personal que abre una página pública a `/admin` y al pasajero que abre una página de administración a `/`; `/admin` y `/` enrutan según el rol de la sesión y sin sesión llevan a su inicio de sesión. Al cerrar sesión cada portal vuelve a su propio inicio de sesión. Es una separación de interfaz: la API sigue validando el rol en cada endpoint.
+Cada formulario acepta solo los roles de su portal. Si una cuenta de otro portal inicia sesión, no se guarda la sesión y se muestra "Esta cuenta no puede iniciar sesión en este portal." (en `/login`, sin enlace ni mención a la administración) o "Esta cuenta es de pasajero. Ingresa por el portal público." (en `/admin/login`, con enlace al inicio de sesión público). Ninguna página pública enlaza `/admin`. Los guardas de página redirigen al personal que abre una página pública a `/admin` y al pasajero que abre una página de administración a `/`; `/admin` y `/` enrutan según el rol de la sesión y sin sesión llevan a su inicio de sesión. Al cerrar sesión cada portal vuelve a su propio inicio de sesión. Es una separación de interfaz: la API sigue validando el rol en cada endpoint.
 
 ### 2.2 Flujo de navegación
 

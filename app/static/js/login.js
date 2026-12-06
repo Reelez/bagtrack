@@ -55,7 +55,11 @@ form.addEventListener("submit", async (event) => {
     if (!verdict.ok) {
       setSubmitting(submit, false);
       password.value = "";
-      showMessage(verdict.message, "error", { href: verdict.href, text: verdict.linkText });
+      showMessage(
+        verdict.message,
+        "error",
+        verdict.href ? { href: verdict.href, text: verdict.linkText } : null,
+      );
       return;
     }
     saveSession(data);

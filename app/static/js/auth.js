@@ -31,9 +31,8 @@ export const ROLE_LABELS = {
 
 export const PORTAL_MISMATCH = {
   public: {
-    message: "Esta cuenta es de administración. Ingresa por el portal de administración.",
-    href: "/admin/login",
-    linkText: "Ir al portal de administración",
+    // Deliberately neutral: the public portal never names or links the admin portal.
+    message: "Esta cuenta no puede iniciar sesión en este portal.",
   },
   admin: {
     message: "Esta cuenta es de pasajero. Ingresa por el portal público.",

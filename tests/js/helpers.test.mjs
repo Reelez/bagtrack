@@ -25,15 +25,14 @@ assert.equal(auth.loginPathFor("admin"), "/admin/login");
 assert.equal(auth.loginPathFor("other"), "/login");
 assert.equal(auth.currentPortal(), "public"); // no document in Node
 
-// Login role check: a rejected account carries a message and a link, and is never saved.
+// Login role check: a rejected account carries a message, and is never saved. The public
+// portal's message never links or names the admin portal; the admin one links to the public login.
 assert.deepEqual(auth.checkLoginRole("public", "passenger"), { ok: true });
 assert.deepEqual(auth.checkLoginRole("admin", "agent"), { ok: true });
 assert.deepEqual(auth.checkLoginRole("admin", "supervisor"), { ok: true });
 assert.deepEqual(auth.checkLoginRole("public", "agent"), {
   ok: false,
-  message: "Esta cuenta es de administración. Ingresa por el portal de administración.",
-  href: "/admin/login",
-  linkText: "Ir al portal de administración",
+  message: "Esta cuenta no puede iniciar sesión en este portal.",
 });
 assert.equal(auth.checkLoginRole("public", "supervisor").ok, false);
 assert.deepEqual(auth.checkLoginRole("admin", "passenger"), {
