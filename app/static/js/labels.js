@@ -4,14 +4,14 @@ import { h } from "./ui.js";
 export const BAG_STATUS = {
   registrado: { label: "Registrado", cssClass: "badge-neutral" },
   en_transito: { label: "En tránsito", cssClass: "badge-info" },
-  retrasado: { label: "Retrasado", cssClass: "badge-warning" },
+  retrasado: { label: "Retrasado", cssClass: "badge-warning badge-live" },
   llegado: { label: "Llegado", cssClass: "badge-success" },
   entregado: { label: "Entregado", cssClass: "badge-done" },
-  extraviado: { label: "Extraviado", cssClass: "badge-danger" },
+  extraviado: { label: "Extraviado", cssClass: "badge-danger badge-live" },
 };
 
 export const CLAIM_STATUS = {
-  abierto: { label: "Abierto", cssClass: "badge-warning" },
+  abierto: { label: "Abierto", cssClass: "badge-warning badge-live" },
   en_revision: { label: "En revisión", cssClass: "badge-info" },
   resuelto: { label: "Resuelto", cssClass: "badge-success" },
   rechazado: { label: "Rechazado", cssClass: "badge-danger" },
@@ -55,7 +55,7 @@ export function historyItem(event) {
 }
 
 export function overdueBadge() {
-  return h("span", { class: "badge badge-danger", text: "Atrasado (!)" });
+  return h("span", { class: "badge badge-danger badge-live", text: "Atrasado (!)" });
 }
 
 /** The API returns ISO 8601 UTC; values without a zone suffix are treated as UTC. */

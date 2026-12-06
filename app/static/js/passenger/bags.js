@@ -11,6 +11,7 @@ if (startPage(["passenger"])) {
   fillSelect(statusSelect, BAG_STATUS, "Todos");
 
   const states = createStates(document.getElementById("view"), {
+    emptyImage: "bags",
     emptyMessage:
       "No tienes maletas registradas. Si acabas de volar, el personal de la aerolínea registrará tu equipaje.",
   });

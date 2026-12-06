@@ -88,7 +88,7 @@ export function errorText(err) {
 
 /**
  * Builds one container per state inside `root` and returns a controller.
- * Options: emptyMessage, backHref, backLabel.
+ * Options: emptyMessage, emptyImage ("bags", "claims" or "notifications"), backHref, backLabel.
  */
 export function createStates(root, options = {}) {
   const sections = {};
@@ -101,8 +101,40 @@ export function createStates(root, options = {}) {
     return node;
   };
 
-  add("loading", h("p", { role: "status", text: "Cargando..." }));
-  const empty = add("empty", h("p", { class: "empty", text: options.emptyMessage || "No hay datos." }));
+  add(
+    "loading",
+    h(
+      "div",
+      { role: "status" },
+      h("p", { class: "loading-text", text: "Cargando..." }),
+      h(
+        "div",
+        { class: "skeleton", "aria-hidden": "true" },
+        h("span", { class: "skeleton-line" }),
+        h("span", { class: "skeleton-line" }),
+        h("span", { class: "skeleton-line" }),
+        h("span", { class: "skeleton-line" }),
+      ),
+    ),
+  );
+  const emptyText = h("p", { text: options.emptyMessage || "No hay datos." });
+  const empty = add(
+    "empty",
+    h(
+      "div",
+      { class: "empty" },
+      options.emptyImage
+        ? h("img", {
+            src: `/static/img/empty-${options.emptyImage}.svg`,
+            alt: "",
+            width: "220",
+            height: "170",
+            "aria-hidden": "true",
+          })
+        : null,
+      emptyText,
+    ),
+  );
   add(
     "error",
     h(
@@ -141,7 +173,7 @@ export function createStates(root, options = {}) {
       for (const [key, node] of Object.entries(sections)) node.hidden = key !== name;
     },
     setEmpty(text) {
-      empty.textContent = text;
+      emptyText.textContent = text;
     },
     onRetry(fn) {
       retry = fn;
@@ -316,6 +348,27 @@ export function createPager(limit, onChange) {
       node.hidden = offset === 0 && count < limit;
     },
   };
+}
+
+/**
+ * Counts a figure up from zero to `target` (text only). Without motion, or for
+ * values that are not positive integers, the final value is written at once.
+ */
+export function countUp(node, target, duration = 650) {
+  const end = Number(target);
+  const still =
+    typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.textContent = String(target);
+  if (still || !Number.isInteger(end) || end < 1) return;
+  const start = performance.now();
+  const step = (now) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    node.textContent = String(progress === 1 ? end : Math.round(end * eased));
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  node.textContent = "0";
+  requestAnimationFrame(step);
 }
 
 export function link(href, text) {

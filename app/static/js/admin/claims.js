@@ -14,6 +14,7 @@ if (startPage(["agent", "supervisor"])) {
 
   const states = createStates(document.getElementById("view"), {
     emptyMessage: "No hay reclamos con esos filtros.",
+    emptyImage: "claims",
   });
   const pager = createPager(LIMIT, () => load());
 
