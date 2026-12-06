@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.models import Bag, BagEvent, User
-from app.models.enums import BagStatus, UserRole
-from app.repositories import bag_repository, flight_repository, user_repository
+from app.models.enums import BagStatus
+from app.repositories import bag_repository, ticket_repository
 from app.schemas.bag import TAG_CODE_PATTERN, BagCreate, BagEventCreate
 from app.services import notification_service
 from app.services.bag_state import can_transition
@@ -18,28 +18,18 @@ _TAG_CODE_RE = re.compile(TAG_CODE_PATTERN)
 
 
 def register_bag(db: Session, actor: User, data: BagCreate) -> Bag:
-    """Register a bag in `registrado` state and write its first history event."""
+    """Register a bag of a ticket in `registrado` state with its first event."""
     if not _TAG_CODE_RE.fullmatch(data.tag_code):  # BR-01, also outside the schema
         raise BusinessRuleError("tag_code must match BT-NNNNNN (six digits)")
-    owner = user_repository.get_by_email(db, data.owner_email.lower())
-    if owner is None:
-        raise NotFoundError("Owner not found")
-    flights = flight_repository.find_by_number(
-        db, data.flight_number, data.departure_date
-    )
-    if not flights:
-        raise NotFoundError("Flight not found")
-    if owner.role != UserRole.PASSENGER.value:
-        raise BusinessRuleError("The bag owner must be a passenger")
-    if len(flights) > 1:
-        raise ConflictError("Several flights share this number; provide departure_date")
+    ticket = ticket_repository.get_by_code(db, data.ticket_code)
+    if ticket is None:
+        raise NotFoundError("Ticket not found")
     if bag_repository.get_by_tag_code(db, data.tag_code) is not None:
         raise ConflictError(_TAG_CODE_EXISTS)
 
     bag = Bag(
         tag_code=data.tag_code,
-        owner_id=owner.id,
-        flight_id=flights[0].id,
+        ticket_id=ticket.id,
         description=data.description.strip(),
         weight_kg=data.weight_kg,
         status=BagStatus.REGISTRADO.value,
@@ -98,38 +88,44 @@ def change_status(
 
 def list_bags(
     db: Session,
-    user: User,
     *,
     status: BagStatus | None = None,
     tag_code: str | None = None,
+    ticket_code: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Bag]:
-    """Passengers see only their own bags (BR-04); staff see all."""
+    """List every bag for the staff, with optional filters combined with AND."""
     return bag_repository.list_bags(
         db,
-        owner_id=user.id if user.role == UserRole.PASSENGER.value else None,
         status=status.value if status else None,
         tag_code=tag_code,
+        ticket_code=ticket_code,
         limit=limit,
         offset=offset,
     )
 
 
-def get_visible_bag(db: Session, user: User, bag_id: int) -> Bag:
-    """Return a bag or raise 404 when it is missing or belongs to another passenger.
-
-    The same 404 is used for both cases so existence is not revealed (ADR-0002).
-    """
+def get_bag(db: Session, bag_id: int) -> Bag:
+    """Return a bag or raise 404 when it does not exist."""
     bag = bag_repository.get_by_id(db, bag_id)
-    if bag is None or (
-        user.role == UserRole.PASSENGER.value and bag.owner_id != user.id
-    ):
+    if bag is None:
         raise NotFoundError("Bag not found")
     return bag
 
 
-def list_bag_events(db: Session, user: User, bag_id: int) -> list[BagEvent]:
-    """Return the status history of a visible bag, oldest first."""
-    bag = get_visible_bag(db, user, bag_id)
+def get_ticket_bag(db: Session, ticket_id: int, bag_id: int) -> Bag:
+    """Return a bag of the ticket; a missing or foreign bag is a 404 (BR-04).
+
+    The same 404 is used for both cases so existence is not revealed (ADR-0002).
+    """
+    bag = bag_repository.get_by_id(db, bag_id)
+    if bag is None or bag.ticket_id != ticket_id:
+        raise NotFoundError("Bag not found")
+    return bag
+
+
+def list_bag_events(db: Session, bag_id: int) -> list[BagEvent]:
+    """Return the status history of a bag, oldest first."""
+    bag = get_bag(db, bag_id)
     return bag_repository.list_events(db, bag.id)

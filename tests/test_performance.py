@@ -91,7 +91,7 @@ def _median_seconds(call) -> float:
 
 
 def test_login_median_is_under_500_ms(seeded_client: TestClient) -> None:
-    body = {"email": "ana@example.com", "password": seed.DEMO_PASSWORD}
+    body = {"email": "agent1@example.com", "password": seed.DEMO_PASSWORD}
     median = _median_seconds(
         lambda: seeded_client.post("/api/v1/auth/login", json=body)
     )
@@ -102,9 +102,10 @@ def test_login_median_is_under_500_ms(seeded_client: TestClient) -> None:
     ("path", "role"),
     [
         ("/api/v1/bags", "agent1"),
-        ("/api/v1/bags", "ana"),
+        ("/api/v1/bags", "agent2"),
         ("/api/v1/claims", "agent1"),
-        ("/api/v1/claims", "ana"),
+        ("/api/v1/claims", "agent2"),
+        ("/api/v1/notifications", "agent1"),
         ("/api/v1/dashboard", "supervisor"),
     ],
 )

@@ -20,12 +20,14 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session_factory
 from app.core.security import hash_password
-from app.models import Bag, BagEvent, Claim, Flight, Notification, User
+from app.core.tickets import hash_cedula
+from app.models import Bag, BagEvent, Claim, Flight, Notification, Ticket, User
 from app.models.enums import BagStatus, ClaimStatus, ClaimType, UserRole
 from app.repositories import (
     bag_repository,
     claim_repository,
     flight_repository,
+    ticket_repository,
     user_repository,
 )
 from app.services import notification_service
@@ -54,6 +56,18 @@ class FlightSpec:
     origin: str
     destination: str
     departure_days_ago: int
+
+
+@dataclass(frozen=True)
+class TicketSpec:
+    """Minimal demo tickets; the full demo data set belongs to issue #84."""
+
+    code: str
+    owner: str  # key of the person, matches `BagSpec.owner`
+    flight: str
+    passenger_name: str
+    cedula: str
+    email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +100,7 @@ class BagSpec:
 class SeedReport:
     users: int = 0
     flights: int = 0
+    tickets: int = 0
     bags: int = 0
     events: int = 0
     claims: int = 0
@@ -98,10 +113,31 @@ USERS = (
     UserSpec("supervisor", "Sofia Supervisor", UserRole.SUPERVISOR),
     UserSpec("agent1", "Andres Agente", UserRole.AGENT),
     UserSpec("agent2", "Alba Agente", UserRole.AGENT),
-    UserSpec("ana", "Ana Pasajera", UserRole.PASSENGER),
-    UserSpec("luis", "Luis Pasajero", UserRole.PASSENGER),
-    UserSpec("marta", "Marta Pasajera", UserRole.PASSENGER),
-    UserSpec("carlos", "Carlos Pasajero", UserRole.PASSENGER),
+)
+
+# One ticket per (person, flight): a ticket has a single flight (ADR-0009). Only
+# Ana and Luis have an email, so the other tickets exercise `sent_at = NULL`.
+TICKETS = (
+    TicketSpec(
+        "K7ANA2", "ana", "CM101", "Ana Pasajera", "8-100-0001", "ana@example.com"
+    ),
+    TicketSpec(
+        "K7ANA3", "ana", "DL505", "Ana Pasajera", "8-100-0001", "ana@example.com"
+    ),
+    TicketSpec(
+        "K7ANA4", "ana", "AV202", "Ana Pasajera", "8-100-0001", "ana@example.com"
+    ),
+    TicketSpec(
+        "L8LUS2", "luis", "AV202", "Luis Pasajero", "8-200-0002", "luis@example.com"
+    ),
+    TicketSpec(
+        "L8LUS3", "luis", "DL505", "Luis Pasajero", "8-200-0002", "luis@example.com"
+    ),
+    TicketSpec("L8LUS4", "luis", "CM101", "Luis Pasajero", "8-200-0002"),
+    TicketSpec("M9MAR2", "marta", "IB303", "Marta Pasajera", "PE-300-0003"),
+    TicketSpec("M9MAR3", "marta", "UA606", "Marta Pasajera", "PE-300-0003"),
+    TicketSpec("N2CAR2", "carlos", "AA404", "Carlos Pasajero", "E-400-0004"),
+    TicketSpec("N2CAR3", "carlos", "UA606", "Carlos Pasajero", "E-400-0004"),
 )
 
 FLIGHTS = (
@@ -332,17 +368,42 @@ def _ensure_flights(
     return flights
 
 
+def _ensure_tickets(
+    db: Session, flights: dict[str, Flight], report: SeedReport
+) -> dict[tuple[str, str], Ticket]:
+    tickets: dict[tuple[str, str], Ticket] = {}
+    for spec in TICKETS:
+        ticket = ticket_repository.get_by_code(db, spec.code)
+        if ticket is None:
+            ticket = ticket_repository.add(
+                db,
+                Ticket(
+                    ticket_code=spec.code,
+                    passenger_name=spec.passenger_name,
+                    cedula_hash=hash_cedula(spec.cedula),
+                    email=spec.email,
+                    flight_id=flights[spec.flight].id,
+                ),
+            )
+            report.tickets += 1
+        tickets[(spec.owner, spec.flight)] = ticket
+    return tickets
+
+
 def _notify(db: Session, notification: Notification, at: datetime) -> None:
-    """Backdate a notification and mark it as delivered (no SMTP in the seed)."""
+    """Backdate a notification; it counts as delivered only if the ticket has email.
+
+    The seed never sends SMTP messages.
+    """
     notification.created_at = at
-    notification.sent_at = at
+    ticket = ticket_repository.get_by_id(db, notification.ticket_id)
+    notification.sent_at = at if ticket is not None and ticket.email else None
 
 
 def _create_bag(
     db: Session,
     spec: BagSpec,
-    owner: User,
-    flight: Flight,
+    ticket: Ticket,
     agent: User,
     now: datetime,
     report: SeedReport,
@@ -352,8 +413,7 @@ def _create_bag(
         db,
         Bag(
             tag_code=spec.tag_code,
-            owner_id=owner.id,
-            flight_id=flight.id,
+            ticket_id=ticket.id,
             description=spec.description,
             status=spec.path[-1][0].value,
             created_at=registered_at,
@@ -387,7 +447,6 @@ def _create_claim(
     db: Session,
     spec: ClaimSpec,
     bag: Bag,
-    owner: User,
     now: datetime,
     report: SeedReport,
 ) -> None:
@@ -396,7 +455,7 @@ def _create_claim(
         db,
         Claim(
             bag_id=bag.id,
-            claimant_id=owner.id,
+            ticket_id=bag.ticket_id,
             type=spec.type.value,
             description=spec.description,
             status=ClaimStatus.ABIERTO.value,
@@ -448,15 +507,16 @@ def run(db: Session, *, reset: bool = False, now: datetime | None = None) -> See
             report.removed_bags = purge_seed_bags(db)
         users = _ensure_users(db, report)
         flights = _ensure_flights(db, now, report)
+        tickets = _ensure_tickets(db, flights, report)
         agent = users["agent1"]
         for spec in BAGS:
             if bag_repository.get_by_tag_code(db, spec.tag_code) is not None:
                 report.skipped_bags += 1
                 continue
-            owner = users[spec.owner]
-            bag = _create_bag(db, spec, owner, flights[spec.flight], agent, now, report)
+            ticket = tickets[(spec.owner, spec.flight)]
+            bag = _create_bag(db, spec, ticket, agent, now, report)
             if spec.claim is not None:
-                _create_claim(db, spec.claim, bag, owner, now, report)
+                _create_claim(db, spec.claim, bag, now, report)
         db.commit()
     except Exception:
         db.rollback()
@@ -478,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         report = run(db, reset=args.reset)
     print(
         f"Seed complete: {report.users} users, {report.flights} flights, "
+        f"{report.tickets} tickets, "
         f"{report.bags} bags, {report.events} events, {report.claims} claims, "
         f"{report.notifications} notifications created "
         f"({report.skipped_bags} bags already present, "

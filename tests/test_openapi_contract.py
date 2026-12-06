@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 API_DOC = Path(__file__).resolve().parents[1] / "docs" / "specs" / "api.md"
 API_PREFIX = "/api/v1"
-ROLES = ("passenger", "agent", "supervisor")
+ROLES = ("agent", "supervisor")
 # Auxiliary public endpoint documented in section 1, outside the prefix.
 EXTRA_PUBLIC_ROUTES = {("GET", "/health")}
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
@@ -104,7 +104,7 @@ def _openapi_operations(client: TestClient) -> dict[tuple[str, str], dict]:
 
 def test_doc_table_is_parsed_and_complete() -> None:
     """Guard against a parser that silently reads nothing."""
-    assert len(DOC) == 13
+    assert len(DOC) == 12
     assert all(entry["codes"] for entry in DOC.values())
 
 
@@ -174,3 +174,20 @@ def test_documented_roles_match_the_authorization_of_the_code(
             assert status_code not in (401, 403), f"{role} must be allowed"
         else:
             assert status_code == 403, f"{role} must be forbidden"
+
+
+@pytest.mark.parametrize("endpoint", sorted(DOC), ids=lambda e: f"{e[0]} {e[1]}")
+def test_ticket_token_is_rejected_on_every_non_public_endpoint(
+    client: TestClient, make_ticket, ticket_headers, endpoint: tuple[str, str]
+) -> None:
+    """Token isolation (ADR-0009): a `typ = ticket` token never opens staff routes."""
+    if DOC[endpoint]["roles"] is None:
+        return
+    method, path = endpoint
+    response = client.request(
+        method,
+        _concrete(path),
+        headers=ticket_headers(make_ticket()),
+        json={},
+    )
+    assert response.status_code == 401

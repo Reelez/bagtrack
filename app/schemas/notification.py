@@ -7,7 +7,8 @@ class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    user_id: int
+    ticket_code: str
+    recipient_email: str | None
     subject: str
     body: str
     related_bag_id: int | None

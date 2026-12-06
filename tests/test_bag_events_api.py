@@ -12,8 +12,8 @@ def _url(bag_id: int) -> str:
 
 
 @pytest.fixture
-def actors(make_user):
-    return make_user("passenger"), make_user("agent"), make_user("supervisor")
+def actors(make_user, make_ticket):
+    return make_ticket(), make_user("agent"), make_user("supervisor")
 
 
 def _body(status: str = "en_transito", **extra) -> dict:
@@ -23,8 +23,8 @@ def _body(status: str = "en_transito", **extra) -> dict:
 def test_agent_changes_status_and_event_is_recorded(
     client: TestClient, db: Session, actors, make_bag, auth_headers
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket)
     response = client.post(
         _url(bag.id), json=_body(note="Loaded"), headers=auth_headers(agent)
     )
@@ -43,8 +43,8 @@ def test_agent_changes_status_and_event_is_recorded(
 def test_supervisor_can_change_status(
     client: TestClient, actors, make_bag, auth_headers
 ) -> None:
-    passenger, _, supervisor = actors
-    bag = make_bag(passenger)
+    ticket, _, supervisor = actors
+    bag = make_bag(ticket)
     response = client.post(_url(bag.id), json=_body(), headers=auth_headers(supervisor))
     assert response.status_code == 201
     assert response.json()["note"] is None
@@ -53,8 +53,8 @@ def test_supervisor_can_change_status(
 def test_full_happy_path_to_entregado(
     client: TestClient, db: Session, actors, make_bag, auth_headers
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket)
     headers = auth_headers(agent)
     for status in ("en_transito", "retrasado", "extraviado", "llegado", "entregado"):
         response = client.post(_url(bag.id), json=_body(status), headers=headers)
@@ -67,8 +67,8 @@ def test_full_happy_path_to_entregado(
 def test_ca03_transition_out_of_entregado_returns_409(
     client: TestClient, db: Session, actors, make_bag, auth_headers
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger, status="entregado")
+    ticket, agent, _ = actors
+    bag = make_bag(ticket, status="entregado")
     response = client.post(
         _url(bag.id), json=_body("en_transito"), headers=auth_headers(agent)
     )
@@ -94,8 +94,8 @@ def test_ca03_transition_out_of_entregado_returns_409(
 def test_invalid_transitions_return_409(
     client: TestClient, actors, make_bag, auth_headers, current: str, target: str
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger, status=current)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket, status=current)
     response = client.post(
         _url(bag.id), json=_body(target), headers=auth_headers(agent)
     )
@@ -106,8 +106,8 @@ def test_invalid_transitions_return_409(
 def test_ca07_exactly_one_notification_per_change(
     client: TestClient, db: Session, actors, make_bag, auth_headers
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket)
     headers = auth_headers(agent)
     client.post(_url(bag.id), json=_body("en_transito"), headers=headers)
     assert db.query(Notification).count() == 1
@@ -115,7 +115,7 @@ def test_ca07_exactly_one_notification_per_change(
     assert db.query(Notification).count() == 2
 
     notes = db.query(Notification).order_by(Notification.id).all()
-    assert all(n.user_id == passenger.id for n in notes)
+    assert all(n.ticket_id == ticket.id for n in notes)
     assert all(n.related_bag_id == bag.id and n.related_claim_id is None for n in notes)
     assert bag.tag_code in notes[1].subject
     assert "Retrasado" in notes[1].body and "MIA" in notes[1].body
@@ -124,26 +124,26 @@ def test_ca07_exactly_one_notification_per_change(
 def test_rejected_change_creates_no_notification(
     client: TestClient, db: Session, actors, make_bag, auth_headers
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket)
     client.post(_url(bag.id), json=_body("llegado"), headers=auth_headers(agent))
     assert db.query(Notification).count() == 0
 
 
-def test_br10_passenger_cannot_change_status(
-    client: TestClient, db: Session, actors, make_bag, auth_headers
+def test_br10_ticket_token_cannot_change_status(
+    client: TestClient, db: Session, actors, make_bag, ticket_headers
 ) -> None:
-    passenger, *_ = actors
-    bag = make_bag(passenger)
-    response = client.post(_url(bag.id), json=_body(), headers=auth_headers(passenger))
-    assert response.status_code == 403
+    ticket, *_ = actors
+    bag = make_bag(ticket)
+    response = client.post(_url(bag.id), json=_body(), headers=ticket_headers(ticket))
+    assert response.status_code == 401
     db.refresh(bag)
     assert bag.status == "registrado"
 
 
 def test_unauthenticated_returns_401(client: TestClient, actors, make_bag) -> None:
-    passenger, *_ = actors
-    bag = make_bag(passenger)
+    ticket, *_ = actors
+    bag = make_bag(ticket)
     assert client.post(_url(bag.id), json=_body()).status_code == 401
 
 
@@ -168,25 +168,23 @@ def test_unknown_bag_returns_404(client: TestClient, actors, auth_headers) -> No
 def test_invalid_payload_returns_422(
     client: TestClient, actors, make_bag, auth_headers, payload: dict
 ) -> None:
-    passenger, agent, _ = actors
-    bag = make_bag(passenger)
+    ticket, agent, _ = actors
+    bag = make_bag(ticket)
     response = client.post(_url(bag.id), json=payload, headers=auth_headers(agent))
     assert response.status_code == 422
 
 
 def test_registered_bag_then_status_change_end_to_end(
-    client: TestClient, db: Session, make_user, make_flight, auth_headers
+    client: TestClient, db: Session, make_user, make_ticket, auth_headers
 ) -> None:
     agent = make_user("agent")
-    make_user("passenger", email="ana@example.com")
-    make_flight("CM123")
+    make_ticket("Q4K7MZ")
     headers = auth_headers(agent)
     created = client.post(
         "/api/v1/bags",
         json={
             "tag_code": "BT-111111",
-            "owner_email": "ana@example.com",
-            "flight_number": "CM123",
+            "ticket_code": "Q4K7MZ",
             "description": "Blue bag",
         },
         headers=headers,

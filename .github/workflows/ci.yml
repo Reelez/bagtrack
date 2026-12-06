@@ -49,10 +49,12 @@ jobs:
       - name: Tests with coverage (minimum 80%)
         env:
           JWT_SECRET: ci-only-test-secret-not-for-production-0123456789
+          ID_HASH_KEY: ci-only-id-hash-key-not-for-production-9876543210
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
       - name: Alembic migration smoke test (SQLite)
         env:
           DATABASE_URL: sqlite:///./ci-smoke.db
           JWT_SECRET: ci-only-test-secret-not-for-production-0123456789
+          ID_HASH_KEY: ci-only-id-hash-key-not-for-production-9876543210
         run: alembic upgrade head

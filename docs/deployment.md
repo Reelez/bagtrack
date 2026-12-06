@@ -29,6 +29,7 @@ cd ~/bagtrack
 # 2. Crear .env (no se versiona) con un secreto JWT generado en el momento
 cat > .env <<EOF
 JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
+ID_HASH_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
 POSTGRES_USER=bagtrack
 POSTGRES_PASSWORD=bagtrack
 POSTGRES_DB=bagtrack
@@ -54,11 +55,14 @@ No se registran valores secretos. Los valores de PostgreSQL mostrados son los pr
 | Variable | Obligatoria | Uso |
 |---|---|---|
 | `JWT_SECRET` | Sí | Firma de tokens; al menos 32 caracteres, generado con `secrets.token_urlsafe(48)` |
+| `ID_HASH_KEY` | Sí (desde la versión 2.0.0) | Clave del HMAC-SHA256 de la cédula de los tickets; al menos 32 caracteres, distinta de `JWT_SECRET`, generada con `secrets.token_urlsafe(48)`. Compose se detiene si falta |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | Credenciales y nombre de la base (por defecto `bagtrack`) |
 | `JWT_EXPIRE_MINUTES` | No | Vigencia del token en minutos (por defecto 60) |
 | `SMTP_FROM` | No | Remitente de las notificaciones |
 
 `DATABASE_URL` y `SMTP_HOST` los construye `docker-compose.yml` para el servicio `app` (hosts `db` y `mailhog`).
+
+Actualización a la versión 2.0.0 (ADR-0009, issue #82): antes de reconstruir la imagen, respalda la base con `docker compose exec db pg_dump -U bagtrack bagtrack > respaldo.sql` y agrega `ID_HASH_KEY` al `.env`. El arranque del contenedor aplica la migración `0002`, que **vacía** `notifications`, `claims`, `bag_events` y `bags`, elimina los usuarios `passenger` y conserva vuelos y personal; después hay que volver a cargar los datos con `docker compose exec app python -m app.seed`. Los tokens del personal emitidos antes de la actualización dejan de ser válidos (falta `typ`) y el personal debe iniciar sesión de nuevo. `scripts/smoke_test.py` sigue usando cuentas de pasajero y se actualiza en el issue #84.
 
 ### Healthchecks
 

@@ -18,16 +18,16 @@ def get_by_id(db: Session, claim_id: int) -> Claim | None:
 def list_claims(
     db: Session,
     *,
-    claimant_id: int | None = None,
+    ticket_id: int | None = None,
     status: str | None = None,
     claim_type: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Claim]:
-    """List claims newest first, optionally filtered by claimant, status and type."""
+    """List claims newest first, optionally filtered by ticket, status and type."""
     query = select(Claim)
-    if claimant_id is not None:
-        query = query.where(Claim.claimant_id == claimant_id)
+    if ticket_id is not None:
+        query = query.where(Claim.ticket_id == ticket_id)
     if status is not None:
         query = query.where(Claim.status == status)
     if claim_type is not None:

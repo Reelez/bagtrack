@@ -28,11 +28,11 @@ Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor
 
 | Rol | Qué puede hacer |
 |---|---|
-| `passenger` | Registrarse e iniciar sesión, ver sus maletas e historial de estados, crear un reclamo (retrasada, extraviada o dañada), seguir sus reclamos y ver sus notificaciones |
-| `agent` | Registrar maletas, cambiar su estado con ubicación y nota, listar reclamos con filtros por estado y tipo y cambiarles el estado con comentario |
+| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su cédula y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública llega con el issue #83 y la interfaz con los issues #85 y #86 |
+| `agent` | Iniciar sesión en el portal de administración, ver un ticket por su código, registrar maletas con el código de compra, cambiar su estado con ubicación y nota, listar reclamos con filtros por estado y tipo y cambiarles el estado con comentario, y ver la bandeja de notificaciones |
 | `supervisor` | Todo lo del agente, más el panel con totales por estado, reclamos abiertos y reclamos atrasados (más de 48 horas sin resolverse) |
 
-Cada cambio de estado de una maleta o de un reclamo crea exactamente una notificación para el dueño, guardada en la base de datos y enviada por SMTP a MailHog. Las reglas de negocio BR-01 a BR-10 y los criterios de aceptación CA-01 a CA-10 están en `docs/specs/`.
+Cada cambio de estado de una maleta o de un reclamo crea exactamente una notificación para el ticket de la maleta, guardada en la base de datos y enviada por SMTP a MailHog si el ticket tiene correo (si no, solo se guarda con `sent_at` nulo). Las reglas de negocio BR-01 a BR-12 y los criterios de aceptación CA-01 a CA-17 están en `docs/specs/`.
 
 ## Stack
 
@@ -50,7 +50,7 @@ Cada cambio de estado de una maleta o de un reclamo crea exactamente una notific
 
 ## Instalación y ejecución local
 
-Requiere Python 3.12. Las variables de entorno se definen en `.env` (copiar desde `.env.example`; `.env` está ignorado por Git; al menos `DATABASE_URL` y `JWT_SECRET`). La aplicación no arranca si `JWT_SECRET` falta, es el valor de ejemplo `change-me` o tiene menos de 32 caracteres; el algoritmo es siempre HS256. Genera un secreto con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. El valor por defecto de `DATABASE_URL` apunta a PostgreSQL en `localhost`; para ejecutar sin contenedores puedes usar SQLite (`DATABASE_URL=sqlite:///./bagtrack.db`, como hace el CI para las migraciones).
+Requiere Python 3.12. Las variables de entorno se definen en `.env` (copiar desde `.env.example`; `.env` está ignorado por Git; al menos `DATABASE_URL`, `JWT_SECRET` e `ID_HASH_KEY`). La aplicación no arranca si `JWT_SECRET` falta, es el valor de ejemplo `change-me` o tiene menos de 32 caracteres; el algoritmo es siempre HS256. `ID_HASH_KEY` es la clave del HMAC-SHA256 con el que se guarda la cédula de los tickets (la cédula nunca se guarda en claro; ADR-0009): también es obligatoria, de al menos 32 caracteres, distinta de `JWT_SECRET` y de los valores de ejemplo, y la aplicación no arranca si no cumple; cambiarla invalida los hashes guardados y exige volver a cargar los tickets (`python -m app.seed`). Genera un secreto con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. El valor por defecto de `DATABASE_URL` apunta a PostgreSQL en `localhost`; para ejecutar sin contenedores puedes usar SQLite (`DATABASE_URL=sqlite:///./bagtrack.db`, como hace el CI para las migraciones).
 
 ```bash
 python -m venv .venv
@@ -69,7 +69,7 @@ Con la aplicación en marcha, abre http://localhost:8000/ (redirige a `/login`) 
 `docker-compose.yml` levanta tres servicios: `app` (imagen construida con el `Dockerfile`), `db` (PostgreSQL 16) y `mailhog`. La imagen usa `python:3.12-slim`, instala solo `requirements.txt`, se ejecuta con un usuario sin privilegios (`bagtrack`) y declara un `HEALTHCHECK` sobre `GET /health`. Al iniciar, `docker/entrypoint.sh` ejecuta `alembic upgrade head` y después `uvicorn` en `0.0.0.0:8000`; si la migración falla, el contenedor termina con error y `restart: unless-stopped` lo reintenta. `app` espera a que `db` esté sano y a que `mailhog` haya arrancado.
 
 ```bash
-# .env en la raíz con, como mínimo, JWT_SECRET (no se versiona)
+# .env en la raíz con, como mínimo, JWT_SECRET e ID_HASH_KEY (no se versiona)
 docker compose build                       # construye la imagen de la aplicación
 docker compose up -d                       # levanta app, db y mailhog y aplica migraciones
 docker compose ps                          # app y db deben aparecer como "healthy"
@@ -90,6 +90,7 @@ Compose lee el archivo `.env` de la raíz para interpolar estos valores. No se g
 | Variable | Obligatoria | Defecto | Descripción |
 |---|---|---|---|
 | `JWT_SECRET` | Sí | ninguno | Secreto de firma de al menos 32 caracteres; `docker compose` se detiene con un mensaje claro si falta y la aplicación valida longitud y valores de ejemplo al arrancar |
+| `ID_HASH_KEY` | Sí | ninguno | Clave de al menos 32 caracteres, distinta de `JWT_SECRET`, para el HMAC-SHA256 de la cédula de los tickets; `docker compose` se detiene con un mensaje claro si falta y la aplicación la valida al arrancar igual que `JWT_SECRET`. Genérala con `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_EXPIRE_MINUTES` | No | `60` | Vigencia del token |
 | `DATABASE_URL` | Solo en ejecución local | Ver `app/core/config.py` | URL de la base; en Compose se construye con `POSTGRES_*` apuntando al host `db` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | `bagtrack` | Credenciales del contenedor `db`; cámbialas fuera de desarrollo |
@@ -119,7 +120,7 @@ El workflow `.github/workflows/ci.yml` se ejecuta en cada `push` y en cada Pull 
 3. `pytest --cov=app --cov-report=term-missing --cov-fail-under=80`, que incluye las pruebas de JavaScript.
 4. `alembic upgrade head` sobre SQLite como prueba de humo de las migraciones.
 
-El único valor de entorno es un `JWT_SECRET` ficticio de 40 o más caracteres, válido solo para CI. Para reproducir el pipeline en local, ejecuta los mismos comandos.
+Los únicos valores de entorno son un `JWT_SECRET` y un `ID_HASH_KEY` ficticios, distintos entre sí y de 40 o más caracteres, válidos solo para CI. Para reproducir el pipeline en local, ejecuta los mismos comandos.
 
 ## Datos simulados (seed, RF-11)
 
@@ -130,7 +131,7 @@ python -m app.seed            # carga los datos; ejecutarlo de nuevo no duplica 
 python -m app.seed --reset    # elimina las maletas del seed (con eventos, reclamos y notificaciones) y las vuelve a cargar con fechas nuevas
 ```
 
-Contenido: 7 usuarios (1 `supervisor`, 2 `agent`, 4 `passenger`), 6 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 14 maletas en los seis estados con su historial de eventos, 7 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y las notificaciones correspondientes, ya marcadas como enviadas. Con `--reset` se conservan los usuarios y vuelos existentes y los datos que no pertenecen al seed.
+Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 6 vuelos, 10 tickets (uno por persona y vuelo, con la cédula guardada solo como HMAC; seed mínimo del issue #82, el conjunto de demostración completo es el issue #84) (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 14 maletas en los seis estados con su historial de eventos, 7 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y las notificaciones correspondientes, marcadas como enviadas solo si el ticket tiene correo. Con `--reset` se conservan los usuarios y vuelos existentes y los datos que no pertenecen al seed.
 
 Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es pública, se guarda con hash bcrypt y no debe usarse en ningún entorno real; está definida en la constante `DEMO_PASSWORD` de `app/seed.py`):
 
@@ -138,9 +139,12 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 |---|---|---|
 | `supervisor` | `supervisor@example.com` | `Demo12345` |
 | `agent` | `agent1@example.com`, `agent2@example.com` | `Demo12345` |
-| `passenger` | `ana@example.com`, `luis@example.com`, `marta@example.com`, `carlos@example.com` | `Demo12345` |
+
+Tickets de demostración (códigos y cédulas públicos, solo para desarrollo): ver `TICKETS` en `app/seed.py`; por ejemplo `K7ANA2` con la cédula `8-100-0001`.
 
 ## Interfaz web
+
+Aviso (ADR-0009): las pantallas del portal público de esta sección (inicio de sesión, registro, mis maletas y mis reclamos) corresponden a la versión 1.1.0 y llaman a endpoints que ya no existen; el issue #85 las reemplaza por la consulta con código de compra y cédula. El portal de administración sigue funcionando salvo el formulario de registrar maleta y las columnas de dueño, que se actualizan en el issue #86.
 
 La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros y el portal de administración para agentes y supervisores. Cada uno tiene su propio inicio de sesión y su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
 
@@ -172,19 +176,18 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 
 | Endpoint | Descripción |
 |---|---|
-| `POST /auth/register` | Registra un pasajero (RF-01) |
-| `POST /auth/login` | Inicia sesión y devuelve un JWT (RF-01) |
-| `POST /bags` | Registra una maleta (agent, supervisor; RF-02) |
-| `POST /bags/{id}/events` | Cambia el estado de una maleta y notifica al dueño (agent, supervisor; RF-03) |
-| `GET /bags` | Lista maletas: las propias (passenger) o todas (agent, supervisor), con filtros y paginación (RF-04) |
-| `GET /bags/{id}` | Detalle de una maleta; 404 si es de otro pasajero (RF-04) |
+| `POST /auth/login` | Inicia sesión del personal (agent, supervisor) y devuelve un JWT con `typ = "staff"` (RF-01) |
+| `GET /tickets/{code}` | Muestra un ticket por su código de compra (agent, supervisor; RF-02) |
+| `POST /bags` | Registra una maleta por `ticket_code` (agent, supervisor; RF-02) |
+| `POST /bags/{id}/events` | Cambia el estado de una maleta y notifica al ticket (agent, supervisor; RF-03) |
+| `GET /bags` | Lista todas las maletas con filtros `status`, `tag_code`, `ticket_code` y paginación (agent, supervisor; RF-04) |
+| `GET /bags/{id}` | Detalle de una maleta (agent, supervisor; RF-04) |
 | `GET /bags/{id}/events` | Historial de estados en orden cronológico (RF-04) |
-| `POST /claims` | Crea un reclamo sobre una maleta propia y notifica al pasajero (passenger; RF-05) |
-| `GET /claims` | Lista reclamos: los propios (passenger) o todos (agent, supervisor), con filtros opcionales `status` y `type` y paginación (RF-06, RF-07) |
-| `GET /claims/{id}` | Detalle de un reclamo; 404 si es de otro pasajero (RF-06) |
-| `PATCH /claims/{id}/status` | Cambia el estado de un reclamo con comentario (obligatorio en `resuelto` y `rechazado`) y notifica al pasajero (agent, supervisor; RF-08) |
-| `GET /notifications` | Notificaciones del usuario autenticado, de la más reciente a la más antigua, con paginación (RF-09) |
-| `GET /dashboard` | Panel del supervisor: totales por estado, reclamos abiertos y atrasados; 403 para `passenger` y `agent` (RF-10) |
+| `GET /claims` | Lista reclamos con filtros opcionales `status` y `type` y paginación (agent, supervisor; RF-07) |
+| `GET /claims/{id}` | Detalle de un reclamo (agent, supervisor; RF-07) |
+| `PATCH /claims/{id}/status` | Cambia el estado de un reclamo con comentario (obligatorio en `resuelto` y `rechazado`) y notifica al ticket (agent, supervisor; RF-08) |
+| `GET /notifications` | Bandeja de notificaciones de todos los tickets, de la más reciente a la más antigua, con filtro `ticket_code` y paginación (agent, supervisor; RF-09) |
+| `GET /dashboard` | Panel del supervisor: totales por estado, reclamos abiertos y atrasados; 403 para `agent` (RF-10) |
 
 ## Cómo trabajan los roles de agentes
 

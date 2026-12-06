@@ -2,7 +2,7 @@
 
 Fuente: `docs/specs/PRD.md`, sección 8, completada con las decisiones de ADR-0004, ADR-0006 y ADR-0007, y modificada por el cambio de alcance del 2026-12-06 (ADR-0009): se eliminan las cuentas de pasajero y aparece la entidad `tickets`.
 
-Estado: este documento describe el modelo **objetivo de la versión 2.0.0**. Hasta que se integre el issue #82 (migración `0002`), el código implementa el modelo de la versión 1.1.0, resumido en la sección 7.
+Estado: este documento describe el modelo de la **versión 2.0.0**, implementado por el issue #82 (migración `0002`). La sección 7 resume el modelo anterior de la versión 1.1.0 como referencia histórica.
 
 Convenciones: nombres de tablas y columnas en inglés y `snake_case`; claves primarias `id` enteras autoincrementales; marcas de tiempo `TIMESTAMP WITH TIME ZONE` en UTC; claves foráneas con `ON DELETE RESTRICT` (el MVP no elimina datos); las enumeraciones se guardan como `VARCHAR` con `CHECK` (ADR-0007).
 
@@ -239,7 +239,7 @@ Restricción: `CHECK (related_bag_id IS NOT NULL OR related_claim_id IS NOT NULL
 4. `flights` incorpora la restricción `UNIQUE (number, departure_at)`.
 5. Cambio de alcance del 2026-12-06 (decisión del director; detalles por delegación, ADR-0009): nueva tabla `tickets`; `bags.owner_id`, `claims.claimant_id` y `notifications.user_id` pasan a `ticket_id`; se elimina `bags.flight_id`; `users.role` ya no admite `passenger`.
 
-## 6. Migración `0002` (issue #82)
+## 6. Migración `0002` (issue #82, implementada)
 
 | Paso | `upgrade` | `downgrade` |
 |---|---|---|
@@ -250,7 +250,7 @@ Restricción: `CHECK (related_bag_id IS NOT NULL OR related_claim_id IS NOT NULL
 
 Todos los cambios de columnas y restricciones usan `op.batch_alter_table` para que funcionen en SQLite y en PostgreSQL. Las tablas se vacían antes de cambiar las columnas `NOT NULL`, por lo que no hace falta un valor por defecto. La migración es reversible en esquema pero no conserva datos operativos: se respalda la base (`pg_dump`) antes de actualizar y se vuelve a cargar el seed después.
 
-## 7. Modelo vigente de la versión 1.1.0 (hasta el issue #82)
+## 7. Modelo anterior de la versión 1.1.0 (referencia histórica)
 
 `users.role` admite `passenger`; `bags` tiene `owner_id` (FK `users`, con `INDEX (owner_id)`) y `flight_id` (FK `flights`, con `INDEX (flight_id)`); `claims` tiene `claimant_id` (FK `users`, con `INDEX (claimant_id)`); `notifications` tiene `user_id` (FK `users`, con `INDEX (user_id, created_at)`). No existe `tickets`. El resto de columnas, restricciones e índices es igual al descrito arriba.
 

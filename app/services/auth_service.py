@@ -1,41 +1,17 @@
-"""Registration and login (RF-01). Passwords are stored as bcrypt hashes only."""
+"""Staff login (RF-01, ADR-0009). Passwords are stored as bcrypt hashes only."""
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import AuthenticationError, ConflictError
+from app.core.exceptions import AuthenticationError
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models import User
-from app.models.enums import UserRole
 from app.repositories import user_repository
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.user import UserOut
 
 _INVALID_CREDENTIALS = "Invalid email or password"
 # Verified against when the email is unknown, to keep response timing uniform.
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
-
-
-def register_passenger(db: Session, data: RegisterRequest) -> User:
-    """Create a `passenger` user; the role is never taken from the request."""
-    email = data.email.lower()
-    if user_repository.get_by_email(db, email) is not None:
-        raise ConflictError("Email is already registered")
-    user = User(
-        name=data.name,
-        email=email,
-        password_hash=hash_password(data.password),
-        role=UserRole.PASSENGER.value,
-    )
-    try:
-        user_repository.add(db, user)
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise ConflictError("Email is already registered") from exc
-    db.refresh(user)
-    return user
 
 
 def login(db: Session, data: LoginRequest) -> TokenResponse:

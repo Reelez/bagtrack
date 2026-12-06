@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Bag, BagEvent
+from app.models import Bag, BagEvent, Ticket
 
 
 def get_by_id(db: Session, bag_id: int) -> Bag | None:
@@ -36,16 +36,18 @@ def add_event(db: Session, event: BagEvent) -> BagEvent:
 def list_bags(
     db: Session,
     *,
-    owner_id: int | None = None,
+    ticket_code: str | None = None,
     status: str | None = None,
     tag_code: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Bag]:
-    """List bags newest first, optionally filtered by owner, status or tag code."""
+    """List bags newest first, optionally filtered by ticket, status or tag code."""
     query = select(Bag)
-    if owner_id is not None:
-        query = query.where(Bag.owner_id == owner_id)
+    if ticket_code is not None:
+        query = query.join(Ticket, Bag.ticket_id == Ticket.id).where(
+            Ticket.ticket_code == ticket_code
+        )
     if status is not None:
         query = query.where(Bag.status == status)
     if tag_code is not None:

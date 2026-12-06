@@ -26,11 +26,18 @@ def _get(client: TestClient, user, auth_headers):
     return client.get(URL, headers=auth_headers(user))
 
 
+def test_ca_08_ticket_token_gets_401(
+    client: TestClient, make_ticket, ticket_headers
+) -> None:
+    response = client.get(URL, headers=ticket_headers(make_ticket()))
+    assert response.status_code == 401
+
+
 def test_requires_authentication_returns_401(client: TestClient) -> None:
     assert client.get(URL).status_code == 401
 
 
-@pytest.mark.parametrize("role", ["passenger", "agent"])
+@pytest.mark.parametrize("role", ["agent"])
 def test_ca_08_non_supervisor_roles_get_403(
     client: TestClient, make_user, auth_headers, role: str
 ) -> None:
@@ -51,9 +58,9 @@ def test_empty_database_returns_every_status_key_with_zero(
 
 
 def test_totals_by_status_and_open_claims(
-    client: TestClient, make_user, auth_headers, make_bag, make_claim
+    client: TestClient, make_user, make_ticket, auth_headers, make_bag, make_claim
 ) -> None:
-    ana = make_user("passenger")
+    ana = make_ticket()
     make_bag(ana, status="registrado")
     make_bag(ana, status="registrado")
     make_bag(ana, status="en_transito")
@@ -79,9 +86,9 @@ def test_totals_by_status_and_open_claims(
 
 
 def test_ca_05_claim_open_over_48_hours_is_listed_as_overdue(
-    client: TestClient, make_user, auth_headers, make_claim
+    client: TestClient, make_user, make_ticket, auth_headers, make_claim
 ) -> None:
-    ana = make_user("passenger")
+    ana = make_ticket()
     old = make_claim(ana, status="abierto", age_hours=77.5)
     make_claim(ana, status="abierto", age_hours=2)
 
@@ -101,9 +108,9 @@ def test_ca_05_claim_open_over_48_hours_is_listed_as_overdue(
 
 
 def test_overdue_includes_en_revision_but_never_final_claims(
-    client: TestClient, make_user, auth_headers, make_claim
+    client: TestClient, make_user, make_ticket, auth_headers, make_claim
 ) -> None:
-    ana = make_user("passenger")
+    ana = make_ticket()
     review = make_claim(ana, status="en_revision", age_hours=60)
     make_claim(ana, status="resuelto", age_hours=100, resolution_note="Done.")
     make_claim(ana, status="rechazado", age_hours=100, resolution_note="No.")
@@ -114,9 +121,9 @@ def test_overdue_includes_en_revision_but_never_final_claims(
 
 
 def test_overdue_items_are_ordered_oldest_first(
-    client: TestClient, make_user, auth_headers, make_claim
+    client: TestClient, make_user, make_ticket, auth_headers, make_claim
 ) -> None:
-    ana = make_user("passenger")
+    ana = make_ticket()
     newer = make_claim(ana, age_hours=50)
     oldest = make_claim(ana, age_hours=120)
     middle = make_claim(ana, age_hours=80)
@@ -135,8 +142,8 @@ NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-def boundary_claims(db: Session, make_user, make_bag):
-    ana = make_user("passenger")
+def boundary_claims(db: Session, make_ticket, make_bag):
+    ana = make_ticket()
     claims = {}
     for name, age in {
         "exactly_48h": timedelta(hours=48),
@@ -146,7 +153,7 @@ def boundary_claims(db: Session, make_user, make_bag):
         bag = make_bag(ana, status="retrasado")
         claim = Claim(
             bag_id=bag.id,
-            claimant_id=ana.id,
+            ticket_id=ana.id,
             type="retrasada",
             description="Claim text",
             status="abierto",
@@ -184,17 +191,15 @@ def test_naive_clock_is_treated_as_utc(db: Session, boundary_claims) -> None:
 
 
 def test_dashboard_responds_under_500_ms_with_simulated_volume(
-    client: TestClient, db: Session, make_user, make_flight, auth_headers
+    client: TestClient, db: Session, make_user, make_ticket, auth_headers
 ) -> None:
-    ana = make_user("passenger")
-    flight = make_flight()
+    ana = make_ticket()
     statuses = sorted(BAG_STATUSES)
     now = datetime.now(UTC)
     bags = [
         Bag(
             tag_code=f"BT-{n:06d}",
-            owner_id=ana.id,
-            flight_id=flight.id,
+            ticket_id=ana.id,
             description="Bulk suitcase",
             status=statuses[n % len(statuses)],
         )
@@ -206,7 +211,7 @@ def test_dashboard_responds_under_500_ms_with_simulated_volume(
     db.add_all(
         Claim(
             bag_id=bag.id,
-            claimant_id=ana.id,
+            ticket_id=ana.id,
             type="retrasada",
             description="Claim text",
             status="abierto" if i % 2 else "rechazado",

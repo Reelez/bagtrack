@@ -5,7 +5,6 @@ from enum import StrEnum
 
 
 class UserRole(StrEnum):
-    PASSENGER = "passenger"
     AGENT = "agent"
     SUPERVISOR = "supervisor"
 

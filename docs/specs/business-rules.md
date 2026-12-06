@@ -2,7 +2,7 @@
 
 Fuente: `docs/specs/PRD.md`, sección 7, y su nota "Cambio de alcance 2026-12-06" (ADR-0009). Cualquier cambio requiere aprobación del director. Las reglas conservan su numeración; las modificadas por el cambio de alcance llevan una nota de cambio y el texto original sigue en el PRD.
 
-Estado: reglas objetivo de la versión 2.0.0. Hasta que se integren los issues #82 y #83, el código aplica BR-04, BR-09 y BR-10 en su versión original (por usuario pasajero) y aún no aplica BR-11 ni BR-12.
+Estado: reglas de la versión 2.0.0. El issue #82 aplica BR-09 y BR-10 (destinatario por ticket, sin cuentas de pasajero) y BR-04 y BR-05 en el servicio de reclamos por ticket; el issue #83 expone esas reglas en `/tracking/*` y aplica BR-11 y BR-12, que hasta entonces no están implementadas.
 
 | ID | Regla | RF relacionados | CA que la verifican |
 |---|---|---|---|

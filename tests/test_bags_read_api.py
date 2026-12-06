@@ -1,4 +1,4 @@
-"""RF-04: passengers view their bags and history (BR-04, CA-04)."""
+"""RF-04: staff read bags and history (BR-04, CA-04 at service level)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,9 +8,9 @@ BAGS = "/api/v1/bags"
 
 
 @pytest.fixture
-def world(make_user, make_bag):
-    ana = make_user("passenger", email="ana@example.com")
-    ben = make_user("passenger", email="ben@example.com")
+def world(make_user, make_ticket, make_bag):
+    ana = make_ticket("AAAAAA", passenger_name="Ana Perez")
+    ben = make_ticket("BBBBBB", passenger_name="Ben Diaz")
     agent = make_user("agent")
     supervisor = make_user("supervisor")
     return {
@@ -24,32 +24,38 @@ def world(make_user, make_bag):
     }
 
 
-def test_passenger_lists_only_own_bags(client: TestClient, world, auth_headers) -> None:
-    response = client.get(BAGS, headers=auth_headers(world["ana"]))
-    assert response.status_code == 200
-    tags = [bag["tag_code"] for bag in response.json()]
-    assert tags == ["BT-000002", "BT-000001"]  # newest first
-    assert all(bag["owner_id"] == world["ana"].id for bag in response.json())
-    assert response.json()[0]["flight"]["number"]
-
-
-def test_staff_sees_all_bags(client: TestClient, world, auth_headers) -> None:
+def test_staff_lists_every_bag_newest_first(
+    client: TestClient, world, auth_headers
+) -> None:
     for role in ("agent", "supervisor"):
         response = client.get(BAGS, headers=auth_headers(world[role]))
         assert response.status_code == 200
-        assert len(response.json()) == 3
+        assert [b["tag_code"] for b in response.json()] == [
+            "BT-000003",
+            "BT-000002",
+            "BT-000001",
+        ]
 
 
-def test_list_is_empty_for_passenger_without_bags(
+def test_bag_out_exposes_ticket_and_passenger_not_internal_ids(
+    client: TestClient, world, auth_headers
+) -> None:
+    body = client.get(BAGS, headers=auth_headers(world["agent"])).json()[-1]
+    assert body["ticket_code"] == "AAAAAA"
+    assert body["passenger_name"] == "Ana Perez"
+    assert body["flight"]["number"]
+    assert "owner_id" not in body and "ticket_id" not in body
+
+
+def test_list_is_empty_without_bags(
     client: TestClient, make_user, auth_headers
 ) -> None:
-    newcomer = make_user("passenger")
-    response = client.get(BAGS, headers=auth_headers(newcomer))
+    response = client.get(BAGS, headers=auth_headers(make_user("agent")))
     assert response.status_code == 200
     assert response.json() == []
 
 
-def test_filters_by_status_and_tag_code_and_paginates(
+def test_filters_by_status_tag_code_and_ticket_code_and_paginates(
     client: TestClient, world, auth_headers
 ) -> None:
     headers = auth_headers(world["agent"])
@@ -59,18 +65,26 @@ def test_filters_by_status_and_tag_code_and_paginates(
     by_tag = client.get(BAGS, params={"tag_code": "BT-000001"}, headers=headers)
     assert [b["tag_code"] for b in by_tag.json()] == ["BT-000001"]
 
+    by_ticket = client.get(BAGS, params={"ticket_code": "AAAAAA"}, headers=headers)
+    assert [b["tag_code"] for b in by_ticket.json()] == ["BT-000002", "BT-000001"]
+
     page = client.get(BAGS, params={"limit": 1, "offset": 1}, headers=headers)
     assert [b["tag_code"] for b in page.json()] == ["BT-000002"]
 
 
-def test_filters_never_leak_other_passengers_bags(
+def test_ticket_code_filter_is_normalized_and_combines_with_other_filters(
     client: TestClient, world, auth_headers
 ) -> None:
+    headers = auth_headers(world["agent"])
     response = client.get(
-        BAGS, params={"tag_code": "BT-000003"}, headers=auth_headers(world["ana"])
+        BAGS,
+        params={"ticket_code": "a-aa aaa", "status": "en_transito"},
+        headers=headers,
     )
-    assert response.status_code == 200
-    assert response.json() == []
+    assert [b["tag_code"] for b in response.json()] == ["BT-000002"]
+    unknown = client.get(BAGS, params={"ticket_code": "ZZZZZZ"}, headers=headers)
+    assert unknown.status_code == 200
+    assert unknown.json() == []
 
 
 @pytest.mark.parametrize(
@@ -81,6 +95,8 @@ def test_filters_never_leak_other_passengers_bags(
         {"limit": 201},
         {"offset": -1},
         {"limit": "abc"},
+        {"ticket_code": "ABC"},
+        {"ticket_code": "AAAAA0"},
     ],
 )
 def test_invalid_query_params_return_422(
@@ -90,51 +106,44 @@ def test_invalid_query_params_return_422(
     assert response.status_code == 422
 
 
-def test_owner_gets_bag_detail(client: TestClient, world, auth_headers) -> None:
-    bag = world["ana_bag"]
-    response = client.get(f"{BAGS}/{bag.id}", headers=auth_headers(world["ana"]))
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == bag.id
-    assert body["status"] == "registrado"
-    assert body["weight_kg"] is None
-    assert body["flight"]["origin"] == "PTY"
-
-
 def test_staff_gets_any_bag_detail(client: TestClient, world, auth_headers) -> None:
     bag = world["ben_bag"]
     for role in ("agent", "supervisor"):
         response = client.get(f"{BAGS}/{bag.id}", headers=auth_headers(world[role]))
         assert response.status_code == 200
+        body = response.json()
+        assert body["id"] == bag.id
+        assert body["status"] == "retrasado"
+        assert body["weight_kg"] is None
+        assert body["flight"]["origin"] == "PTY"
+        assert body["ticket_code"] == "BBBBBB"
 
 
-def test_ca04_passenger_cannot_see_another_passengers_bag(
-    client: TestClient, world, auth_headers
-) -> None:
-    other = world["ben_bag"]
-    headers = auth_headers(world["ana"])
-    foreign = client.get(f"{BAGS}/{other.id}", headers=headers)
-    missing = client.get(f"{BAGS}/99999", headers=headers)
-    assert foreign.status_code == 404
-    assert missing.status_code == 404
-    # Same body: the response does not reveal whether the bag exists.
-    assert foreign.json() == missing.json()
-
-
-def test_ca04_passenger_cannot_see_another_passengers_history(
-    client: TestClient, world, auth_headers
-) -> None:
-    other = world["ben_bag"]
-    headers = auth_headers(world["ana"])
-    assert client.get(f"{BAGS}/{other.id}/events", headers=headers).status_code == 404
+def test_missing_bag_returns_404(client: TestClient, world, auth_headers) -> None:
+    headers = auth_headers(world["agent"])
+    assert client.get(f"{BAGS}/99999", headers=headers).status_code == 404
     assert client.get(f"{BAGS}/99999/events", headers=headers).status_code == 404
 
 
-def test_history_is_chronological_and_owner_visible(
-    client: TestClient, world, auth_headers
-) -> None:
+def test_ca04_ticket_cannot_see_another_tickets_bag(db: Session, world) -> None:
+    """BR-04 at service level: a foreign bag is as missing as a nonexistent one."""
+    import pytest as _pytest
+
+    from app.core.exceptions import NotFoundError
+    from app.services import bag_service
+
+    own = bag_service.get_ticket_bag(db, world["ana"].id, world["ana_bag"].id)
+    assert own.id == world["ana_bag"].id
+    with _pytest.raises(NotFoundError) as foreign:
+        bag_service.get_ticket_bag(db, world["ana"].id, world["ben_bag"].id)
+    with _pytest.raises(NotFoundError) as missing:
+        bag_service.get_ticket_bag(db, world["ana"].id, 99999)
+    assert foreign.value.message == missing.value.message
+
+
+def test_history_is_chronological(client: TestClient, world, auth_headers) -> None:
     bag = world["ana_bag"]
-    agent_headers = auth_headers(world["agent"])
+    headers = auth_headers(world["agent"])
     for status, location in (
         ("en_transito", "PTY"),
         ("retrasado", "MIA"),
@@ -143,11 +152,11 @@ def test_history_is_chronological_and_owner_visible(
         response = client.post(
             f"{BAGS}/{bag.id}/events",
             json={"status": status, "location": location},
-            headers=agent_headers,
+            headers=headers,
         )
         assert response.status_code == 201
 
-    response = client.get(f"{BAGS}/{bag.id}/events", headers=auth_headers(world["ana"]))
+    response = client.get(f"{BAGS}/{bag.id}/events", headers=headers)
     assert response.status_code == 200
     events = response.json()
     assert [e["status"] for e in events] == ["en_transito", "retrasado", "llegado"]
@@ -157,9 +166,7 @@ def test_history_is_chronological_and_owner_visible(
     assert events[0]["created_at"].endswith("Z")
 
 
-def test_staff_reads_history_and_empty_history_is_list(
-    client: TestClient, world, auth_headers
-) -> None:
+def test_empty_history_is_a_list(client: TestClient, world, auth_headers) -> None:
     response = client.get(
         f"{BAGS}/{world['ben_bag'].id}/events", headers=auth_headers(world["agent"])
     )
@@ -180,11 +187,3 @@ def test_non_integer_bag_id_returns_422(
 ) -> None:
     response = client.get(f"{BAGS}/abc", headers=auth_headers(world["agent"]))
     assert response.status_code == 422
-
-
-def test_service_filters_by_owner_for_passengers(db: Session, world) -> None:
-    from app.services import bag_service
-
-    own = bag_service.list_bags(db, world["ben"])
-    assert [bag.tag_code for bag in own] == ["BT-000003"]
-    assert len(bag_service.list_bags(db, world["supervisor"])) == 3
