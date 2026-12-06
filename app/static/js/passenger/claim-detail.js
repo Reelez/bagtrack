@@ -1,7 +1,7 @@
 import { apiGet } from "../api.js";
-import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf } from "../labels.js";
+import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, tagLink } from "../labels.js";
 import { startPage } from "../layout.js";
-import { createStates, getIdParam, h, link } from "../ui.js";
+import { createStates, getIdParam, h } from "../ui.js";
 
 if (startPage(["passenger"])) {
   const claimId = getIdParam("id");
@@ -30,7 +30,7 @@ if (startPage(["passenger"])) {
           "dl",
           { class: "detail-list" },
           h("dt", { text: "Maleta" }),
-          h("dd", {}, link(`/passenger/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
+          h("dd", {}, tagLink(`/passenger/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
           h("dt", { text: "Tipo" }),
           h("dd", { text: labelOf(CLAIM_TYPE, claim.type) }),
           h("dt", { text: "Presentado" }),
