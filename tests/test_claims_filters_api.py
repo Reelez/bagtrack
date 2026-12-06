@@ -7,9 +7,9 @@ URL = "/api/v1/claims"
 
 
 @pytest.fixture
-def claims(make_user, make_claim):
-    ana = make_user("passenger")
-    luis = make_user("passenger")
+def claims(make_ticket, make_claim):
+    ana = make_ticket()
+    luis = make_ticket()
     return {
         "ana": ana,
         "luis": luis,
@@ -84,15 +84,6 @@ def test_staff_without_filters_sees_all_claims(
     staff = make_user(role)
     response = client.get(URL, headers=auth_headers(staff))
     assert len(_ids(response)) == 4
-
-
-def test_passenger_filters_stay_within_own_claims(
-    client: TestClient, auth_headers, claims
-) -> None:
-    response = client.get(
-        URL, params={"type": "retrasada"}, headers=auth_headers(claims["ana"])
-    )
-    assert _ids(response) == {claims["open_delayed"].id}
 
 
 @pytest.mark.parametrize(

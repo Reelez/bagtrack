@@ -32,10 +32,13 @@ def _secret() -> str:
     return secret
 
 
+STAFF_TOKEN_TYPE = "staff"  # noqa: S105  # nosec B105 - type label, not a secret
+
+
 def create_access_token(
     subject: int | str, role: str, expires_minutes: int | None = None
 ) -> str:
-    """Create a signed JWT with `sub`, `role`, `iat` and `exp` claims."""
+    """Create a staff JWT with `sub`, `role`, `typ`, `iat` and `exp` claims."""
     settings = get_settings()
     now = datetime.now(UTC)
     minutes = (
@@ -44,6 +47,7 @@ def create_access_token(
     claims = {
         "sub": str(subject),
         "role": role,
+        "typ": STAFF_TOKEN_TYPE,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=minutes)).timestamp()),
     }
@@ -51,7 +55,11 @@ def create_access_token(
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Decode and validate a JWT; raise `InvalidTokenError` on any problem."""
+    """Decode and validate a staff JWT; raise `InvalidTokenError` on any problem.
+
+    The `typ` claim must be `staff`: tokens of another type, or issued before
+    ADR-0009 (no `typ`), are rejected (ADR-0009).
+    """
     settings = get_settings()
     try:
         claims = jwt.decode(
@@ -62,6 +70,8 @@ def decode_access_token(token: str) -> dict[str, Any]:
         )
     except JWTError as exc:
         raise InvalidTokenError(str(exc)) from exc
+    if claims.get("typ") != STAFF_TOKEN_TYPE:
+        raise InvalidTokenError("not a staff token")
     if "role" not in claims:
         raise InvalidTokenError("missing role claim")
     return claims

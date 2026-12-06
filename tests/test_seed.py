@@ -8,7 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import seed
-from app.models import Bag, BagEvent, Claim, Flight, Notification, User
+from app.core.tickets import hash_cedula
+from app.models import Bag, BagEvent, Claim, Flight, Notification, Ticket, User
 from app.models.enums import BagStatus, ClaimStatus, UserRole
 from app.services import bag_state, claim_state, dashboard_service
 
@@ -22,7 +23,7 @@ def _count(db: Session, model) -> int:
 def _counts(db: Session) -> dict[str, int]:
     return {
         model.__name__: _count(db, model)
-        for model in (User, Flight, Bag, BagEvent, Claim, Notification)
+        for model in (User, Flight, Ticket, Bag, BagEvent, Claim, Notification)
     }
 
 
@@ -31,7 +32,7 @@ def seeded(db: Session) -> seed.SeedReport:
     return seed.run(db, now=NOW)
 
 
-def test_seed_creates_users_of_all_three_roles(db: Session, seeded) -> None:
+def test_seed_creates_staff_users_of_both_roles(db: Session, seeded) -> None:
     roles = set(db.scalars(select(User.role)))
     assert roles == {role.value for role in UserRole}
     assert _count(db, User) == len(seed.USERS) == seeded.users
@@ -45,6 +46,7 @@ def test_seed_stores_passwords_hashed(db: Session, seeded) -> None:
 
 def test_seed_loads_flights_bags_events_and_claims(db: Session, seeded) -> None:
     assert _count(db, Flight) == len(seed.FLIGHTS)
+    assert _count(db, Ticket) == len(seed.TICKETS) == seeded.tickets
     assert _count(db, Bag) == len(seed.BAGS) == seeded.bags
     assert _count(db, BagEvent) == seeded.events
     assert _count(db, Claim) == seeded.claims
@@ -90,18 +92,20 @@ def test_seed_bag_histories_follow_br_03_and_match_current_status(
 
 def test_seed_claims_are_consistent(db: Session, seeded) -> None:
     for claim in db.scalars(select(Claim)):
-        assert claim.claimant_id == claim.bag.owner_id
+        assert claim.ticket_id == claim.bag.ticket_id
         closed = claim_state.requires_comment(claim.status)
         assert (claim.resolved_at is not None) == closed
         if closed:
             assert claim.resolution_note
 
 
-def test_seed_notifications_are_delivered_and_one_per_change(
+def test_seed_notifications_are_delivered_only_to_tickets_with_email_and_one_per_change(
     db: Session, seeded
 ) -> None:
     notifications = list(db.scalars(select(Notification)))
-    assert all(n.sent_at is not None for n in notifications)
+    assert all((n.sent_at is not None) == bool(n.ticket.email) for n in notifications)
+    assert any(n.sent_at is None for n in notifications)
+    assert any(n.sent_at is not None for n in notifications)
     bag_changes = _count(db, BagEvent) - _count(db, Bag)  # registration is silent
     claim_changes = sum(
         1 + len(spec.claim.steps) for spec in seed.BAGS if spec.claim is not None
@@ -123,7 +127,7 @@ def test_seed_includes_overdue_claims_visible_in_dashboard(db: Session, seeded) 
 
 @pytest.mark.parametrize(
     ("key", "role"),
-    [("ana", "passenger"), ("agent1", "agent"), ("supervisor", "supervisor")],
+    [("agent1", "agent"), ("agent2", "agent"), ("supervisor", "supervisor")],
 )
 def test_seeded_users_can_log_in(
     client: TestClient, seeded, key: str, role: str
@@ -152,19 +156,50 @@ def test_seeded_supervisor_reads_the_dashboard(client: TestClient, db: Session) 
     assert response.json()["overdue_claims"]["count"] == 2
 
 
-def test_seeded_passenger_sees_only_own_data(client: TestClient, seeded) -> None:
+def test_seed_ticket_codes_and_cedulas_are_valid_and_unique() -> None:
+    from app.core.tickets import normalize_cedula, normalize_ticket_code
+
+    codes = [spec.code for spec in seed.TICKETS]
+    assert len(set(codes)) == len(codes)
+    for spec in seed.TICKETS:
+        assert normalize_ticket_code(spec.code) == spec.code
+        assert normalize_cedula(spec.cedula)
+
+
+def test_seeded_tickets_store_only_the_hmac_of_the_cedula(db: Session, seeded) -> None:
+    for spec in seed.TICKETS:
+        ticket = db.scalar(select(Ticket).where(Ticket.ticket_code == spec.code))
+        assert ticket is not None
+        assert ticket.cedula_hash == hash_cedula(spec.cedula)
+        assert spec.cedula not in ticket.cedula_hash
+        assert ticket.flight.number == spec.flight
+        assert ticket.email == spec.email
+
+
+def test_seeded_bags_belong_to_the_tickets_of_their_owner(
+    client: TestClient, seeded
+) -> None:
     token = client.post(
         "/api/v1/auth/login",
-        json={"email": "ana@example.com", "password": seed.DEMO_PASSWORD},
+        json={"email": "agent1@example.com", "password": seed.DEMO_PASSWORD},
     ).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    bags = client.get("/api/v1/bags", headers=headers).json()
-    notifications = client.get("/api/v1/notifications", headers=headers).json()
-
-    expected = {s.tag_code for s in seed.BAGS if s.owner == "ana"}
-    assert {b["tag_code"] for b in bags} == expected
-    assert notifications
+    for spec in seed.TICKETS:
+        bags = client.get(
+            "/api/v1/bags", params={"ticket_code": spec.code}, headers=headers
+        ).json()
+        expected = {
+            b.tag_code
+            for b in seed.BAGS
+            if (b.owner, b.flight) == (spec.owner, spec.flight)
+        }
+        assert {b["tag_code"] for b in bags} == expected
+        assert all(b["flight"]["number"] == spec.flight for b in bags)
+    outbox = client.get(
+        "/api/v1/notifications", params={"ticket_code": "K7ANA2"}, headers=headers
+    ).json()
+    assert outbox
 
 
 def test_reset_recreates_seed_bags_without_duplicates(db: Session, seeded) -> None:
@@ -179,10 +214,9 @@ def test_reset_recreates_seed_bags_without_duplicates(db: Session, seeded) -> No
 
 
 def test_reset_keeps_data_that_is_not_part_of_the_seed(
-    db: Session, seeded, make_user, make_bag
+    db: Session, seeded, make_ticket, make_bag
 ) -> None:
-    other = make_user("passenger", email="other@example.org")
-    mine = make_bag(other, tag_code="BT-777777")
+    mine = make_bag(make_ticket(), tag_code="BT-777777")
 
     seed.run(db, reset=True, now=NOW)
 

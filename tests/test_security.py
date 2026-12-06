@@ -34,17 +34,18 @@ def test_token_roundtrip_has_expected_claims() -> None:
     claims = decode_access_token(token)
     assert claims["sub"] == "42"
     assert claims["role"] == "agent"
+    assert claims["typ"] == "staff"
     assert claims["exp"] > claims["iat"]
 
 
 def test_expired_token_is_rejected() -> None:
-    token = create_access_token(1, "passenger", expires_minutes=-1)
+    token = create_access_token(1, "agent", expires_minutes=-1)
     with pytest.raises(InvalidTokenError):
         decode_access_token(token)
 
 
 def test_tampered_token_is_rejected() -> None:
-    token = create_access_token(1, "passenger")
+    token = create_access_token(1, "agent")
     with pytest.raises(InvalidTokenError):
         decode_access_token(token[:-2] + "xx")
 
@@ -55,6 +56,7 @@ def test_token_signed_with_other_secret_is_rejected() -> None:
         {
             "sub": "1",
             "role": "supervisor",
+            "typ": "staff",
             "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
         },
         "another-secret",
@@ -69,6 +71,7 @@ def test_token_without_role_is_rejected() -> None:
     token = jwt.encode(
         {
             "sub": "1",
+            "typ": "staff",
             "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
         },
         settings.jwt_secret,
@@ -78,7 +81,22 @@ def test_token_without_role_is_rejected() -> None:
         decode_access_token(token)
 
 
+@pytest.mark.parametrize("typ", [None, "ticket", "STAFF", ""])
+def test_token_without_staff_typ_is_rejected(typ: str | None) -> None:
+    settings = get_settings()
+    claims = {
+        "sub": "1",
+        "role": "agent",
+        "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
+    }
+    if typ is not None:
+        claims["typ"] = typ
+    token = jwt.encode(claims, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    with pytest.raises(InvalidTokenError, match="not a staff token"):
+        decode_access_token(token)
+
+
 def test_missing_secret_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "jwt_secret", "")
     with pytest.raises(RuntimeError):
-        create_access_token(1, "passenger")
+        create_access_token(1, "agent")

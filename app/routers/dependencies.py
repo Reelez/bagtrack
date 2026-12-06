@@ -1,4 +1,8 @@
-"""Authentication and role-based authorization dependencies (ADR-0002)."""
+"""Staff authentication and role-based authorization dependencies (ADR-0002).
+
+Only staff tokens (`typ = "staff"`) are accepted here; any other token type is a
+401 (ADR-0009).
+"""
 
 from collections.abc import Callable
 
@@ -20,7 +24,7 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    """Resolve the authenticated user or raise 401."""
+    """Resolve the authenticated staff user or raise 401."""
     if credentials is None:
         raise AuthenticationError("Not authenticated")
     try:
@@ -47,5 +51,4 @@ def require_roles(*roles: UserRole) -> Callable[..., User]:
 
 
 require_staff = require_roles(UserRole.AGENT, UserRole.SUPERVISOR)
-require_passenger = require_roles(UserRole.PASSENGER)
 require_supervisor = require_roles(UserRole.SUPERVISOR)

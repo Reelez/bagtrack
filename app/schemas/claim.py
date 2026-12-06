@@ -23,7 +23,8 @@ class ClaimOut(BaseModel):
     id: int
     bag_id: int
     bag_tag_code: str
-    claimant_id: int
+    ticket_code: str
+    passenger_name: str
     type: str
     description: str
     status: str
