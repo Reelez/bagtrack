@@ -32,3 +32,8 @@ Thumbs.db
 # Local databases
 *.db
 *.sqlite3
+
+# Local agent skill installs (symlink points to a machine-specific path)
+.agents/
+.claude/skills/interface-design/
+skills-lock.json

@@ -16,6 +16,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los enlaces de las tablas y de las notificaciones tienen un objetivo táctil mínimo de 24 por 24 píxeles CSS (hallazgo de QA del issue #67).
 
 ### Fixed
+- El portal público ya no expone la URL del portal de administración: se elimina el enlace de la portada y el rechazo de una cuenta de personal en `/login` usa un mensaje neutro sin enlace; los archivos locales de skills quedan en `.gitignore` (#74).
 
 - Hallazgos de la pasada de QA en navegador (issue #67): `Cache-Control: no-store` en las páginas y en `/api/v1/*` con revalidación de sesión en `pageshow` (B1); textos de notificaciones con etiquetas legibles en español en lugar de valores internos (C1); el panel del supervisor oculta el botón Actualizar cuando la API responde 403 (C3).
 

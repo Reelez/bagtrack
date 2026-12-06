@@ -237,3 +237,10 @@ Aviso de honestidad: la supervisión humana efectiva fue menor que la que sugier
 ### Mejoras futuras (issue #32)
 
 Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de código, documentadas en `docs/future-improvements.md`: pruebas de concurrencia en PostgreSQL (#57), limitación de intentos de inicio de sesión (#59) y marcado de notificaciones como leídas (#55). Quedan registradas sin priorizar las cabeceras de seguridad y CSP (#56) y el límite del panel (#58). Ninguna amplía el alcance del MVP.
+
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: que el portal público no exponga la URL del portal de administración y que los archivos locales del skill no entren al repositorio (issue #74).
+- Prompt/instrucción (resumen): el director pidió eliminar el enlace directo al portal de administración de lo que ve el público, ignorar los archivos del skill instalado y abrir el PR a `main`.
+- Resultado: se quitó el enlace de la portada, el rechazo de una cuenta de personal en `/login` usa un mensaje neutro sin enlace, se añadió una prueba que impide mencionar la administración en las páginas públicas y se actualizaron `.gitignore`, README, ADR-0008 y `ux-flows.md`. 572 pruebas, cobertura 99,67 %.
+- Revisión humana: el director dio la instrucción en el chat el 2026-12-06; la ejecución la hizo el orquestador. Limitación: ocultar la URL es discreción del punto de entrada y no un control de acceso; la API sigue validando el rol en cada endpoint y la ruta `/admin/login` sigue existiendo para quien la conozca.
+- Aprendizaje: la URL también se filtraba por el enlace del mensaje de rechazo del login público, no solo por la portada; conviene buscar todas las rutas del otro portal en los textos visibles.
