@@ -30,7 +30,7 @@ from app.schemas.tracking import (
     TrackedEventOut,
 )
 from app.services import bag_service, claim_service
-from app.services.lookup_limiter import LookupLimiter
+from app.services.lookup_limiter import LookupBlocked, LookupLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -56,21 +56,25 @@ def lookup(
     db: Session, limiter: LookupLimiter, client_ip: str, data: LookupRequest
 ) -> LookupOut:
     """Verify ticket code and ID document and issue a ticket token (BR-11, BR-12)."""
-    retry_after = limiter.retry_after(client_ip, data.ticket_code)
-    if retry_after is not None:
+    # Check and count in one atomic step: a failure slot is reserved before the ID
+    # document is verified, so concurrent requests cannot all slip past the limit.
+    try:
+        reservation = limiter.acquire(client_ip, data.ticket_code)
+    except LookupBlocked as blocked:
         logger.warning(
             "Lookup refused (locked) ip=%s ticket=%s",
             client_ip,
             mask_ticket_code(data.ticket_code),
         )
-        raise RateLimitedError(_lockout_message(retry_after), retry_after)
+        raise RateLimitedError(
+            _lockout_message(blocked.retry_after), blocked.retry_after
+        ) from None
 
     ticket = ticket_repository.get_by_code(db, data.ticket_code)
     stored_hash = ticket.cedula_hash if ticket is not None else _DUMMY_HASH
     # Always hash and always compare, whether or not the ticket exists.
     matches = hmac.compare_digest(hash_cedula(data.cedula), stored_hash)
     if ticket is None or not matches:
-        limiter.record_failure(client_ip, data.ticket_code)
         logger.warning(
             "Lookup failed ip=%s ticket=%s",
             client_ip,
@@ -78,7 +82,7 @@ def lookup(
         )
         raise NotFoundError(LOOKUP_NOT_FOUND)
 
-    limiter.reset_ticket(data.ticket_code)
+    limiter.release_success(reservation)
     settings = get_settings()
     return LookupOut(
         access_token=create_ticket_token(ticket.id),

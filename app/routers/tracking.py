@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import DomainError
 from app.models import Ticket
 from app.routers.dependencies import get_current_ticket
 from app.routers.responses import CONFLICT, NOT_FOUND, RATE_LIMITED, UNAUTHORIZED
@@ -22,7 +23,7 @@ from app.schemas.tracking import (
     TrackedClaimOut,
 )
 from app.services import tracking_service
-from app.services.lookup_limiter import LookupLimiter, get_lookup_limiter
+from app.services.lookup_limiter import LookupLimiter, client_key, get_lookup_limiter
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
@@ -30,7 +31,11 @@ router = APIRouter(prefix="/tracking", tags=["tracking"])
 @router.post(
     "/lookup",
     response_model=LookupOut,
-    responses={**NOT_FOUND, **RATE_LIMITED},
+    responses={
+        **NOT_FOUND,
+        **RATE_LIMITED,
+        400: {"description": "Request without a client address"},
+    },
 )
 def lookup(
     data: LookupRequest,
@@ -41,10 +46,13 @@ def lookup(
     """Check ticket code and ID document and return a ticket token with the bags.
 
     Public. An unknown code and a wrong document get the same 404; repeated failures
-    lock the IP or the code (429 with `Retry-After`).
+    lock the client or the code (429 with `Retry-After`). Clients are counted by IPv4
+    address or IPv6 /64 prefix; a request with no client address is refused (400)
+    rather than sharing a bucket with every other such request.
     """
-    client_ip = request.client.host if request.client else "unknown"
-    return tracking_service.lookup(db, limiter, client_ip, data)
+    if request.client is None:
+        raise DomainError("No se pudo identificar el origen de la solicitud.")
+    return tracking_service.lookup(db, limiter, client_key(request.client.host), data)
 
 
 @router.get("/ticket", response_model=TicketSummaryOut, responses={**UNAUTHORIZED})

@@ -33,9 +33,9 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 | 403 | Usuario del personal cuyo rol no permite el endpoint (por ejemplo `agent` en `GET /dashboard`, BR-10). | `{"detail": "..."}` |
 | 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o cédula incorrecta, con un cuerpo único (BR-11). | `{"detail": "..."}` |
 | 409 | Conflicto de estado o de unicidad: transición inválida (BR-03, BR-07), reclamo abierto duplicado (BR-06), `tag_code` repetido (BR-01). | `{"detail": "..."}` |
-| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup` el cuerpo omite `input` y `ctx` para no repetir la cédula. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
+| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup` y `POST /auth/login` el cuerpo omite `input` y `ctx` para no repetir la cédula ni la contraseña. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
 
-| 429 | Consulta bloqueada por exceso de intentos fallidos (BR-12). Cabecera `Retry-After` en segundos. | `{"detail": "..."}` |
+| 429 | Consulta bloqueada por exceso de intentos fallidos (BR-12), o limitador saturado de bloqueos vigentes (los códigos o clientes nuevos se rechazan hasta que venza el primero). Cabecera `Retry-After` en segundos. | `{"detail": "..."}` |
 
 Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de esquema, 404 (existencia y propiedad), 422 de regla de negocio, 409 (conflictos). En `POST /tracking/lookup`: 422 de esquema y de formato normalizado, 429 (bloqueo por IP o por código), 404 o 200.
 
@@ -178,9 +178,10 @@ Respuesta 200 (`LookupOut`):
 | 200 | Código y cédula corresponden al mismo ticket (BR-11, CA-11) |
 | 404 | Código inexistente o cédula incorrecta; cuerpo único `{"detail": "No encontramos una compra con ese código y esa cédula."}` (BR-11, CA-12) |
 | 422 | Campos ausentes o con formato inválido tras normalizar |
-| 429 | Bloqueo por exceso de intentos fallidos, por IP o por código; cabecera `Retry-After` (BR-12, CA-13) |
+| 400 | La solicitud no trae dirección de cliente (no ocurre detrás de uvicorn con TCP); no se cuenta ni comparte contador |
+| 429 | Bloqueo por exceso de intentos fallidos, por cliente o por código, o limitador saturado de bloqueos vigentes; cabecera `Retry-After` (BR-12, CA-13) |
 
-Limitación (BR-12, ADR-0009): cuentan solo las respuestas 404. Por defecto, 10 fallos por IP y 5 por código de compra normalizado (exista o no) en 15 minutos; al superarlos, 429 durante 15 minutos aunque los datos sean correctos. Un éxito reinicia el contador del código, no el de la IP. El HMAC de la cédula se calcula y se compara en tiempo constante también cuando el código no existe. Ni la cédula ni su hash se registran en logs ni se devuelven.
+Limitación (BR-12, ADR-0009): cuentan solo las respuestas 404. El cliente es la IPv4 o el prefijo /64 de la IPv6 (una IPv6 mapeada cuenta como su IPv4). El intento reserva su plaza de fallo antes de verificar la cédula, de modo que las peticiones simultáneas no superan el límite; un éxito la devuelve. Por defecto, 10 fallos por cliente y 5 por código de compra normalizado (exista o no) en 15 minutos; al superarlos, 429 durante 15 minutos aunque los datos sean correctos. Un éxito reinicia el contador del código, no el de la IP. El HMAC de la cédula se calcula y se compara en tiempo constante también cuando el código no existe. Ni la cédula ni su hash se registran en logs ni se devuelven.
 
 ### GET /tracking/ticket
 

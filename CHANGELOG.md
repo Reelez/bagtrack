@@ -9,6 +9,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.
 
+### Fixed (issue #93)
+
+- Revisión del código de la consulta pública (#83): el limitador comprueba y cuenta en un solo paso atómico (reserva una plaza de fallo antes de verificar la cédula y la devuelve en un éxito), de modo que una ráfaga simultánea ya no supera el límite; al llegar al tope de claves nunca se descarta un bloqueo vigente y, si todas las entradas están bloqueadas, los códigos o clientes nuevos reciben 429; los clientes IPv6 se cuentan por prefijo /64 (IPv6 mapeada como su IPv4); una petición sin dirección de cliente se rechaza con 400; los fallos de envío de correo ya no registran la dirección del destinatario; el 422 de `POST /auth/login` no repite la contraseña. ADR-0009 y `docs/specs/api.md` actualizados.
+
 ### Added (issue #84)
 
 - Seed `python -m app.seed` para el modelo de consulta por ticket (ADR-0009): 3 usuarios del personal, 6 vuelos, 10 tickets de demostración con códigos fijos y cédulas ficticias guardadas solo como HMAC con `ID_HASH_KEY` (6 con correo y 4 sin él), 11 maletas en los seis estados con rutas de eventos con ubicación, 6 reclamos en los cuatro estados (dos con más de 48 horas) y 32 notificaciones. Imprime los tickets de demostración; vuelve a calcular el hash de un ticket de demostración cuando cambia `ID_HASH_KEY`; sigue siendo idempotente y admite `--reset`. La tabla de tickets de demostración, marcados como datos públicos y ficticios, está en el README.

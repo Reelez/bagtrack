@@ -55,19 +55,21 @@ def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
     )
 
 
-_LOOKUP_PATH = f"{API_PREFIX}/tracking/lookup"
+# Routes whose 422 body must not repeat what the client typed (ID document, password).
+_SENSITIVE_INPUT_PATHS = (f"{API_PREFIX}/tracking/lookup", f"{API_PREFIX}/auth/login")
 
 
 async def _handle_validation_error(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """FastAPI's 422 body; the lookup never echoes what the client typed.
+    """FastAPI's 422 body; credential routes never echo what the client typed.
 
     The standard body repeats the offending input, which on the public lookup is the
-    ID document, so `input` and `ctx` are removed there (ADR-0009).
+    ID document and on the staff login the password, so `input` and `ctx` are removed
+    there (ADR-0009).
     """
     errors = jsonable_encoder(exc.errors())
-    if request.url.path == _LOOKUP_PATH:
+    if request.url.path in _SENSITIVE_INPUT_PATHS:
         errors = [
             {key: value for key, value in error.items() if key not in ("input", "ctx")}
             for error in errors
