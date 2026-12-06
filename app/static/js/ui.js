@@ -259,11 +259,22 @@ export function attachCounter(input, counterNode, max) {
 
 // ---- Tables and pagination ----
 
-/** columns: [{header, cell(row) -> Node|string}] */
-export function renderTable(caption, columns, rows) {
-  const head = h("tr", {}, columns.map((col) => h("th", { scope: "col", text: col.header })));
+/**
+ * columns: [{header, numeric?, cell(row) -> Node|string}]. `numeric` right-aligns the column.
+ * rowClass(row) may return a class name for the row (for example to flag overdue rows).
+ */
+export function renderTable(caption, columns, rows, rowClass = null) {
+  const head = h(
+    "tr",
+    {},
+    columns.map((col) => h("th", { scope: "col", class: col.numeric ? "num" : null, text: col.header })),
+  );
   const body = rows.map((row) =>
-    h("tr", {}, columns.map((col) => h("td", {}, col.cell(row)))),
+    h(
+      "tr",
+      { class: rowClass ? rowClass(row) : null },
+      columns.map((col) => h("td", { class: col.numeric ? "num" : null }, col.cell(row))),
+    ),
   );
   return h(
     "div",

@@ -31,7 +31,7 @@ if (user) {
         h("span", { class: "muted", text: formatDateTime(item.created_at) }),
       ),
       h("p", { class: "preserve", text: item.body }),
-      links.length ? h("p", {}, links.flatMap((anchor, index) => (index ? [" ", anchor] : [anchor]))) : null,
+      links.length ? h("p", { class: "notification-links" }, links) : null,
     );
   }
 

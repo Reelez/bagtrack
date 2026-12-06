@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from "../api.js";
-import { BAG_STATUS, CLAIM_TYPE, badge, labelOf } from "../labels.js";
+import { BAG_STATUS, CLAIM_TYPE, badge, labelOf, tagCode } from "../labels.js";
 import { startPage } from "../layout.js";
 import { claimTypesForBag } from "../rules.js";
 import {
@@ -112,7 +112,9 @@ if (startPage(["passenger"])) {
       const summary = h(
         "p",
         {},
-        `Maleta: ${bag.tag_code} `,
+        "Maleta: ",
+        tagCode(bag.tag_code),
+        " ",
         badge(BAG_STATUS, bag.status),
       );
       if (types.length === 0) {

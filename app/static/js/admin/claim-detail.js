@@ -1,5 +1,5 @@
 import { apiGet, apiPatch } from "../api.js";
-import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, overdueBadge } from "../labels.js";
+import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, overdueBadge, tagLink } from "../labels.js";
 import { startPage } from "../layout.js";
 import { commentRequiredFor, nextClaimStatuses } from "../rules.js";
 import {
@@ -11,7 +11,6 @@ import {
   focusFirstInvalid,
   getIdParam,
   h,
-  link,
   setFieldError,
   setSubmitting,
   showMessage,
@@ -123,7 +122,7 @@ if (startPage(["agent", "supervisor"])) {
           "dl",
           { class: "detail-list" },
           h("dt", { text: "Maleta" }),
-          h("dd", {}, link(`/admin/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
+          h("dd", {}, tagLink(`/admin/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
           h("dt", { text: "Tipo" }),
           h("dd", { text: labelOf(CLAIM_TYPE, claim.type) }),
           h("dt", { text: "Presentado" }),

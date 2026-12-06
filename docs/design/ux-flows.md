@@ -489,7 +489,45 @@ Formato de fechas: se convierten desde ISO 8601 UTC a la zona horaria local del 
 
 - Una columna con ancho máximo de 960 px; en pantallas menores de 640 px, las tablas se envuelven en `<div class="table-wrap">` con `overflow-x: auto`.
 - Fuente del sistema (`system-ui, sans-serif`), tamaño base 16 px, interlineado 1,5. Sin fuentes externas ni imágenes obligatorias.
-- Sin animaciones; se respeta `prefers-reduced-motion` por omisión al no usarlas.
+- Solo transiciones breves de color y de escala en botones y un indicador de carga giratorio; todo se desactiva con `prefers-reduced-motion: reduce` (ver 9.6).
+
+### 9.6 Diseño visual
+
+Resultado del proceso de la skill `interface-design` (issue #72). Es solo presentación: no cambia la API, las rutas ni el comportamiento.
+
+**Intención.** El pasajero es una persona preocupada, con el teléfono en la mano, que quiere saber dónde está su maleta y presentar un reclamo; la interfaz debe sentirse clara, cercana y tranquila. El agente trabaja en el mostrador con tareas repetidas; necesita tablas densas y rápidas de leer. El supervisor necesita ver de un vistazo cuántos reclamos están atrasados. Dominio explorado: carrusel de equipaje, etiqueta de maleta, plataforma, pista, manifiesto, ruta del vuelo, código IATA. Mundo de color: asfalto, pintura de pista ámbar, papel crema de la etiqueta, azul cielo, verde azulado de señalización, rojo de señal.
+
+**Elemento distintivo.** La etiqueta de equipaje en papel: la marca lleva su orificio, cada código `BT-000000` se muestra como una ficha de papel con borde perforado (`.tag-code`), el historial se dibuja como una línea de ruta con una parada por cambio de estado y la portada muestra una etiqueta decorativa.
+
+**Sistema de tokens.** Una sola hoja (`styles.css`) y una capa de tema (`admin.css`) con los mismos nombres y distintos valores. Nombres del dominio: `--apron` (fondo), `--paper` (tarjeta), `--paper-sunk` (cabecera de tabla), `--field` (entrada), `--ink`, `--ink-soft`, `--ink-faint` (tres niveles de texto), `--seam` y `--control-edge` (divisores y bordes de control), `--route` (color de acción), `--signal` (atrasado o error), `--cleared` (éxito), `--tag-paper` y `--tag-ink` (etiqueta), `--tarmac` y `--runway` (cabecera y acento del portal de administración). Base de 4 px, radios de 6, 8 y 12 px, profundidad por sombras suaves de un anillo más dos capas, escala tipográfica de razón 1,25 con tamaño de cuerpo de 16 px en el portal público y 15 px en el de administración.
+
+| Portal | Identidad |
+|---|---|
+| Público | Claro y cercano: fondo `#F3F6FA`, tarjetas blancas de 12 px de radio, acción azul `#1D4ED8`, cabecera blanca con subrayado azul en la página actual, portada con presentación y tres pasos. |
+| Administración | Denso y operativo: fondo `#EDF1F5`, cabecera de asfalto `#0F172A` con filete ámbar `#FBBF24`, acción verde azulado `#0F766E`, tarjetas de 8 px de radio, celdas más compactas y ancho de 72 rem. |
+
+**Jerarquía.** En el panel del supervisor el punto focal es el panel de reclamos atrasados: cifra grande en rojo, franja de aviso sobre el panel y las filas debajo; las cifras secundarias y las distribuciones por estado bajan de nivel. En las listas, las filas atrasadas se marcan con borde rojo y fondo suave además del texto "Sí (!)". En los detalles, el estado actual acompaña al código de la maleta.
+
+**Estados.** Carga con indicador, vacío con borde discontinuo, error, sin permiso y no encontrado con borde rojo, campo inválido con borde y fondo de error, mensajes de éxito y error con franja lateral.
+
+**Contraste medido** (fórmula WCAG 2.1, relación mínima 4,5:1 para texto y 3:1 para componentes):
+
+| Par | Relación |
+|---|---|
+| Texto `#0F1A2B` sobre fondo público `#F3F6FA` | 16,11 |
+| Texto secundario `#364559` / terciario `#526176` sobre `#F3F6FA` | 9,00 / 5,82 |
+| Enlace `#1D4ED8` sobre `#F3F6FA` | 6,18 |
+| Botón blanco sobre `#1D4ED8` / sobre `#0F766E` | 6,70 / 5,47 |
+| Enlace `#0F766E` sobre fondo de administración `#EDF1F5` | 4,82 |
+| Borde de control `#627086` sobre `#F7F9FC` / `#F3F6FA` | 4,76 / 4,63 |
+| Enlace de cabecera `#CBD5E1` sobre asfalto `#0F172A` | 12,02 |
+| Insignia de rol `#111827` sobre `#FBBF24` | 10,63 |
+| Contador blanco sobre `#B91C1C` | 6,47 |
+| Insignias: neutral / info / advertencia / éxito / hecho / peligro | 11,89 / 8,49 / 8,15 / 8,57 / 9,27 / 8,20 |
+| Etiqueta `#3A2E0B` sobre papel `#FBF3DC` | 12,03 |
+| Aviso "No leída" blanco sobre `#1D4ED8` / `#0F766E` | 6,70 / 5,47 |
+
+Foco visible de 3 px en todos los controles (ámbar sobre la cabecera oscura), objetivos de al menos 24 por 24 px (44 px en botones y navegación), sin desbordamiento horizontal de la página a 390 px (las tablas conservan `.table-wrap`) y sin emojis ni recursos externos.
 
 ## 10. Brechas detectadas en la API (`api.md`)
 

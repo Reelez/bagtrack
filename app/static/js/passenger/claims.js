@@ -1,5 +1,5 @@
 import { apiGet, buildQuery } from "../api.js";
-import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDate, labelOf } from "../labels.js";
+import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDate, labelOf, tagCode } from "../labels.js";
 import { startPage } from "../layout.js";
 import { createPager, createStates, fillSelect, link, renderTable } from "../ui.js";
 
@@ -34,7 +34,7 @@ if (startPage(["passenger"])) {
           "Mis reclamos",
           [
             { header: "N°", cell: (claim) => link(`/passenger/claims/view?id=${claim.id}`, String(claim.id)) },
-            { header: "Maleta", cell: (claim) => claim.bag_tag_code },
+            { header: "Maleta", cell: (claim) => tagCode(claim.bag_tag_code) },
             { header: "Tipo", cell: (claim) => labelOf(CLAIM_TYPE, claim.type) },
             { header: "Estado", cell: (claim) => badge(CLAIM_STATUS, claim.status) },
             { header: "Presentado", cell: (claim) => formatDate(claim.created_at) },

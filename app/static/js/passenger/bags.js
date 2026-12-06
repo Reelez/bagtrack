@@ -1,7 +1,7 @@
 import { apiGet, buildQuery } from "../api.js";
-import { BAG_STATUS, badge, flightText } from "../labels.js";
+import { BAG_STATUS, badge, flightText, tagLink } from "../labels.js";
 import { startPage } from "../layout.js";
-import { createPager, createStates, fillSelect, link, renderTable } from "../ui.js";
+import { createPager, createStates, fillSelect, renderTable } from "../ui.js";
 
 const LIMIT = 50;
 
@@ -29,7 +29,7 @@ if (startPage(["passenger"])) {
         renderTable(
           "Mis maletas",
           [
-            { header: "Etiqueta", cell: (bag) => link(`/passenger/bags/view?id=${bag.id}`, bag.tag_code) },
+            { header: "Etiqueta", cell: (bag) => tagLink(`/passenger/bags/view?id=${bag.id}`, bag.tag_code) },
             { header: "Vuelo", cell: (bag) => flightText(bag.flight) },
             { header: "Descripción", cell: (bag) => bag.description },
             { header: "Estado", cell: (bag) => badge(BAG_STATUS, bag.status) },

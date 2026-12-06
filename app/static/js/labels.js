@@ -33,6 +33,27 @@ export function badge(map, value) {
   return h("span", { class: `badge ${entry.cssClass}`.trim(), text: entry.label });
 }
 
+/** Luggage tag chip: the product's signature for bag tag codes (BT-000000). */
+export function tagCode(code) {
+  return h("span", { class: "tag-code", text: String(code) });
+}
+
+/** Luggage tag chip that links to the bag detail. */
+export function tagLink(href, code) {
+  return h("a", { class: "tag-code", href: href, text: String(code) });
+}
+
+/** One stop of a bag's history: date, status badge, place and optional note. */
+export function historyItem(event) {
+  return h(
+    "li",
+    { class: "history-item" },
+    h("p", { class: "history-date", text: formatDateTime(event.created_at) }),
+    h("p", { class: "history-line" }, badge(BAG_STATUS, event.status), h("span", { class: "history-place", text: event.location })),
+    event.note ? h("p", { class: "history-note", text: event.note }) : null,
+  );
+}
+
 export function overdueBadge() {
   return h("span", { class: "badge badge-danger", text: "Atrasado (!)" });
 }

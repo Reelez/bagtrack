@@ -154,6 +154,13 @@ Registro de interacciones relevantes con agentes de IA. Una entrada por interacc
 - Revisión humana: el director pidió la división el 2026-12-06 y eligió la opción 1 (dos puntos de entrada en la misma aplicación) en el chat. La revisión visual, la de teclado y las pruebas del flujo completo en un navegador real quedan pendientes: el agente no tiene navegador y solo verificó con pruebas automáticas, `curl` sobre una instancia local con SQLite y `node --check`.
 - Aprendizaje: la separación por portal en el navegador no es un control de seguridad; quedó dicho en el ADR y en el README para no sobrestimarla. Escribir archivos con Python en Windows convierte los finales de línea, así que se editaron en modo binario para conservar CRLF y LF.
 
+## 2026-12-06 · Fase 8 · agente: frontend-dev
+- Objetivo: mejorar la calidad visual de los portales público y de administración sin cambiar API, rutas ni comportamiento (issue #72).
+- Prompt/instrucción (resumen): el orquestador pidió aplicar la skill `interface-design` (brief de intención, exploración del dominio, elemento distintivo, jerarquía, tokens, estados) priorizando el portal de administración y el panel del supervisor, con contraste AA, foco visible, objetivos de 24 px y sin desbordamiento horizontal a 390 px.
+- Resultado: rama `feat/72-visual-polish` y PR hacia `develop`; `styles.css` y `admin.css` rehechos sobre un sistema único de tokens, ayudantes `tagCode`, `tagLink` y `historyItem` en `labels.js`, columnas numéricas y clase de fila en `renderTable`, panel de atrasados reorganizado en `dashboard.js` y página de inicio con presentación. Verificado en navegador a 1400 px y a 390 px (marco de 390 px) y con las pruebas del repositorio.
+- Revisión humana: el director instaló la skill `interface-design` y pidió las mejoras visuales el 2026-12-06; la revisión del PR queda pendiente.
+- Aprendizaje: la ventana del navegador de pruebas no cambió el ancho de la ventana gráfica, por lo que el ancho móvil se emuló con un iframe del mismo origen; los módulos JavaScript quedan en la caché del navegador y hay que forzar la recarga para ver cambios.
+
 ## Retrospectiva
 
 Cierre del proyecto al 2026-12-05, escrita por `docs-writer` con base en el repositorio y en GitHub. Pregunta guía del curso: ¿cómo utilizar IA con multiagentes para acelerar el ciclo completo de desarrollo de software sin sacrificar calidad?
