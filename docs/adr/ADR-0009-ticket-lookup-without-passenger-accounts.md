@@ -73,10 +73,12 @@ Normalización (misma función en el servidor y como ayuda en el cliente):
 
 - Contadores de fallos (404) en ventana de 15 minutos: por IP del cliente (10 fallos) y por código de compra normalizado (5 fallos), **exista o no el ticket**, para no revelar existencia. Al superar el límite, bloqueo de 15 minutos con 429 y `Retry-After`. Todos los valores son configurables (`LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET`, `LOOKUP_WINDOW_SECONDS`, `LOOKUP_LOCKOUT_SECONDS`).
 - El bloqueo se comprueba antes de verificar la cédula: durante el bloqueo, incluso los datos correctos reciben 429, de modo que no se puede seguir probando.
+- Comprobación y conteo atómicos: el limitador reserva una plaza de fallo en ambas claves bajo el mismo cerrojo antes de verificar la cédula (`acquire`). Si la cédula es correcta, la plaza se devuelve y se reinicia el contador del código (`release_success`); si es incorrecta o el código no existe, la reserva queda como el fallo registrado. Sin esto, una ráfaga de peticiones simultáneas pasaba la comprobación antes de que ninguna registrara su fallo y superaba el límite (40 hilos con límite 5).
+- Clave del cliente: la IPv4 tal cual; una IPv6 mapeada a IPv4 cuenta como su IPv4; cualquier otra IPv6 cuenta por su prefijo /64, porque un solo host controla un /64 completo y con la dirección completa podría rotarla para evitar el límite por cliente.
 - Un éxito reinicia el contador del código de compra, pero no el de la IP, para que quien posee un ticket válido no pueda usarlo para "limpiar" su IP entre intentos sobre otros tickets.
 - Los errores 422 de formato no cuentan como fallos: no consultan la base.
 - Comparación en tiempo constante: se calcula siempre el HMAC de la cédula recibida y se compara con `hmac.compare_digest`, contra el hash guardado o contra un valor ficticio si el ticket no existe.
-- Almacenamiento en memoria del proceso, con un reloj inyectable para pruebas, poda de entradas vencidas y un tope de claves.
+- Almacenamiento en memoria del proceso, con un reloj inyectable para pruebas, poda de entradas vencidas y un tope de claves (10 000). Al llegar al tope se descartan primero las entradas vencidas y luego las no bloqueadas más antiguas; un bloqueo vigente nunca se descarta. Si todas las entradas están bloqueadas, el limitador falla cerrado: los códigos o clientes nuevos reciben 429 con `Retry-After` hasta el primer vencimiento, sin tocar los bloqueos.
 - Registro: nunca se escribe la cédula ni su hash en logs ni en respuestas; los fallos se registran con la IP y el código de compra enmascarado (dos primeros caracteres).
 - Datos mínimos en las respuestas: no se devuelven la cédula, su hash, el correo completo ni los identificadores del personal (`created_by`).
 
@@ -111,13 +113,20 @@ Nueva variable obligatoria, validada al arrancar igual que `JWT_SECRET`: no vac�
 | Robo del token de consulta | Vida de 30 minutos, alcance limitado a un ticket, `sessionStorage`, escape de contenido dinámico | No hay revocación antes de expirar (igual que en ADR-0002). |
 | Confusión de tokens entre portales | `typ` obligatorio y verificado en cada dependencia; 401 cruzado | Ninguno conocido si ambas dependencias validan `typ`. |
 | Filtración de la base | Cédula solo como HMAC con clave fuera de la base | Si se filtran la base y `ID_HASH_KEY` juntas, las cédulas se recuperan por fuerza bruta en poco tiempo, porque su espacio es pequeño. |
-| Datos personales en logs | No se registran cédulas ni hashes; código enmascarado | Los logs de acceso del servidor web registran la URL, pero la cédula viaja en el cuerpo, no en la URL. |
+| Inundar el limitador para borrar un bloqueo | Los bloqueos vigentes nunca se descartan al llegar al tope de claves; se descartan primero las entradas vencidas y las no bloqueadas | Con todas las entradas bloqueadas (unas 5 000 IP o códigos bloqueados a la vez) los clientes nuevos reciben 429 hasta que venza el primer bloqueo: se prefiere negar el servicio a permitir intentos sin límite. |
+| Datos personales en logs | No se registran cédulas ni hashes; código enmascarado | Los logs de acceso del servidor web registran la URL, pero la cédula viaja en el cuerpo, no en la URL. Los fallos de envío de correo registran solo el id de la notificación y el tipo de excepción, nunca la dirección ni el traceback de `smtplib`. |
 
 ## Límites conocidos
 
 - El limitador vive en memoria de un solo proceso: se reinicia con el contenedor y no se comparte entre réplicas o trabajadores. Es válido para el despliegue actual (un contenedor, un proceso de uvicorn); con más réplicas habría que usar un almacén compartido (por ejemplo, Redis), fuera del stack del PRD.
-- La IP es `request.client.host`. Si se coloca un proxy inverso delante, todas las peticiones compartirían su IP y habría que configurar `--proxy-headers` con `forwarded-allow-ips` restringido al proxy.
+- El cliente se deriva de `request.client.host` (IPv4 o prefijo /64). Si se coloca un proxy inverso delante, todas las peticiones compartirían su IP y habría que configurar `--proxy-headers` con `forwarded-allow-ips` restringido al proxy.
 - La normalización que quita guiones puede hacer coincidir dos cédulas panameñas distintas (por ejemplo, `8-12-3456` y `8-123-456`). Solo importa si ambas personas conocen el mismo código de compra, por lo que se acepta.
 - No hay rotación de `ID_HASH_KEY`: cambiarla invalida todos los hashes, que solo se pueden regenerar volviendo a cargar los tickets.
 - Un ticket tiene un solo vuelo; las conexiones y los tickets de varios pasajeros quedan fuera de alcance.
 - Sin cuenta, el pasajero sin correo no tiene bandeja de notificaciones: ve el estado actual cada vez que consulta.
+
+## Riesgos aceptados
+
+- Una petición sin `request.client` (por ejemplo, un servidor ASGI sobre un socket Unix) se rechaza con 400 y no se cuenta: no hay una cubeta compartida "unknown" que un atacante pueda llenar para bloquear a todos esos clientes, ni una vía para eludir el límite. El despliegue actual usa TCP, donde el cliente siempre existe; si un proxy inverso o un socket Unix cambian eso, hay que configurar las cabeceras del proxy (ver límites conocidos).
+- Con el limitador saturado de bloqueos vigentes, los clientes legítimos nuevos reciben 429 hasta el primer vencimiento. Se acepta frente a la alternativa de descartar bloqueos activos; el tope se puede subir sin cambiar el diseño.
+- Bajo una inundación, el tope descarta contadores no bloqueados (en lotes del 1 % del tope), de modo que un atacante con miles de claves puede reiniciar el conteo parcial de otro código; un código ya bloqueado no se ve afectado.
