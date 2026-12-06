@@ -97,8 +97,14 @@ def deliver(db: Session, notification: Notification) -> bool:
         if not ticket.email:
             return False
         mailer.send_email(ticket.email, notification.subject, notification.body)
-    except Exception:  # SMTP, DNS, encoding or lookup errors must not reach the client
-        logger.exception("Failed to send notification %s by SMTP", notification.id)
+    except Exception as exc:  # SMTP, DNS, encoding or lookup errors stay server side
+        # Only the exception type: smtplib messages and tracebacks carry the recipient
+        # address, which must not reach the logs.
+        logger.error(
+            "Failed to send notification %s by SMTP (%s)",
+            notification.id,
+            type(exc).__name__,
+        )
         return False
     try:
         notification.sent_at = datetime.now(UTC)
