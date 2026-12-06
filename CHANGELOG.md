@@ -11,6 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Changed
 
+- Pulido visual de los portales público y de administración con la skill `interface-design` (issue #72): sistema único de tokens CSS con nombres del dominio (`apron`, `paper`, `route`, `signal`, `tag-*`), etiqueta de equipaje como elemento distintivo, historial como línea de ruta, panel de reclamos atrasados como punto focal del panel del supervisor, insignias de estado, tablas densas, formularios en tarjetas y estados de carga, vacío y error. Solo presentación: sin cambios de API, rutas ni comportamiento; contraste AA, foco visible y sin desbordamiento horizontal a 390 px.
 - Los módulos y páginas del personal pasan de `staff` y `supervisor` a `admin`; las URLs `/staff/*` y `/supervisor/dashboard` responden 308 hacia `/admin/*` conservando la cadena de consulta. `/` deja de redirigir a `/login` y muestra la presentación pública (con sesión redirige según el rol). Las notificaciones del personal viven en `/admin/notifications`.
 - Los enlaces de las tablas y de las notificaciones tienen un objetivo táctil mínimo de 24 por 24 píxeles CSS (hallazgo de QA del issue #67).
 
