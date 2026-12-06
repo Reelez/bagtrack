@@ -73,6 +73,7 @@ No se registran valores secretos. Los valores de PostgreSQL mostrados son los pr
 ### URLs
 
 - Aplicación y API: `http://localhost:8000` (`/health`, `/docs`, API en `/api/v1`).
+- Portal público: `http://localhost:8000/` (presentación), `/login` y `/register`. Portal de administración: `http://localhost:8000/admin` y `/admin/login` (ADR-0008). Las URLs anteriores `/staff/*` y `/supervisor/dashboard` redirigen con 308 a `/admin/*`. La prueba de humo usa solo la API y `/health`, de modo que no depende de estas rutas.
 - Correos simulados (MailHog): `http://localhost:8025` (API: `/api/v2/messages`).
 - PostgreSQL: `127.0.0.1:5432`, solo accesible desde el propio equipo.
 

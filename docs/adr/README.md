@@ -13,3 +13,4 @@ Las decisiones marcadas como "supuesto aprobado por delegación" fueron delegada
 | [ADR-0005](ADR-0005-server-served-frontend.md) | Frontend HTML y JavaScript simple servido por FastAPI | Aceptada |
 | [ADR-0006](ADR-0006-status-transitions.md) | Transiciones de estado de maleta y de reclamo | Aceptada (supuesto por delegación) |
 | [ADR-0007](ADR-0007-enum-storage-and-constraints.md) | Almacenamiento de enumeraciones y restricciones en base de datos | Aceptada (supuesto por delegación) |
+| [ADR-0008](ADR-0008-public-and-admin-portals.md) | Portal público y portal de administración dentro de la misma aplicación | Aceptada |
