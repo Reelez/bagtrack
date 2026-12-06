@@ -4,16 +4,23 @@ The data is for local demos and tests only. Every demo user shares the public
 `DEMO_PASSWORD` below; it is stored hashed (bcrypt) like any other password and
 must never be used outside a development or demo database.
 
-The loader is idempotent: users are matched by email, flights by number and bags
-by tag code. A bag that already exists is skipped together with its events,
-claims and notifications, so running the command twice creates nothing new. The
-whole run is one transaction. `--reset` first removes the seeded bags and their
-dependent rows, then loads them again with fresh timestamps.
+The demo tickets (ADR-0009) have fixed codes and fictitious ID documents that are
+PUBLIC data, printed by the command and listed in the README. The ID document is
+stored only as an HMAC-SHA256 keyed with `ID_HASH_KEY`, like any other ticket.
+
+The loader is idempotent: users are matched by email, flights by number, tickets
+by code and bags by tag code. A bag that already exists is skipped together with
+its events, claims and notifications, so running the command twice creates
+nothing new. A demo ticket whose stored hash no longer matches the configured
+`ID_HASH_KEY` is re-hashed in place. The whole run is one transaction. `--reset`
+first removes the seeded bags and their dependent rows, then loads them again
+with fresh timestamps.
 """
 
 import argparse
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -55,19 +62,28 @@ class FlightSpec:
     number: str  # the leading letters identify the airline
     origin: str
     destination: str
-    departure_days_ago: int
+    # Negative values place the departure in the future (check-in still open).
+    departure_hours_ago: int
 
 
 @dataclass(frozen=True)
 class TicketSpec:
-    """Minimal demo tickets; the full demo data set belongs to issue #84."""
+    """A demo ticket. Codes and ID documents are PUBLIC fictitious data."""
 
     code: str
-    owner: str  # key of the person, matches `BagSpec.owner`
     flight: str
     passenger_name: str
     cedula: str
     email: str | None = None
+    scenario: str = ""  # what a lookup shows; printed by the command and in the README
+
+
+@dataclass(frozen=True)
+class EventSpec:
+    status: BagStatus
+    hours_ago: float
+    location: str
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -88,11 +104,11 @@ class ClaimSpec:
 @dataclass(frozen=True)
 class BagSpec:
     tag_code: str
-    owner: str
-    flight: str
+    ticket: str  # ticket code, matches `TicketSpec.code`
     description: str
-    # (status, location) following BR-03, spaced 12 hours apart from 120 hours ago.
-    path: tuple[tuple[BagStatus, str], ...]
+    weight_kg: str | None
+    # Events from the oldest to the newest; the transitions follow BR-03.
+    route: tuple[EventSpec, ...]
     claim: ClaimSpec | None = None
 
 
@@ -101,6 +117,7 @@ class SeedReport:
     users: int = 0
     flights: int = 0
     tickets: int = 0
+    rehashed: int = 0
     bags: int = 0
     events: int = 0
     claims: int = 0
@@ -115,205 +132,298 @@ USERS = (
     UserSpec("agent2", "Alba Agente", UserRole.AGENT),
 )
 
-# One ticket per (person, flight): a ticket has a single flight (ADR-0009). Only
-# Ana and Luis have an email, so the other tickets exercise `sent_at = NULL`.
-TICKETS = (
-    TicketSpec(
-        "K7ANA2", "ana", "CM101", "Ana Pasajera", "8-100-0001", "ana@example.com"
-    ),
-    TicketSpec(
-        "K7ANA3", "ana", "DL505", "Ana Pasajera", "8-100-0001", "ana@example.com"
-    ),
-    TicketSpec(
-        "K7ANA4", "ana", "AV202", "Ana Pasajera", "8-100-0001", "ana@example.com"
-    ),
-    TicketSpec(
-        "L8LUS2", "luis", "AV202", "Luis Pasajero", "8-200-0002", "luis@example.com"
-    ),
-    TicketSpec(
-        "L8LUS3", "luis", "DL505", "Luis Pasajero", "8-200-0002", "luis@example.com"
-    ),
-    TicketSpec("L8LUS4", "luis", "CM101", "Luis Pasajero", "8-200-0002"),
-    TicketSpec("M9MAR2", "marta", "IB303", "Marta Pasajera", "PE-300-0003"),
-    TicketSpec("M9MAR3", "marta", "UA606", "Marta Pasajera", "PE-300-0003"),
-    TicketSpec("N2CAR2", "carlos", "AA404", "Carlos Pasajero", "E-400-0004"),
-    TicketSpec("N2CAR3", "carlos", "UA606", "Carlos Pasajero", "E-400-0004"),
+FLIGHTS = (
+    FlightSpec("CM101", "PTY", "MIA", -4),  # departs in four hours
+    FlightSpec("AV202", "BOG", "PTY", 110),
+    FlightSpec("IB303", "MAD", "PTY", 118),
+    FlightSpec("AA404", "MIA", "PTY", 100),
+    FlightSpec("DL505", "ATL", "PTY", 100),
+    FlightSpec("UA606", "IAH", "PTY", 90),
 )
 
-FLIGHTS = (
-    FlightSpec("CM101", "PTY", "MIA", 6),
-    FlightSpec("AV202", "BOG", "PTY", 5),
-    FlightSpec("IB303", "MAD", "PTY", 5),
-    FlightSpec("AA404", "MIA", "PTY", 4),
-    FlightSpec("DL505", "ATL", "PTY", 6),
-    FlightSpec("UA606", "IAH", "PTY", 4),
+# Codes use the ticket alphabet (no 0, O, 1, I). Only tickets with an email get
+# SMTP messages; the others store their notifications with `sent_at = NULL`.
+TICKETS = (
+    TicketSpec(
+        "Q4K7MZ",
+        "CM101",
+        "Ana Pérez",
+        "8-123-4567",
+        "ana.perez@example.com",
+        "Vuelo CM101 próximo; una maleta registrada y otra cargada (con correo)",
+    ),
+    TicketSpec(
+        "R5N8PA",
+        "AV202",
+        "Luis Chen",
+        "PE-12-345",
+        "luis.chen@example.com",
+        "Maleta retrasada con reclamo abierto de más de 48 horas (con correo)",
+    ),
+    TicketSpec(
+        "S6T9QB",
+        "IB303",
+        "Marta Gómez",
+        "E-8-12345",
+        None,
+        "Maleta retrasada con reclamo en revisión de más de 48 horas (sin correo)",
+    ),
+    TicketSpec(
+        "T7V2RC",
+        "AA404",
+        "Carlos Ruiz",
+        "8-765-4321",
+        "carlos.ruiz@example.com",
+        "Una maleta llegada y otra entregada con reclamo por daño rechazado",
+    ),
+    TicketSpec(
+        "U8W3SD",
+        "DL505",
+        "Diana Castillo",
+        "4-101-2002",
+        None,
+        "Maleta entregada con reclamo por daño resuelto (sin correo)",
+    ),
+    TicketSpec(
+        "V9X4TE",
+        "UA606",
+        "Omar Vargas",
+        "N-20-1234",
+        "omar.vargas@example.com",
+        "Maleta extraviada con reclamo abierto reciente (con correo)",
+    ),
+    TicketSpec(
+        "W2Y5UF",
+        "CM101",
+        "Elena Quintero",
+        "3-85-1234",
+        None,
+        "Maleta en tránsito, sin reclamos (sin correo)",
+    ),
+    TicketSpec(
+        "X3Z6VG",
+        "AV202",
+        "Pedro Samaniego",
+        "PE-9-8765",
+        "pedro.samaniego@example.com",
+        "Maleta llegada a la sala de llegadas, sin reclamos (con correo)",
+    ),
+    TicketSpec(
+        "Y4A7WH",
+        "IB303",
+        "Sofía Mendoza",
+        "8-555-1212",
+        None,
+        "Ticket sin maletas registradas (sin correo)",
+    ),
+    TicketSpec(
+        "Z5B8XJ",
+        "DL505",
+        "Kevin Lee",
+        "E-1-23456",
+        "kevin.lee@example.com",
+        "Maleta extraviada y recuperada, reclamo resuelto (con correo)",
+    ),
 )
 
 _R, _T, _D = BagStatus.REGISTRADO, BagStatus.EN_TRANSITO, BagStatus.RETRASADO
 _L, _E, _X = BagStatus.LLEGADO, BagStatus.ENTREGADO, BagStatus.EXTRAVIADO
-_PTY = "Tocumen International Airport"
 
+_CHECK_IN = "Mostrador de registro"
+_NOTE_CHECK_IN = "Equipaje etiquetado y recibido en el mostrador"
+_NOTE_LOADED = "Control de seguridad superado y maleta cargada en la aeronave"
+
+
+def _checked_in(airport: str, hours_ago: float) -> EventSpec:
+    return EventSpec(_R, hours_ago, f"{airport} - {_CHECK_IN}", _NOTE_CHECK_IN)
+
+
+def _loaded(airport: str, flight: str, hours_ago: float) -> EventSpec:
+    return EventSpec(
+        _T, hours_ago, f"{airport} - Carga en aeronave {flight}", _NOTE_LOADED
+    )
+
+
+# Eleven bags: every status, claims in the four statuses (two of them overdue).
 BAGS = (
-    BagSpec("BT-900001", "ana", "CM101", "Blue hard-shell suitcase", ((_R, _PTY),)),
+    BagSpec(
+        "BT-900001",
+        "Q4K7MZ",
+        "Maleta rígida azul",
+        "21.50",
+        (_checked_in("PTY", 2),),
+    ),
     BagSpec(
         "BT-900002",
-        "ana",
-        "CM101",
-        "Black backpack",
-        ((_R, _PTY), (_T, "PTY sorting hall")),
+        "Q4K7MZ",
+        "Mochila negra",
+        "9.80",
+        (_checked_in("PTY", 2), _loaded("PTY", "CM101", 0.5)),
     ),
     BagSpec(
         "BT-900003",
-        "luis",
-        "AV202",
-        "Grey duffel bag",
-        ((_R, "El Dorado Airport"), (_T, "BOG sorting hall")),
-    ),
-    BagSpec(
-        "BT-900004",
-        "luis",
-        "AV202",
-        "Red suitcase with ribbon",
-        ((_R, "El Dorado Airport"), (_T, "BOG sorting hall"), (_D, "BOG sorting hall")),
+        "R5N8PA",
+        "Maleta gris con correa",
+        "18.20",
+        (
+            _checked_in("BOG", 113),
+            _loaded("BOG", "AV202", 111),
+            EventSpec(
+                _D,
+                106,
+                "PTY - Sala de llegadas",
+                "No llegó con el vuelo AV202; se inició la búsqueda",
+            ),
+        ),
         ClaimSpec(
             ClaimType.RETRASADA,
-            "The bag did not arrive with the flight.",
+            "La maleta no llegó con mi vuelo y sigo sin noticias.",
             created_hours_ago=72,
         ),
     ),
     BagSpec(
-        "BT-900005",
-        "marta",
-        "IB303",
-        "Green carry-on",
-        ((_R, "Madrid-Barajas Airport"), (_T, "MAD transfer"), (_D, "MAD transfer")),
+        "BT-900004",
+        "S6T9QB",
+        "Maleta de cuero marrón",
+        "23.00",
+        (
+            _checked_in("MAD", 121),
+            _loaded("MAD", "IB303", 119),
+            EventSpec(
+                _D,
+                106,
+                "PTY - Sala de llegadas",
+                "La maleta quedó pendiente en la conexión de Madrid",
+            ),
+        ),
         ClaimSpec(
             ClaimType.RETRASADA,
-            "Still waiting for my bag after two days.",
+            "Llevo dos días esperando mi maleta.",
             created_hours_ago=60,
             steps=(ClaimStep(ClaimStatus.EN_REVISION, 50),),
         ),
     ),
     BagSpec(
-        "BT-900006",
-        "marta",
-        "IB303",
-        "Brown leather suitcase",
-        ((_R, "Madrid-Barajas Airport"), (_T, "MAD transfer"), (_X, "MAD transfer")),
-        ClaimSpec(
-            ClaimType.EXTRAVIADA,
-            "The airline reports the bag as lost.",
-            created_hours_ago=5,
+        "BT-900005",
+        "T7V2RC",
+        "Maleta plateada",
+        "19.40",
+        (
+            _checked_in("MIA", 103),
+            _loaded("MIA", "AA404", 101),
+            EventSpec(_L, 96, "PTY - Sala de llegadas, banda 3"),
         ),
     ),
     BagSpec(
-        "BT-900007",
-        "carlos",
-        "AA404",
-        "Silver suitcase",
-        ((_R, "Miami International Airport"), (_T, "MIA gate"), (_L, _PTY)),
-    ),
-    BagSpec(
-        "BT-900008",
-        "carlos",
-        "AA404",
-        "Camera case",
+        "BT-900006",
+        "T7V2RC",
+        "Estuche de cámara",
+        "6.10",
         (
-            (_R, "Miami International Airport"),
-            (_T, "MIA gate"),
-            (_L, _PTY),
-            (_E, "Baggage claim 3"),
+            _checked_in("MIA", 103),
+            _loaded("MIA", "AA404", 101),
+            EventSpec(_L, 96, "PTY - Sala de llegadas, banda 3"),
+            EventSpec(_E, 94, "PTY - Banda 3", "Entregada al pasajero"),
         ),
         ClaimSpec(
             ClaimType.DANADA,
-            "The handle is broken.",
+            "El asa del estuche llegó rota.",
             created_hours_ago=78,
             steps=(
                 ClaimStep(
                     ClaimStatus.RECHAZADO,
                     30,
-                    "Damage is not covered by the airline policy.",
+                    "El daño no está cubierto por la política de la aerolínea.",
                 ),
             ),
         ),
     ),
     BagSpec(
-        "BT-900009",
-        "ana",
-        "DL505",
-        "Large orange suitcase",
+        "BT-900007",
+        "U8W3SD",
+        "Maleta naranja grande",
+        "24.70",
         (
-            (_R, "Hartsfield-Jackson Airport"),
-            (_T, "ATL gate"),
-            (_L, _PTY),
-            (_E, "Baggage claim 1"),
+            _checked_in("ATL", 103),
+            _loaded("ATL", "DL505", 101),
+            EventSpec(_L, 94, "PTY - Sala de llegadas, banda 1"),
+            EventSpec(_E, 92, "PTY - Banda 1", "Entregada al pasajero"),
         ),
         ClaimSpec(
             ClaimType.DANADA,
-            "A wheel came off during the flight.",
+            "Una rueda se desprendió durante el vuelo.",
             created_hours_ago=80,
             steps=(
                 ClaimStep(ClaimStatus.EN_REVISION, 70),
-                ClaimStep(ClaimStatus.RESUELTO, 20, "Compensation issued."),
+                ClaimStep(ClaimStatus.RESUELTO, 20, "Compensación emitida."),
             ),
         ),
     ),
     BagSpec(
-        "BT-900010",
-        "luis",
-        "DL505",
-        "Yellow garment bag",
+        "BT-900008",
+        "V9X4TE",
+        "Bolso deportivo blanco",
+        "11.30",
         (
-            (_R, "Hartsfield-Jackson Airport"),
-            (_T, "ATL gate"),
-            (_X, "ATL transfer"),
-            (_L, _PTY),
+            _checked_in("IAH", 93),
+            _loaded("IAH", "UA606", 91),
+            EventSpec(
+                _X,
+                70,
+                "PTY - Oficina de equipaje",
+                "No fue localizada tras el vuelo UA606; búsqueda en curso",
+            ),
         ),
         ClaimSpec(
             ClaimType.EXTRAVIADA,
-            "The bag was missing at the carousel.",
-            created_hours_ago=90,
-            steps=(ClaimStep(ClaimStatus.RESUELTO, 40, "Bag found and returned."),),
+            "Mi maleta no apareció en la banda de equipaje.",
+            created_hours_ago=5,
+        ),
+    ),
+    BagSpec(
+        "BT-900009",
+        "W2Y5UF",
+        "Maleta pequeña de cabina",
+        "7.40",
+        (_checked_in("PTY", 3), _loaded("PTY", "CM101", 1)),
+    ),
+    BagSpec(
+        "BT-900010",
+        "X3Z6VG",
+        "Maleta roja con cinta",
+        "20.10",
+        (
+            _checked_in("BOG", 113),
+            _loaded("BOG", "AV202", 111),
+            EventSpec(_L, 106, "PTY - Sala de llegadas, banda 2"),
         ),
     ),
     BagSpec(
         "BT-900011",
-        "marta",
-        "UA606",
-        "Purple trolley",
-        ((_R, "Houston Airport"), (_T, "IAH sorting hall")),
-    ),
-    BagSpec(
-        "BT-900012", "carlos", "UA606", "White sports bag", ((_R, "Houston Airport"),)
-    ),
-    BagSpec(
-        "BT-900013",
-        "ana",
-        "AV202",
-        "Navy blue suitcase",
-        ((_R, "El Dorado Airport"), (_T, "BOG sorting hall"), (_D, "BOG sorting hall")),
-        ClaimSpec(
-            ClaimType.RETRASADA,
-            "The bag did not arrive yet.",
-            created_hours_ago=30,
-        ),
-    ),
-    BagSpec(
-        "BT-900014",
-        "luis",
-        "CM101",
-        "Small cabin bag",
+        "Z5B8XJ",
+        "Portatrajes amarillo",
+        "4.90",
         (
-            (_R, _PTY),
-            (_T, "PTY sorting hall"),
-            (_L, "Miami International Airport"),
-            (_E, "Baggage claim 2"),
+            _checked_in("ATL", 103),
+            _loaded("ATL", "DL505", 101),
+            EventSpec(_X, 94, "PTY - Oficina de equipaje", "No apareció en la banda"),
+            EventSpec(
+                _L,
+                60,
+                "PTY - Oficina de equipaje",
+                "Localizada en Atlanta y reenviada a Panamá",
+            ),
+        ),
+        ClaimSpec(
+            ClaimType.EXTRAVIADA,
+            "La maleta no apareció al llegar.",
+            created_hours_ago=90,
+            steps=(
+                ClaimStep(ClaimStatus.RESUELTO, 40, "Maleta localizada y devuelta."),
+            ),
         ),
     ),
 )
-
-_PATH_START_HOURS_AGO = 120
-_PATH_STEP_HOURS = 12
 
 
 def _ago(now: datetime, hours: float) -> datetime:
@@ -352,7 +462,7 @@ def _ensure_flights(
         if found:
             flights[spec.number] = found[0]
             continue
-        departure = (now - timedelta(days=spec.departure_days_ago)).replace(
+        departure = _ago(now, spec.departure_hours_ago).replace(
             minute=0, second=0, microsecond=0
         )
         flight = Flight(
@@ -370,9 +480,10 @@ def _ensure_flights(
 
 def _ensure_tickets(
     db: Session, flights: dict[str, Flight], report: SeedReport
-) -> dict[tuple[str, str], Ticket]:
-    tickets: dict[tuple[str, str], Ticket] = {}
+) -> dict[str, Ticket]:
+    tickets: dict[str, Ticket] = {}
     for spec in TICKETS:
+        digest = hash_cedula(spec.cedula)
         ticket = ticket_repository.get_by_code(db, spec.code)
         if ticket is None:
             ticket = ticket_repository.add(
@@ -380,13 +491,16 @@ def _ensure_tickets(
                 Ticket(
                     ticket_code=spec.code,
                     passenger_name=spec.passenger_name,
-                    cedula_hash=hash_cedula(spec.cedula),
+                    cedula_hash=digest,
                     email=spec.email,
                     flight_id=flights[spec.flight].id,
                 ),
             )
             report.tickets += 1
-        tickets[(spec.owner, spec.flight)] = ticket
+        elif ticket.cedula_hash != digest:  # `ID_HASH_KEY` changed since the last run
+            ticket.cedula_hash = digest
+            report.rehashed += 1
+        tickets[spec.code] = ticket
     return tickets
 
 
@@ -408,38 +522,39 @@ def _create_bag(
     now: datetime,
     report: SeedReport,
 ) -> Bag:
-    registered_at = _ago(now, _PATH_START_HOURS_AGO)
     bag = bag_repository.add(
         db,
         Bag(
             tag_code=spec.tag_code,
             ticket_id=ticket.id,
             description=spec.description,
-            status=spec.path[-1][0].value,
-            created_at=registered_at,
+            weight_kg=Decimal(spec.weight_kg) if spec.weight_kg else None,
+            status=spec.route[0].status.value,
+            created_at=_ago(now, spec.route[0].hours_ago),
         ),
     )
     report.bags += 1
-    for index, (status, location) in enumerate(spec.path):
-        at = registered_at + timedelta(hours=index * _PATH_STEP_HOURS)
+    for index, step in enumerate(spec.route):
+        at = _ago(now, step.hours_ago)
         event = bag_repository.add_event(
             db,
             BagEvent(
                 bag_id=bag.id,
-                status=status.value,
-                location=location,
+                status=step.status.value,
+                location=step.location,
+                note=step.note,
                 created_by=agent.id,
                 created_at=at,
             ),
         )
         report.events += 1
         if index > 0:  # the registration event does not notify (RF-03)
-            bag.status = status.value
+            bag.status = step.status.value
             _notify(
                 db, notification_service.notify_bag_status_changed(db, bag, event), at
             )
             report.notifications += 1
-    bag.status = spec.path[-1][0].value
+    bag.status = spec.route[-1].status.value
     return bag
 
 
@@ -513,7 +628,7 @@ def run(db: Session, *, reset: bool = False, now: datetime | None = None) -> See
             if bag_repository.get_by_tag_code(db, spec.tag_code) is not None:
                 report.skipped_bags += 1
                 continue
-            ticket = tickets[(spec.owner, spec.flight)]
+            ticket = tickets[spec.ticket]
             bag = _create_bag(db, spec, ticket, agent, now, report)
             if spec.claim is not None:
                 _create_claim(db, spec.claim, bag, now, report)
@@ -542,9 +657,15 @@ def main(argv: list[str] | None = None) -> int:
         f"{report.bags} bags, {report.events} events, {report.claims} claims, "
         f"{report.notifications} notifications created "
         f"({report.skipped_bags} bags already present, "
-        f"{report.removed_bags} removed by --reset)."
+        f"{report.removed_bags} removed by --reset, "
+        f"{report.rehashed} tickets re-hashed)."
     )
-    print(f"Demo accounts: <key>@{_DOMAIN} with the demo password (see README).")
+    print(f"Demo staff accounts: <key>@{_DOMAIN} with the demo password (see README).")
+    print(
+        "Demo tickets (PUBLIC fictitious data; the ID document is stored only hashed):"
+    )
+    for ticket in TICKETS:
+        print(f"  {ticket.code}  {ticket.cedula:<11}  {ticket.passenger_name}")
     return 0
 
 
