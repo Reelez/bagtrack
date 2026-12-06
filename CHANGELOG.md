@@ -5,6 +5,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 
 - Portal público y portal de administración dentro de la misma aplicación (issue #70, ADR-0008): `/` con presentación, `/admin` como entrada del personal, `/admin/login`, `/admin/dashboard`, `/admin/bags`, `/admin/bags/new`, `/admin/bags/view`, `/admin/claims`, `/admin/claims/view` y `/admin/notifications`; tema `app/static/css/admin.css` (encabezado oscuro, otro color de acento, marca "BagTrack Administración" e insignia del rol); cada inicio de sesión rechaza los roles del otro portal sin guardar la sesión; guardas de página y cierre de sesión por portal. La separación es de interfaz: la API sigue validando el rol en cada endpoint. OpenAPI y `docs/specs/api.md` no cambian.
