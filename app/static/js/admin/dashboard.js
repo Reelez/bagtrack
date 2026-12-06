@@ -54,7 +54,7 @@ if (startPage(["agent", "supervisor"])) {
         : renderTable(
             "Reclamos atrasados (más de 48 horas sin resolver)",
             [
-              { header: "N°", cell: (item) => link(`/staff/claims/view?id=${item.id}`, String(item.id)) },
+              { header: "N°", cell: (item) => link(`/admin/claims/view?id=${item.id}`, String(item.id)) },
               { header: "Maleta", cell: (item) => item.bag_tag_code },
               { header: "Tipo", cell: (item) => labelOf(CLAIM_TYPE, item.type) },
               { header: "Estado", cell: (item) => badge(CLAIM_STATUS, item.status) },
@@ -82,8 +82,8 @@ if (startPage(["agent", "supervisor"])) {
       h(
         "p",
         { class: "actions" },
-        h("a", { class: "button button-secondary", href: "/staff/claims", text: "Ver todos los reclamos" }),
-        h("a", { class: "button button-secondary", href: "/staff/bags", text: "Ver maletas" }),
+        h("a", { class: "button button-secondary", href: "/admin/claims", text: "Ver todos los reclamos" }),
+        h("a", { class: "button button-secondary", href: "/admin/bags", text: "Ver maletas" }),
       ),
     );
     updated.textContent = `Actualizado: ${formatDateTime(data.generated_at)}`;

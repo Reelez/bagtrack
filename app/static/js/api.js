@@ -1,5 +1,5 @@
 // Single entry point to the REST API (same origin, prefix /api/v1).
-import { clearSession, getToken } from "./auth.js";
+import { clearSession, currentPortal, getToken, loginPathFor } from "./auth.js";
 
 export const API_BASE = "/api/v1";
 
@@ -62,7 +62,7 @@ export async function apiRequest(method, path, body, options = {}) {
 
   if (response.status === 401 && auth) {
     clearSession();
-    window.location.replace("/login?expired=1");
+    window.location.replace(`${loginPathFor(currentPortal())}?expired=1`);
   }
   throw new ApiError(response.status, data && data.detail !== undefined ? data.detail : null);
 }

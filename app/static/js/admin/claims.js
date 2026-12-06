@@ -35,7 +35,7 @@ if (startPage(["agent", "supervisor"])) {
         renderTable(
           "Reclamos",
           [
-            { header: "N°", cell: (claim) => link(`/staff/claims/view?id=${claim.id}`, String(claim.id)) },
+            { header: "N°", cell: (claim) => link(`/admin/claims/view?id=${claim.id}`, String(claim.id)) },
             { header: "Maleta", cell: (claim) => claim.bag_tag_code },
             { header: "Tipo", cell: (claim) => labelOf(CLAIM_TYPE, claim.type) },
             { header: "Estado", cell: (claim) => badge(CLAIM_STATUS, claim.status) },

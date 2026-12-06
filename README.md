@@ -142,17 +142,22 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 
 ## Interfaz web
 
-La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Cada rol llega a su pantalla de inicio:
+La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros y el portal de administración para agentes y supervisores. Cada uno tiene su propio inicio de sesión y su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
 
-| Rol | Pantalla de inicio | Usuario de demostración |
-|---|---|---|
-| `passenger` | `/passenger/bags` | `ana@example.com` |
-| `agent` | `/staff/bags` | `agent1@example.com` |
-| `supervisor` | `/supervisor/dashboard` | `supervisor@example.com` |
+| Portal | Entrada | Rol | Pantalla de inicio | Usuario de demostración |
+|---|---|---|---|---|
+| Público | `/` (presentación) y `/login` | `passenger` | `/passenger/bags` | `ana@example.com` |
+| Administración | `/admin` y `/admin/login` | `agent` | `/admin/bags` | `agent1@example.com` |
+| Administración | `/admin` y `/admin/login` | `supervisor` | `/admin/dashboard` | `supervisor@example.com` |
 
-- Pasajero: inicio de sesión (`/login`), registro (`/register`), mis maletas con historial de estados (`/passenger/bags`), presentar un reclamo (`/passenger/claims/new?bag_id=<id>`), mis reclamos (`/passenger/claims`) y notificaciones (`/notifications`). El registro público crea siempre pasajeros.
-- Personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/staff/bags`), registrar maleta (`/staff/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/staff/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/staff/claims`) y detalle de reclamo con cambio de estado y comentario (`/staff/claims/view?id=<id>`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
-- Supervisor (`/supervisor/dashboard`, RF-10): reclamos abiertos y atrasados, total de maletas, distribución de maletas y reclamos por estado y tabla de reclamos atrasados enlazada a su detalle. Un agente que abre la ruta recibe el mensaje de acceso denegado (403 de la API); un pasajero es redirigido a su inicio.
+La contraseña de demostración es la indicada en la sección de datos simulados. Cada formulario de inicio de sesión solo acepta los roles de su portal: si un agente o supervisor entra por `/login`, o un pasajero por `/admin/login`, la sesión se descarta de inmediato (no se guarda en `sessionStorage`) y se muestra un mensaje con el enlace al portal correcto. Las páginas de cada portal redirigen a quien tenga el rol del otro portal (el personal va a `/admin` y el pasajero a `/`), y al cerrar sesión cada portal vuelve a su propio inicio de sesión. `/admin` sin sesión lleva a `/admin/login`.
+
+Límite honesto: esta separación es de interfaz. Los guardas de página se ejecutan en el navegador y cualquiera puede abrir un cascarón HTML; lo que protege los datos es la API, que valida el JWT y el rol en cada endpoint (ADR-0002). El contrato de la API no cambió.
+
+- Portal público: presentación (`/`), inicio de sesión (`/login`), registro (`/register`), mis maletas con historial de estados (`/passenger/bags`), presentar un reclamo (`/passenger/claims/new?bag_id=<id>`), mis reclamos (`/passenger/claims`) y notificaciones (`/notifications`). El registro público crea siempre pasajeros.
+- Portal de administración, personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/admin/bags`), registrar maleta (`/admin/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/admin/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/admin/claims`), detalle de reclamo con cambio de estado y comentario (`/admin/claims/view?id=<id>`) y notificaciones (`/admin/notifications`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
+- Supervisor (`/admin/dashboard`, RF-10): reclamos abiertos y atrasados, total de maletas, distribución de maletas y reclamos por estado y tabla de reclamos atrasados enlazada a su detalle. Un agente que abre la ruta recibe el mensaje de acceso denegado (403 de la API); un pasajero es redirigido a `/`.
+- URLs anteriores: `/staff/*` y `/supervisor/dashboard` redirigen con 308 a su equivalente en `/admin/*`, conservando la cadena de consulta.
 
 Notas técnicas:
 

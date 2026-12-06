@@ -1,6 +1,6 @@
 # Flujos de UX y wireframes de BagTrack
 
-Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7), `docs/specs/api.md` y `docs/specs/acceptance-criteria.md`. Este documento guía los issues #20 (pasajero), #21 (agente) y #22 (supervisor). No define alcance nuevo: cada pantalla corresponde a un RF del PRD.
+Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7), `docs/specs/api.md` y `docs/specs/acceptance-criteria.md`. Este documento guía los issues #20 (pasajero), #21 (agente) y #22 (supervisor). Desde el issue #70 la interfaz se divide en un portal público y un portal de administración (ADR-0008); las rutas de este documento ya reflejan esa división. No define alcance nuevo: cada pantalla corresponde a un RF del PRD.
 
 Objetivos medibles de diseño:
 
@@ -19,30 +19,36 @@ Objetivos medibles de diseño:
 
 | Pantalla | Ruta de página | Rol | RF |
 |---|---|---|---|
-| Inicio de sesión | `/login` | público | RF-01 |
-| Registro | `/register` | público | RF-01 |
+| Presentación | `/` | público | RF-01 |
+| Inicio de sesión | `/login` | passenger (portal público) | RF-01 |
+| Registro | `/register` | público (siempre crea pasajeros) | RF-01 |
 | Mis maletas | `/passenger/bags` | passenger | RF-04 |
 | Detalle de maleta e historial | `/passenger/bags/view?id={id}` | passenger | RF-04 |
 | Nuevo reclamo | `/passenger/claims/new?bag_id={id}` | passenger | RF-05 |
 | Mis reclamos | `/passenger/claims` | passenger | RF-06 |
 | Detalle de reclamo | `/passenger/claims/view?id={id}` | passenger | RF-06 |
-| Notificaciones | `/notifications` | todos | RF-09 |
-| Maletas (personal) | `/staff/bags` | agent, supervisor | RF-04 |
-| Registrar maleta | `/staff/bags/new` | agent, supervisor | RF-02 |
-| Detalle de maleta y cambio de estado | `/staff/bags/view?id={id}` | agent, supervisor | RF-03 |
-| Reclamos (personal) | `/staff/claims` | agent, supervisor | RF-07 |
-| Detalle de reclamo y cambio de estado | `/staff/claims/view?id={id}` | agent, supervisor | RF-08 |
-| Panel del supervisor | `/supervisor/dashboard` | supervisor | RF-10 |
+| Notificaciones (pasajero) | `/notifications` | passenger | RF-09 |
+| Entrada de administración | `/admin` | agent, supervisor | RF-01 |
+| Inicio de sesión (administración) | `/admin/login` | agent, supervisor | RF-01 |
+| Maletas (personal) | `/admin/bags` | agent, supervisor | RF-04 |
+| Registrar maleta | `/admin/bags/new` | agent, supervisor | RF-02 |
+| Detalle de maleta y cambio de estado | `/admin/bags/view?id={id}` | agent, supervisor | RF-03 |
+| Reclamos (personal) | `/admin/claims` | agent, supervisor | RF-07 |
+| Detalle de reclamo y cambio de estado | `/admin/claims/view?id={id}` | agent, supervisor | RF-08 |
+| Panel del supervisor | `/admin/dashboard` | supervisor | RF-10 |
+| Notificaciones (personal) | `/admin/notifications` | agent, supervisor | RF-09 |
 
 Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de ruta para que cada página sea un archivo HTML estático sin lógica de enrutamiento en el servidor.
 
 ### 2.1 Redirección posterior al login
 
-| Rol | Destino |
-|---|---|
-| passenger | `/passenger/bags` |
-| agent | `/staff/bags` |
-| supervisor | `/supervisor/dashboard` |
+| Rol | Portal | Destino |
+|---|---|---|
+| passenger | público (`/login`) | `/passenger/bags` |
+| agent | administración (`/admin/login`) | `/admin/bags` |
+| supervisor | administración (`/admin/login`) | `/admin/dashboard` |
+
+Cada formulario acepta solo los roles de su portal. Si una cuenta de otro portal inicia sesión, no se guarda la sesión y se muestra "Esta cuenta es de administración. Ingresa por el portal de administración." (en `/login`) o "Esta cuenta es de pasajero. Ingresa por el portal público." (en `/admin/login`), con un enlace al inicio de sesión correcto. Los guardas de página redirigen al personal que abre una página pública a `/admin` y al pasajero que abre una página de administración a `/`; `/admin` y `/` enrutan según el rol de la sesión y sin sesión llevan a su inicio de sesión. Al cerrar sesión cada portal vuelve a su propio inicio de sesión. Es una separación de interfaz: la API sigue validando el rol en cada endpoint.
 
 ### 2.2 Flujo de navegación
 
@@ -50,24 +56,25 @@ Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de
                         +----------+      +-----------+
           (sin token)   |  /login  |<---->| /register |
         +-------------->+----------+      +-----------+
+        |   (portal admin: /admin/login, mismo flujo, solo agent y supervisor)
         |                    | POST /auth/login
         |        +-----------+------------------------+
         |        |                   |                |
         |   passenger              agent          supervisor
         |        v                   v                v
-        |  /passenger/bags      /staff/bags    /supervisor/dashboard
-        |     |      |             |   |              |   (enlaces a /staff/*)
-        |     |      v             |   +-> /staff/bags/new
+        |  /passenger/bags      /admin/bags    /admin/dashboard
+        |     |      |             |   |              |   (enlaces a /admin/*)
+        |     |      v             |   +-> /admin/bags/new
         |     |  /passenger/       |   |
         |     |  claims            v   v
-        |     |      |        /staff/bags/view?id   /staff/claims
+        |     |      |        /admin/bags/view?id   /admin/claims
         |     v      v                                   |
         | /passenger/bags/view?id --> /passenger/        v
-        |     |        claims/new         claims/   /staff/claims/view?id
+        |     |        claims/new         claims/   /admin/claims/view?id
         |     +--------(si elegible)-----> view?id
         |
-        +-- cualquier 401 en cualquier pantalla: limpiar sesión y volver a /login
-   /notifications: accesible desde el encabezado de todos los roles
+        +-- cualquier 401 en cualquier pantalla: limpiar sesión y volver al login de su portal
+   /notifications (pasajero) y /admin/notifications (personal): accesibles desde el encabezado
 ```
 
 ## 3. Estructura común de pantalla
@@ -265,7 +272,7 @@ Notificaciones
 
 El supervisor usa las mismas pantallas (herencia de capacidades, ADR-0002).
 
-### 6.1 Maletas (`/staff/bags`)
+### 6.1 Maletas (`/admin/bags`)
 
 ```
 Maletas                                       [ Registrar maleta ]
@@ -278,10 +285,10 @@ Etiqueta exacta: [BT-______]  Estado: [Todos v]  [ Buscar ]
 ```
 
 - Endpoint: `GET /bags?tag_code=&status=&limit=50&offset=0`. La búsqueda por etiqueta es de coincidencia exacta. Validación en cliente del filtro: si se escribe, debe cumplir `^BT-[0-9]{6}$`.
-- Cada fila enlaza a `/staff/bags/view?id={id}`. Vacío: "No hay maletas con esos filtros."
+- Cada fila enlaza a `/admin/bags/view?id={id}`. Vacío: "No hay maletas con esos filtros."
 - La API no devuelve el nombre del dueño (solo `owner_id`); la tabla no lo muestra (brecha B4).
 
-### 6.2 Registrar maleta (`/staff/bags/new`)
+### 6.2 Registrar maleta (`/admin/bags/new`)
 
 ```
 Registrar maleta
@@ -297,10 +304,10 @@ Ubicación inicial         [Mostrador de registro]
 
 - Envío: `POST /bags` con `tag_code`, `owner_email`, `flight_number`, `departure_date`, `description`, `weight_kg`, `location`. Los campos opcionales vacíos no se envían.
 - Validaciones (api.md): `tag_code` con `^BT-[0-9]{6}$`; `owner_email` con formato de correo; `flight_number` no vacío; `departure_date` formato `AAAA-MM-DD` (campo `type="date"`); `description` obligatoria, hasta 255 caracteres; `weight_kg` mayor que 0; `location` hasta 120 caracteres (límite de `bag_events.location`).
-- 201: redirigir a `/staff/bags/view?id={id}` con "Maleta registrada."
+- 201: redirigir a `/admin/bags/view?id={id}` con "Maleta registrada."
 - Errores: 409 "El código de etiqueta ya existe" o "Vuelo ambiguo: indica la fecha de salida" (se muestra el `detail` y se enfoca el campo correspondiente); 404 "No existe el vuelo o el pasajero indicado" (`detail`); 422 por formato o porque el dueño no es pasajero; 403 se trata según la sección 4.
 
-### 6.3 Detalle de maleta y cambio de estado (`/staff/bags/view?id={id}`)
+### 6.3 Detalle de maleta y cambio de estado (`/admin/bags/view?id={id}`)
 
 ```
 < Volver a maletas
@@ -335,7 +342,7 @@ Historial
 - Validaciones: estado obligatorio; ubicación obligatoria, 1 a 120 caracteres; nota hasta 500 caracteres (contador).
 - 409: "Transición no permitida" con el `detail` y recarga del detalle (otro agente pudo cambiar el estado antes). 422: mensajes por campo. 404: mensaje de la sección 4.
 
-### 6.4 Reclamos (`/staff/claims`)
+### 6.4 Reclamos (`/admin/claims`)
 
 ```
 Reclamos
@@ -348,11 +355,11 @@ Estado: [Todos v]  Tipo: [Todos v]  [ Filtrar ]
 +----+-----------+------------+----------------+--------------+-----------+
 ```
 
-- Endpoint: `GET /claims?status=&type=&limit=50&offset=0` (RF-07). Cada número enlaza a `/staff/claims/view?id={id}`.
+- Endpoint: `GET /claims?status=&type=&limit=50&offset=0` (RF-07). Cada número enlaza a `/admin/claims/view?id={id}`.
 - La columna "Atrasado" usa `is_overdue`: texto "Sí" con un icono de texto "(!)" y el color de advertencia; nunca solo color (ver sección 9).
 - Vacío: "No hay reclamos con esos filtros."
 
-### 6.5 Detalle de reclamo y cambio de estado (`/staff/claims/view?id={id}`)
+### 6.5 Detalle de reclamo y cambio de estado (`/admin/claims/view?id={id}`)
 
 ```
 < Volver a reclamos
@@ -371,11 +378,11 @@ Comentario (obligatorio para Resuelto y Rechazado)  máx. 1000
 - Transiciones ofrecidas (ADR-0006): `abierto` ofrece en_revision, resuelto y rechazado; `en_revision` ofrece resuelto y rechazado; `resuelto` y `rechazado` no ofrecen nada y el formulario se reemplaza por "Reclamo cerrado" más la nota de resolución.
 - Validaciones: el comentario es obligatorio y no puede ser solo espacios si el estado es Resuelto o Rechazado (BR-07, CA-06); se valida en el cliente al enviar y se marca el campo con `aria-invalid="true"` y `aria-describedby` al mensaje. Máximo 1000 caracteres.
 - 422 de comentario: "Indica un comentario para cerrar el reclamo." 409: "Transición no permitida"; se recarga el detalle. 404: sección 4.
-- Enlace "Ver maleta" a `/staff/bags/view?id={bag_id}`.
+- Enlace "Ver maleta" a `/admin/bags/view?id={bag_id}`.
 
 ## 7. Pantalla del supervisor (issue #22)
 
-### 7.1 Panel (`/supervisor/dashboard`)
+### 7.1 Panel (`/admin/dashboard`)
 
 ```
 Panel de supervisión              Actualizado: 05/12/2026 14:30 [ Actualizar ]
@@ -406,7 +413,7 @@ Enlaces: [Ver todos los reclamos]  [Ver maletas]
 - Endpoint: `GET /dashboard` (solo supervisor). Todas las claves de estado vienen siempre, con 0 si no hay datos.
 - Tarjetas: `open_claims`, `overdue_claims.count`, y el total de maletas calculado en el cliente como la suma de `bags_by_status`.
 - Las dos distribuciones se muestran como tablas simples (`<table>` con `<caption>`), sin gráficos, para ser accesibles y no requerir bibliotecas. Opcional: una barra horizontal hecha con un `<progress>` o un `<div>` con ancho proporcional y el número escrito al lado.
-- La tabla de atrasados enlaza cada número a `/staff/claims/view?id={id}`. Vacío: "No hay reclamos atrasados." (con la tarjeta en estado neutro).
+- La tabla de atrasados enlaza cada número a `/admin/claims/view?id={id}`. Vacío: "No hay reclamos atrasados." (con la tarjeta en estado neutro).
 - Estados: cargando, error con "Reintentar", 401 a login, 403 si el rol no es supervisor (un agente que abra la ruta ve el mensaje de la sección 4).
 - Actualización manual con el botón "Actualizar". Sin sondeo automático en el MVP, para mantener el código simple.
 
@@ -506,14 +513,16 @@ Cada pantalla es un archivo HTML estático con un módulo JavaScript pequeño. N
 ```
 app/static/
 ├── css/
-│   └── styles.css            # único archivo CSS: variables, layout, tablas, formularios, insignias
+│   ├── styles.css            # base compartida: variables, layout, tablas, formularios, insignias
+│   └── admin.css             # capa de tema del portal de administración (body[data-portal="admin"])
 ├── js/
 │   ├── api.js                # fetch con base /api/v1, cabecera Bearer, manejo central de 401 y errores
 │   ├── auth.js               # guardar/leer/borrar sesión, requireRole(role), redirección por rol
 │   ├── ui.js                 # estados (cargando, vacío, error), mensajes, errores por campo, foco
 │   ├── labels.js             # etiquetas y clases de insignias, formato de fechas
 │   ├── layout.js             # pinta el encabezado y el menú según el rol
-│   ├── login.js
+│   ├── home.js               # presentación pública: redirige si hay sesión
+│   ├── login.js              # compartido por /login y /admin/login (según data-portal)
 │   ├── register.js
 │   ├── notifications.js
 │   ├── passenger/
@@ -522,15 +531,16 @@ app/static/
 │   │   ├── claim-new.js      # nuevo reclamo (5.5)
 │   │   ├── claims.js         # lista de reclamos (5.6)
 │   │   └── claim-detail.js   # detalle de reclamo (5.7)
-│   ├── staff/
+│   ├── admin/
+│   │   ├── index.js          # entrada /admin: enruta por rol
 │   │   ├── bags.js           # lista (6.1)
 │   │   ├── bag-new.js        # registro (6.2)
 │   │   ├── bag-detail.js     # detalle y cambio de estado (6.3)
 │   │   ├── claims.js         # lista (6.4)
-│   │   └── claim-detail.js   # detalle y cambio de estado (6.5)
-│   └── supervisor/
-│       └── dashboard.js      # panel (7.1)
+│   │   ├── claim-detail.js   # detalle y cambio de estado (6.5)
+│   │   └── dashboard.js      # panel (7.1)
 └── pages/
+    ├── index.html            # presentación pública
     ├── login.html
     ├── register.html
     ├── notifications.html
@@ -540,17 +550,19 @@ app/static/
     │   ├── claim-new.html
     │   ├── claims.html
     │   └── claim-detail.html
-    ├── staff/
-    │   ├── bags.html
-    │   ├── bag-new.html
-    │   ├── bag-detail.html
-    │   ├── claims.html
-    │   └── claim-detail.html
-    └── supervisor/
-        └── dashboard.html
+    └── admin/
+        ├── index.html        # entrada /admin
+        ├── login.html
+        ├── dashboard.html
+        ├── bags.html
+        ├── bag-new.html
+        ├── bag-detail.html
+        ├── claims.html
+        ├── claim-detail.html
+        └── notifications.html
 ```
 
-Cada página HTML incluye `<link rel="stylesheet" href="/static/css/styles.css">` y un único `<script type="module" src="/static/js/...">`. Los módulos comunes (`api.js`, `auth.js`, `ui.js`, `labels.js`, `layout.js`) se importan con `import`.
+Cada página HTML declara su portal con `<body data-portal="public">` o `<body data-portal="admin">`, incluye `<link rel="stylesheet" href="/static/css/styles.css">` (en las páginas de administración, además, `admin.css` con el tema) y un único `<script type="module" src="/static/js/...">`. Los módulos comunes (`api.js`, `auth.js`, `ui.js`, `labels.js`, `layout.js`) se importan con `import`.
 
 ### 11.1 Rutas del servidor
 
@@ -558,7 +570,7 @@ El servidor monta `app/static` en `/static` (`StaticFiles`) y expone las rutas d
 
 | Ruta de página | Archivo |
 |---|---|
-| `GET /` | redirige a `/login` |
+| `GET /` | `pages/index.html` (presentación; con sesión redirige según el rol) |
 | `GET /login` | `pages/login.html` |
 | `GET /register` | `pages/register.html` |
 | `GET /notifications` | `pages/notifications.html` |
@@ -567,12 +579,17 @@ El servidor monta `app/static` en `/static` (`StaticFiles`) y expone las rutas d
 | `GET /passenger/claims/new` | `pages/passenger/claim-new.html` |
 | `GET /passenger/claims` | `pages/passenger/claims.html` |
 | `GET /passenger/claims/view` | `pages/passenger/claim-detail.html` |
-| `GET /staff/bags` | `pages/staff/bags.html` |
-| `GET /staff/bags/new` | `pages/staff/bag-new.html` |
-| `GET /staff/bags/view` | `pages/staff/bag-detail.html` |
-| `GET /staff/claims` | `pages/staff/claims.html` |
-| `GET /staff/claims/view` | `pages/staff/claim-detail.html` |
-| `GET /supervisor/dashboard` | `pages/supervisor/dashboard.html` |
+| `GET /admin` | `pages/admin/index.html` (enruta según el rol) |
+| `GET /admin/login` | `pages/admin/login.html` |
+| `GET /admin/notifications` | `pages/admin/notifications.html` |
+| `GET /admin/bags` | `pages/admin/bags.html` |
+| `GET /admin/bags/new` | `pages/admin/bag-new.html` |
+| `GET /admin/bags/view` | `pages/admin/bag-detail.html` |
+| `GET /admin/claims` | `pages/admin/claims.html` |
+| `GET /admin/claims/view` | `pages/admin/claim-detail.html` |
+| `GET /admin/dashboard` | `pages/admin/dashboard.html` |
+
+Las rutas anteriores `/staff/bags`, `/staff/bags/new`, `/staff/bags/view`, `/staff/claims`, `/staff/claims/view` y `/supervisor/dashboard` responden 308 hacia su equivalente `/admin/...` y conservan la cadena de consulta. Todas las páginas y redirecciones se sirven con `Cache-Control: no-store`.
 
 Las páginas HTML no contienen datos sensibles (solo el cascarón); por eso pueden servirse sin autenticación. Cada módulo llama a `requireRole(...)` al cargar. Se recomienda un router propio (`app/routers/pages.py`) excluido del esquema OpenAPI (`include_in_schema=False`) para no romper la prueba de comparación de rutas documentadas de `api.md` sección 9.
 
@@ -583,8 +600,9 @@ Las páginas HTML no contienen datos sensibles (solo el cascarón); por eso pued
 | #20 | Base común (`styles.css`, módulos comunes, montaje de estáticos y `pages.py`), login, registro, notificaciones y pantallas del pasajero (5.1 a 5.8). |
 | #21 | Pantallas del agente (6.1 a 6.5). |
 | #22 | Panel del supervisor (7.1). |
+| #70 | División en portal público y portal de administración (ADR-0008): rutas `/admin/*`, tema `admin.css`, inicios de sesión por portal y guardas. |
 
-El módulo `api.js` expone una función única, por ejemplo `apiRequest(method, path, body)`, que agrega la cabecera `Authorization`, convierte las respuestas en `{status, data}` o lanza un error con `status` y `detail`, y ante un 401 borra la sesión y redirige a `/login?expired=1`.
+El módulo `api.js` expone una función única, por ejemplo `apiRequest(method, path, body)`, que agrega la cabecera `Authorization`, convierte las respuestas en `{status, data}` o lanza un error con `status` y `detail`, y ante un 401 borra la sesión y redirige al login de su portal con `?expired=1`.
 
 ## 12. Trazabilidad con los objetivos
 

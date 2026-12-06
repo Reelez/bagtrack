@@ -1,0 +1,63 @@
+/* BagTrack Administración: theme layer loaded after styles.css on admin pages.
+   Only design tokens and the header change; layout rules stay in styles.css. */
+
+body[data-portal="admin"] {
+  --primary: #0f766e;
+  --link: #0f766e;
+  --focus: #0f766e;
+  --surface: #f1f5f9;
+  --unread-bg: #f0fdfa;
+  --admin-bar: #0f172a;
+  --admin-bar-text: #f8fafc;
+  --admin-bar-link: #99f6e4;
+  --admin-accent: #fbbf24;
+}
+
+body[data-portal="admin"] .site-header {
+  background: var(--admin-bar);
+  color: var(--admin-bar-text);
+  border-bottom: 4px solid var(--admin-accent);
+}
+
+body[data-portal="admin"] .site-header a {
+  color: var(--admin-bar-link);
+}
+
+body[data-portal="admin"] .site-header :focus-visible {
+  outline-color: var(--admin-accent);
+}
+
+body[data-portal="admin"] .brand {
+  color: var(--admin-bar-text);
+}
+
+body[data-portal="admin"] .nav-list a[aria-current="page"] {
+  color: var(--admin-bar-text);
+  text-decoration-thickness: 3px;
+  text-decoration-color: var(--admin-accent);
+}
+
+body[data-portal="admin"] .role-badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 4px;
+  background: var(--admin-accent);
+  color: #111827;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+body[data-portal="admin"] .button-secondary {
+  background: #ffffff;
+  color: #0f766e;
+}
+
+body[data-portal="admin"] th {
+  background: #e2e8f0;
+}
+
+body[data-portal="admin"] .auth-card {
+  border-top: 6px solid var(--admin-accent);
+}

@@ -9,10 +9,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routers.pages import PAGE_FILES, PAGES_DIR, STATIC_DIR
+from app.routers.pages import (
+    ADMIN_PAGES,
+    LEGACY_REDIRECTS,
+    PAGE_FILES,
+    PAGES_DIR,
+    PUBLIC_PAGES,
+    STATIC_DIR,
+)
 
 JS_DIR = STATIC_DIR / "js"
-EXPECTED_ROUTES = {
+EXPECTED_PUBLIC = {
+    "/",
     "/login",
     "/register",
     "/notifications",
@@ -21,17 +29,34 @@ EXPECTED_ROUTES = {
     "/passenger/claims/new",
     "/passenger/claims",
     "/passenger/claims/view",
-    "/staff/bags",
-    "/staff/bags/new",
-    "/staff/bags/view",
-    "/staff/claims",
-    "/staff/claims/view",
-    "/supervisor/dashboard",
+}
+EXPECTED_ADMIN = {
+    "/admin",
+    "/admin/login",
+    "/admin/dashboard",
+    "/admin/bags",
+    "/admin/bags/new",
+    "/admin/bags/view",
+    "/admin/claims",
+    "/admin/claims/view",
+    "/admin/notifications",
+}
+EXPECTED_REDIRECTS = {
+    "/staff/bags": "/admin/bags",
+    "/staff/bags/new": "/admin/bags/new",
+    "/staff/bags/view": "/admin/bags/view",
+    "/staff/claims": "/admin/claims",
+    "/staff/claims/view": "/admin/claims/view",
+    "/supervisor/dashboard": "/admin/dashboard",
 }
 
 
 def test_expected_routes_are_registered() -> None:
-    assert EXPECTED_ROUTES <= set(PAGE_FILES)
+    assert set(PUBLIC_PAGES) == EXPECTED_PUBLIC
+    assert set(ADMIN_PAGES) == EXPECTED_ADMIN
+    assert set(PAGE_FILES) == EXPECTED_PUBLIC | EXPECTED_ADMIN
+    assert LEGACY_REDIRECTS == EXPECTED_REDIRECTS
+    assert not set(PAGE_FILES) & set(LEGACY_REDIRECTS)
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -48,10 +73,32 @@ def test_pages_do_not_need_a_query_string(client: TestClient) -> None:
     assert client.get("/passenger/claims/new?bag_id=1").status_code == 200
 
 
-def test_root_redirects_to_login(client: TestClient) -> None:
+def test_root_is_the_public_landing_page(client: TestClient) -> None:
     response = client.get("/", follow_redirects=False)
-    assert response.status_code in (302, 307)
-    assert response.headers["location"] == "/login"
+    assert response.status_code == 200
+    assert 'href="/login"' in response.text
+    assert 'href="/register"' in response.text
+    assert 'data-portal="public"' in response.text
+
+
+@pytest.mark.parametrize(("old", "new"), sorted(EXPECTED_REDIRECTS.items()))
+def test_legacy_urls_redirect_to_admin(client: TestClient, old: str, new: str) -> None:
+    response = client.get(old, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == new
+
+
+def test_legacy_redirect_preserves_query_string(client: TestClient) -> None:
+    response = client.get("/staff/bags/view?id=7&x=a%20b", follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == "/admin/bags/view?id=7&x=a%20b"
+    followed = client.get("/staff/claims/view?id=3")
+    assert followed.status_code == 200
+    assert 'data-portal="admin"' in followed.text
+
+
+def test_legacy_urls_are_not_in_openapi_or_routed_twice() -> None:
+    assert not set(app.openapi()["paths"]) & set(LEGACY_REDIRECTS)
 
 
 def test_every_page_file_exists_and_is_routed() -> None:
@@ -65,11 +112,26 @@ def test_every_page_file_exists_and_is_routed() -> None:
 def test_page_references_existing_assets(client: TestClient, route: str) -> None:
     html = client.get(route).text
     assert 'href="/static/css/styles.css"' in html
+    assert ('href="/static/css/admin.css"' in html) == (route in ADMIN_PAGES)
     scripts = re.findall(r'<script type="module" src="([^"]+)"', html)
     assert len(scripts) == 1
     assert scripts[0].startswith("/static/js/")
     assert client.get(scripts[0]).status_code == 200
     assert client.get("/static/css/styles.css").status_code == 200
+    assert client.get("/static/css/admin.css").status_code == 200
+
+
+@pytest.mark.parametrize("route", sorted(PAGE_FILES))
+def test_page_declares_its_portal(client: TestClient, route: str) -> None:
+    html = client.get(route).text
+    portal = "admin" if route in ADMIN_PAGES else "public"
+    assert f'<body data-portal="{portal}">' in html
+
+
+def test_pages_do_not_link_to_legacy_urls() -> None:
+    for source in [*PAGES_DIR.rglob("*.html"), *JS_DIR.rglob("*.js")]:
+        text = source.read_text(encoding="utf-8")
+        assert "/staff/" not in text and "/supervisor/dashboard" not in text, source
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -104,7 +166,7 @@ def test_openapi_excludes_page_and_static_routes() -> None:
     paths = set(app.openapi()["paths"])
     assert all(path == "/health" or path.startswith("/api/v1/") for path in paths)
     assert not paths & set(PAGE_FILES)
-    assert "/" not in paths
+    assert "/" not in paths and "/admin" not in paths
 
 
 # ---- XSS guards: dynamic data must only reach the DOM as text ----
@@ -136,8 +198,9 @@ def test_no_secrets_or_cdn_in_assets() -> None:
     for source in [*JS_DIR.rglob("*.js"), *PAGES_DIR.rglob("*.html")]:
         text = source.read_text(encoding="utf-8")
         assert "http://" not in text and "https://" not in text, source.name
-    css = (STATIC_DIR / "css" / "styles.css").read_text(encoding="utf-8")
-    assert "@import" not in css and "http" not in css
+    for name in ("styles.css", "admin.css"):
+        css = (STATIC_DIR / "css" / name).read_text(encoding="utf-8")
+        assert "@import" not in css and "http" not in css
 
 
 def test_token_is_only_kept_in_session_storage() -> None:
@@ -203,8 +266,8 @@ def test_form_payload_fields_match_api_schemas() -> None:
     from app.schemas.claim import ClaimCreate
 
     checks = {
-        "staff/bag-new.js": BagCreate,
-        "staff/bag-detail.js": BagEventCreate,
+        "admin/bag-new.js": BagCreate,
+        "admin/bag-detail.js": BagEventCreate,
         "passenger/claim-new.js": ClaimCreate,
     }
     for filename, schema in checks.items():
@@ -219,7 +282,7 @@ def test_dashboard_script_reads_keys_the_api_returns(
     """The dashboard module only uses keys present in GET /dashboard."""
     supervisor = make_user("supervisor")
     body = client.get("/api/v1/dashboard", headers=auth_headers(supervisor)).json()
-    source = (JS_DIR / "supervisor" / "dashboard.js").read_text(encoding="utf-8")
+    source = (JS_DIR / "admin" / "dashboard.js").read_text(encoding="utf-8")
     for key in ("bags_by_status", "claims_by_status", "open_claims", "overdue_claims"):
         assert key in body and key in source
     for key in ("count", "items"):

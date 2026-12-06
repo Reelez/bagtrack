@@ -22,7 +22,7 @@ const MAX_COMMENT = 1000;
 if (startPage(["agent", "supervisor"])) {
   const claimId = getIdParam("id");
   const states = createStates(document.getElementById("view"), {
-    backHref: "/staff/claims",
+    backHref: "/admin/claims",
     backLabel: "Volver a reclamos",
   });
 
@@ -123,7 +123,7 @@ if (startPage(["agent", "supervisor"])) {
           "dl",
           { class: "detail-list" },
           h("dt", { text: "Maleta" }),
-          h("dd", {}, link(`/staff/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
+          h("dd", {}, link(`/admin/bags/view?id=${claim.bag_id}`, claim.bag_tag_code)),
           h("dt", { text: "Tipo" }),
           h("dd", { text: labelOf(CLAIM_TYPE, claim.type) }),
           h("dt", { text: "Presentado" }),
