@@ -1,8 +1,8 @@
-import { apiGet, buildQuery } from "./api.js";
-import { detailPath } from "./auth.js";
-import { formatDateTime } from "./labels.js";
-import { startPage } from "./layout.js";
-import { createPager, createStates, h, link } from "./ui.js";
+import { apiGet, buildQuery } from "../api.js";
+import { detailPath } from "../auth.js";
+import { formatDateTime } from "../labels.js";
+import { startPage } from "../layout.js";
+import { createPager, createStates, h, link } from "../ui.js";
 
 const LIMIT = 50;
 
@@ -14,9 +14,9 @@ if (user) {
   function renderItem(item) {
     const unread = item.read_at === null;
     const links = [];
-    if (item.related_bag_id !== null) links.push(link(detailPath(user.role, "bag", item.related_bag_id), "Ver maleta"));
+    if (item.related_bag_id !== null) links.push(link(detailPath("bag", item.related_bag_id), "Ver maleta"));
     if (item.related_claim_id !== null) {
-      links.push(link(detailPath(user.role, "claim", item.related_claim_id), "Ver reclamo"));
+      links.push(link(detailPath("claim", item.related_claim_id), "Ver reclamo"));
     }
     return h(
       "li",

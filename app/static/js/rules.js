@@ -38,6 +38,18 @@ export function claimTypesForBag(bagStatus) {
   }
 }
 
+/**
+ * What the passenger is offered on the bag screen (ux-flows 5.3). Visual aid only:
+ * the server decides (BR-05, BR-06).
+ * Returns {kind: "open", claimId} | {kind: "claim" | "damage" | "wait"}.
+ */
+export function claimOffer(bagStatus, openClaimId) {
+  if (openClaimId !== null && openClaimId !== undefined) return { kind: "open", claimId: openClaimId };
+  if (bagStatus === "retrasado" || bagStatus === "extraviado") return { kind: "claim" };
+  if (bagStatus === "llegado" || bagStatus === "entregado") return { kind: "damage" };
+  return { kind: "wait" };
+}
+
 export function nextBagStatuses(status) {
   return BAG_TRANSITIONS[status] || [];
 }

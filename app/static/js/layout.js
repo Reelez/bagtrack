@@ -1,9 +1,8 @@
 // Shared header and navigation, drawn per role into <header id="site-header">.
 import { apiGet } from "./api.js";
 import {
-  ROLE_LABELS,
   PORTAL_ROLES,
-  currentPortal,
+  ROLE_LABELS,
   hasSession,
   loginPathFor,
   logout,
@@ -12,17 +11,9 @@ import {
 } from "./auth.js";
 import { consumeFlash, h } from "./ui.js";
 
-const NOTIFICATIONS = { href: "/notifications", text: "Notificaciones", badge: true };
 const ADMIN_NOTIFICATIONS = { href: "/admin/notifications", text: "Notificaciones", badge: true };
 
-const BRAND_BY_PORTAL = { public: "BagTrack", admin: "BagTrack Administración" };
-
 export const NAV_BY_ROLE = {
-  passenger: [
-    { href: "/passenger/bags", text: "Mis maletas" },
-    { href: "/passenger/claims", text: "Mis reclamos" },
-    NOTIFICATIONS,
-  ],
   agent: [
     { href: "/admin/bags", text: "Maletas" },
     { href: "/admin/claims", text: "Reclamos" },
@@ -72,15 +63,13 @@ export function mountLayout(user) {
     h(
       "div",
       { class: "header-inner" },
-      h("span", { class: "brand", text: BRAND_BY_PORTAL[currentPortal()] }),
+      h("span", { class: "brand", text: "BagTrack Administración" }),
       h("nav", { "aria-label": "Principal" }, h("ul", { class: "nav-list" }, items)),
       h(
         "div",
         { class: "user-box" },
-        currentPortal() === "admin"
-          ? h("span", { class: "role-badge", text: ROLE_LABELS[user.role] || user.role })
-          : null,
-        h("span", { text: currentPortal() === "admin" ? user.name : `${user.name} (${ROLE_LABELS[user.role] || user.role})` }),
+        h("span", { class: "role-badge", text: ROLE_LABELS[user.role] || user.role }),
+        h("span", { text: user.name }),
         h("button", { type: "button", class: "button button-secondary", onclick: logout, text: "Salir" }),
       ),
     ),
@@ -88,16 +77,16 @@ export function mountLayout(user) {
 }
 
 /**
- * Common start of every authenticated page. Returns the user, or null after
- * redirecting. Without explicit roles the page accepts every role of its portal.
+ * Common start of every staff page. Returns the user, or null after redirecting.
+ * Without explicit roles the page accepts every staff role.
  */
-export function startPage(allowedRoles = PORTAL_ROLES[currentPortal()]) {
+export function startPage(allowedRoles = PORTAL_ROLES.admin) {
   const user = requireRole(allowedRoles);
   if (!user) return null;
   // A bfcache-restored page skips the scripts: re-check the session after logout.
   window.addEventListener("pageshow", (event) => {
     if (shouldLeaveOnPageShow(event.persisted, hasSession())) {
-      window.location.replace(loginPathFor(currentPortal()));
+      window.location.replace(loginPathFor("admin"));
     }
   });
   mountLayout(user);

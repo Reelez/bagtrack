@@ -1,5 +1,6 @@
-import { apiPost } from "./api.js";
-import { checkLoginRole, currentPortal, getUser, hasSession, homeFor, saveSession } from "./auth.js";
+// Staff login (agent, supervisor). The public portal has no login (ADR-0009).
+import { apiPost } from "../api.js";
+import { checkLoginRole, getUser, hasSession, homeFor, saveSession } from "../auth.js";
 import {
   applyServerErrors,
   clearFieldErrors,
@@ -9,19 +10,17 @@ import {
   setFieldError,
   setSubmitting,
   showMessage,
-} from "./ui.js";
-import { isValidEmail } from "./rules.js";
+} from "../ui.js";
+import { isValidEmail } from "../rules.js";
 
 const form = document.getElementById("login-form");
 const submit = form.querySelector("button[type='submit']");
-const portal = currentPortal();
 
 if (hasSession()) {
   window.location.replace(homeFor(getUser().role));
 }
 
 if (getParam("expired")) showMessage("Tu sesión expiró. Inicia sesión de nuevo.", "error");
-else if (getParam("registered")) showMessage("Cuenta creada. Inicia sesión.", "success");
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -49,17 +48,13 @@ form.addEventListener("submit", async (event) => {
       { email: emailValue, password: password.value },
       { auth: false },
     );
-    // Each portal only accepts its own roles. A rejected account is never saved:
-    // the token stays in this local variable and is dropped with it.
-    const verdict = checkLoginRole(portal, data.user.role);
+    // Only staff roles are kept. A rejected account is never saved: the token
+    // stays in this local variable and is dropped with it.
+    const verdict = checkLoginRole(data.user.role);
     if (!verdict.ok) {
       setSubmitting(submit, false);
       password.value = "";
-      showMessage(
-        verdict.message,
-        "error",
-        verdict.href ? { href: verdict.href, text: verdict.linkText } : null,
-      );
+      showMessage(verdict.message, "error");
       return;
     }
     saveSession(data);

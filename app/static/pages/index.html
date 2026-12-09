@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BagTrack - Seguimiento de equipaje</title>
+<title>BagTrack - ¿Dónde está mi maleta?</title>
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/styles.css">
 </head>
@@ -12,27 +12,17 @@
 <header class="site-header">
 <div class="header-inner">
 <span class="brand">BagTrack</span>
-<nav class="header-cta" aria-label="Acceso">
-<a href="/login" class="nav-link">Iniciar sesión</a>
-<a href="/register" class="button button-small">Crear cuenta</a>
-</nav>
 </div>
 </header>
 <main id="main" tabindex="-1">
-<div id="message-area" role="status" aria-live="polite"></div>
-<div id="alert-area" role="alert"></div>
-<section class="hero">
+<section class="hero hero-compact">
 <img class="hero-scene" src="/static/img/hero-scene.svg" alt="" width="1200" height="560" aria-hidden="true" decoding="async" fetchpriority="high">
 <img class="hero-clouds" src="/static/img/hero-clouds.svg" alt="" width="1600" height="220" aria-hidden="true" decoding="async">
 <img class="hero-plane" src="/static/img/hero-plane.svg" alt="" width="240" height="80" aria-hidden="true" decoding="async">
 <div class="hero-body">
-<p class="eyebrow">Portal del pasajero</p>
-<h1 id="page-title">Sabe dónde está tu <span class="accent">equipaje</span></h1>
-<p class="lead">Consulta el estado y el historial de tus maletas y presenta un reclamo si se retrasan, se extravían o llegan dañadas.</p>
-<p class="actions">
-<a href="/login" class="button button-sun">Iniciar sesión</a>
-<a href="/register" class="button button-ghost">Crear cuenta</a>
-</p>
+<p class="eyebrow">Sin cuenta ni contraseña</p>
+<h1 id="page-title">¿Dónde está mi <span class="accent">maleta</span>?</h1>
+<p class="lead">Consulta el estado y la ruta de tu equipaje con dos datos de tu compra. No necesitas crear una cuenta.</p>
 </div>
 <div class="hero-tag" aria-hidden="true">
 <span class="hero-tag-label">Equipaje</span>
@@ -40,12 +30,40 @@
 <ul class="hero-tag-route"><li></li><li></li><li></li><li></li></ul>
 </div>
 </section>
+<section class="lookup-card" aria-labelledby="lookup-title">
+<h2 id="lookup-title">Consulta tu equipaje</h2>
+<p class="lookup-lead">Escribe tu código de compra y tu cédula. Tarda menos de un minuto.</p>
+<div id="open-lookup" class="open-lookup" hidden>
+<p id="open-lookup-text">Tienes una consulta abierta.</p>
+<p class="actions">
+<a href="/track" class="button button-small">Ver mi equipaje</a>
+<button type="button" id="end-lookup" class="button button-secondary button-small">Terminar consulta</button>
+</p>
+</div>
+<div id="message-area" role="status" aria-live="polite"></div>
+<div id="alert-area" role="alert"></div>
+<form id="lookup-form" method="post" action="/" novalidate>
+<div class="field">
+<label for="ticket-code">Código de compra *</label>
+<input id="ticket-code" name="ticket_code" type="text" class="input-code" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="20" placeholder="Q4K7MZ" required aria-describedby="ticket-code-hint">
+<p class="hint" id="ticket-code-hint">6 letras y números, por ejemplo Q4K7MZ. Está en el correo de confirmación de tu compra y en tu pase de abordar.</p>
+</div>
+<div class="field">
+<label for="cedula">Cédula *</label>
+<input id="cedula" name="cedula" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="40" placeholder="8-123-4567" required aria-describedby="cedula-hint">
+<p class="hint" id="cedula-hint">Escríbela como prefieras: con o sin guiones o espacios.</p>
+</div>
+<button type="submit" id="lookup-submit" class="button button-wide">Consultar mi equipaje</button>
+<p id="lockout-timer" class="lockout-timer" hidden></p>
+<p class="privacy-note">Usamos estos datos solo para encontrar tu compra. Tu cédula no se guarda en tu navegador.</p>
+</form>
+</section>
 <h2 class="section-title">Cómo funciona</h2>
-<p class="section-lead">Tres pasos, desde el mostrador hasta la entrega.</p>
+<p class="section-lead">Tres pasos, sin cuenta y sin filas.</p>
 <ol class="steps">
-<li><img src="/static/img/icon-bag.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Consulta tus maletas</strong><span>Revisa el estado actual de cada maleta registrada a tu nombre.</span></li>
-<li><img src="/static/img/icon-route.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Sigue su recorrido</strong><span>Mira el historial de movimientos, del registro a la entrega.</span></li>
-<li><img src="/static/img/icon-claim.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Presenta un reclamo</strong><span>Si hay un problema, inicia el reclamo y recibe la respuesta del personal.</span></li>
+<li><img src="/static/img/icon-bag.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Ingresa tus datos</strong><span>Escribe el código de tu compra y tu cédula en el formulario de arriba.</span></li>
+<li><img src="/static/img/icon-route.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Mira dónde va tu equipaje</strong><span>Revisa el estado de cada maleta y su ruta, del mostrador a la entrega.</span></li>
+<li><img src="/static/img/icon-claim.svg" alt="" width="52" height="52" aria-hidden="true"><strong>Reclama si hace falta</strong><span>Si se retrasa, se pierde o llega dañada, presenta tu reclamo en pocos minutos.</span></li>
 </ol>
 <section class="route-demo" aria-labelledby="route-title">
 <h2 id="route-title">Cada etapa, a la vista</h2>
@@ -58,18 +76,17 @@
 </ol>
 </section>
 <ul class="perk-list">
-<li><strong>Estado actual</strong>Un vistazo a cada maleta de tu cuenta.</li>
-<li><strong>Historial completo</strong>Fecha, lugar y estado de cada movimiento.</li>
-<li><strong>Avisos</strong>Notificaciones cuando cambia el estado.</li>
+<li><strong>Estado actual</strong>Un vistazo a cada maleta de tu compra.</li>
+<li><strong>Ruta completa</strong>Fecha, lugar y estado de cada movimiento.</li>
+<li><strong>Avisos por correo</strong>Te escribimos cuando cambia el estado, si tu compra tiene correo.</li>
 <li><strong>Reclamos en línea</strong>Sin filas ni papeleo en el aeropuerto.</li>
 </ul>
 <section class="cta-band" aria-labelledby="cta-title">
 <div>
-<h2 id="cta-title">Empieza en menos de un minuto</h2>
-<p>Crea tu cuenta y consulta tus maletas cuando quieras.</p>
+<h2 id="cta-title">Consulta en menos de un minuto</h2>
+<p>Ten a mano tu código de compra y tu cédula.</p>
 <p class="actions">
-<a href="/register" class="button button-sun">Crear cuenta</a>
-<a href="/login" class="button button-ghost">Ya tengo cuenta</a>
+<a href="#ticket-code" class="button button-sun">Ir al formulario</a>
 </p>
 </div>
 <img src="/static/img/conveyor.svg" alt="Cinta de equipaje con maletas de colores avanzando hacia la entrega" width="640" height="300" loading="lazy" decoding="async">
