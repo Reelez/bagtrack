@@ -13,6 +13,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Changed (issue #85)
 
+- Rediseño del formulario de consulta de la portada: tarjeta con jerarquía clara, iconos SVG de boleto y cédula dentro de los campos, entradas de 56 px, vista previa de la normalización del código ("Se leerá como Q4K7MZ"), botón con estado de carga y aviso de privacidad con candado. Sin cambios en rutas ni en el contrato de la API.
 - Las URLs `/login`, `/register`, `/notifications` y `/passenger/*` ya no son pantallas: responden 308 a `/` sin cadena de consulta. Se eliminan sus páginas, módulos y la ilustración `auth-scene.svg`.
 - `auth.js`, `layout.js` y `login.js` quedan solo para el personal (`login.js` pasa a `js/admin/login.js` y `notifications.js` a `js/admin/notifications.js`); el formulario de `/admin/login` ya no enlaza al portal público.
 - Pendiente para el issue #86: `admin/bag-new.js` sigue enviando el cuerpo de la versión 1.1.0 a `POST /bags`, y el contador de notificaciones sin leer del encabezado usa `read_at`, que ya no se asigna.

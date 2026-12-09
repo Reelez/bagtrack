@@ -141,6 +141,14 @@ def test_lookup_fields_are_labelled_and_forgiving(client: TestClient) -> None:
     assert "con o sin guiones o espacios" in html
 
 
+def test_lookup_card_has_icons_preview_and_trust_note(client: TestClient) -> None:
+    html = client.get("/").text
+    assert html.count('class="input-icon"') == 2
+    assert 'id="ticket-code-preview"' in html
+    assert 'class="privacy-note"' in html and "no se guarda en tu navegador" in html
+    assert "<svg" in html and "<script>" not in html and "style=" not in html
+
+
 @pytest.mark.parametrize("route", TRACK_PAGES)
 def test_track_pages_have_a_stable_shell(client: TestClient, route: str) -> None:
     html = client.get(route).text

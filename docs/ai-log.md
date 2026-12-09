@@ -286,3 +286,10 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: el trabajo previo ya cubría rutas, páginas, módulos, estilos, pruebas y documentación; se verificó y se confirmó en cinco commits. Ruff, bandit, pytest (801 pruebas, cobertura 99 %) y pruebas de Node en verde.
 - Revisión humana: pendiente la revisión del code-reviewer y del director; el recorrido manual (consulta en menos de 1 minuto, reclamo en menos de 3) no se realizó en un navegador.
 - Aprendizaje: `node --test tests/js` falla en Windows con un directorio; hay que pasar los archivos `*.test.mjs`. Las herramientas de Python están en `.venv/Scripts` y no en el PATH.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: modernizar el formulario de consulta de la portada pública (issue #85) sin cambiar rutas ni contrato de la API.
+- Prompt/instrucción (resumen): tarjeta centrada con jerarquía, entradas de 48 px o más con iconos SVG, estados del botón (carga con spinner), errores por campo y alertas 404/429, ayuda de formato, vista previa de la normalización, nota de privacidad, móvil primero, contraste AA, foco visible y `prefers-reduced-motion`.
+- Resultado: nueva tarjeta con franja de marca, insignia, iconos dentro de los campos, entradas de 56 px, botón con spinner y vista previa "Se leerá como ...", todo con `textContent` y sin `innerHTML`. Se agregó una prueba de marcado. Ruff, bandit, pytest y pruebas de Node en verde.
+- Revisión humana: pendiente; no se verificó en un navegador real a 390 px ni con lector de pantalla. No existía el archivo de la habilidad `interface-design`, por lo que se siguió el lenguaje visual de `styles.css`.
+- Aprendizaje: `setSubmitting` reemplaza el texto del botón, así que el spinner se añade con una clase y un pseudoelemento en lugar de insertar nodos. Las pruebas existentes exigen el marcado exacto de `label` e `input`, por lo que los iconos van en un contenedor aparte.

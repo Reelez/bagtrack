@@ -4,7 +4,7 @@
 import { apiPost } from "./api.js";
 import { clearTicketSession, getTicketSummary, hasTicketSession, saveTicketSession } from "./auth.js";
 import { describeLookupError, ENDED_MESSAGE, EXPIRED_MESSAGE, formatCountdown, secondsLeft } from "./messages.js";
-import { validateLookup } from "./normalize.js";
+import { normalizeTicketCode, validateLookup } from "./normalize.js";
 import {
   clearFieldErrors,
   clearMessage,
@@ -21,6 +21,7 @@ const form = document.getElementById("lookup-form");
 const codeInput = document.getElementById("ticket-code");
 const cedulaInput = document.getElementById("cedula");
 const submit = document.getElementById("lookup-submit");
+const previewNode = document.getElementById("ticket-code-preview");
 const timerNode = document.getElementById("lockout-timer");
 const openNotice = document.getElementById("open-lookup");
 const openText = document.getElementById("open-lookup-text");
@@ -91,6 +92,16 @@ function startLockout(retryAfter) {
   if (lockTimer === null) lockTimer = window.setInterval(tickLockout, 1000);
 }
 
+// ---- Normalization feedback: show how the code will be read ----
+
+codeInput.addEventListener("input", () => {
+  const raw = codeInput.value;
+  const normalized = normalizeTicketCode(raw);
+  const changed = normalized !== "" && normalized !== raw;
+  previewNode.hidden = !changed;
+  previewNode.textContent = changed ? `Se leerá como ${normalized}` : "";
+});
+
 // ---- Submit ----
 
 form.addEventListener("submit", async (event) => {
@@ -108,6 +119,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   setSubmitting(submit, true, "Consultando...");
+  submit.classList.add("is-loading");
   try {
     const { data } = await apiPost("/tracking/lookup", verdict.payload, { auth: false });
     saveTicketSession(data);
@@ -115,6 +127,7 @@ form.addEventListener("submit", async (event) => {
     window.location.assign("/track");
   } catch (err) {
     setSubmitting(submit, false);
+    submit.classList.remove("is-loading");
     const result = describeLookupError(err);
     if (result.clearCedula) cedulaInput.value = "";
     if (result.fields.ticket_code) setFieldError(codeInput, result.fields.ticket_code);
