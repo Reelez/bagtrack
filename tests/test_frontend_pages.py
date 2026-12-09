@@ -137,8 +137,28 @@ def test_lookup_fields_are_labelled_and_forgiving(client: TestClient) -> None:
         assert f'aria-describedby="{field}-hint"' in tag.group(0)
         assert f'id="{field}-hint"' in html
     assert 'autocapitalize="characters"' in html
-    assert "Q4K7MZ" in html and "8-123-4567" in html
+    assert "Q4K7MZ" in html and "PA1234567" in html
     assert "con o sin guiones o espacios" in html
+
+
+def test_lookup_form_uses_the_purchase_id_and_passport_copy(client: TestClient) -> None:
+    html = client.get("/").text
+    assert "ID de compra *</label>" in html
+    assert "Número de pasaporte *</label>" in html
+    assert "Escribe tu ID de compra y tu número de pasaporte." in html
+    assert "Escríbelo como prefieras: con o sin guiones o espacios." in html
+    assert "Cédula" not in html
+    # Fields and button sit inside one framed panel, with a divider before the button.
+    panel = html.index('class="form-panel"')
+    assert panel < html.index('id="ticket-code"') < html.index('id="cedula"')
+    assert html.index('id="cedula"') < html.index('class="form-actions"')
+    assert html.index('class="form-actions"') < html.index('id="lookup-submit"')
+
+
+def test_lookup_form_text_is_large_and_framed(client: TestClient) -> None:
+    css = client.get("/static/css/styles.css").text
+    assert ".form-panel {" in css and ".form-actions {" in css
+    assert "min-height: 3.75rem" in css and "font-size: 1.3125rem" in css
 
 
 def test_lookup_card_has_icons_preview_and_trust_note(client: TestClient) -> None:

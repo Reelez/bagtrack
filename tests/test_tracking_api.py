@@ -14,7 +14,11 @@ from app.models import BagEvent, Claim, Notification, User
 
 CEDULA = "8-123-4567"
 LOOKUP = "/api/v1/tracking/lookup"
-NOT_FOUND_BODY = {"detail": "No encontramos una compra con ese código y ese documento."}
+NOT_FOUND_BODY = {
+    "detail": (
+        "No encontramos una compra con ese ID de compra y ese número de pasaporte."
+    )
+}
 
 
 def _lookup(client: TestClient, code: str, cedula: str = CEDULA):

@@ -15,15 +15,15 @@ export const MAX_TICKET_CODE_INPUT = 20;
 export const MAX_CEDULA_INPUT = 40;
 
 export const TICKET_CODE_MESSAGES = {
-  empty: "Escribe el código de compra.",
-  length: "El código de compra tiene 6 letras y números, por ejemplo Q4K7MZ.",
+  empty: "Escribe el ID de compra.",
+  length: "El ID de compra tiene 6 letras y números, por ejemplo Q4K7MZ.",
   lookAlike:
-    "El código no usa la letra O ni el número 0, ni la letra I ni el número 1. Revisa esos caracteres.",
+    "El ID de compra no usa la letra O ni el número 0, ni la letra I ni el número 1. Revisa esos caracteres.",
 };
 
 export const CEDULA_MESSAGES = {
-  empty: "Escribe tu cédula o tu número de pasaporte.",
-  invalid: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números.",
+  empty: "Escribe tu número de pasaporte.",
+  invalid: "Revisa tu número de pasaporte. Debe tener entre 4 y 20 letras o números.",
 };
 
 /** NFKC, no spaces or hyphens, upper case. Never throws. */

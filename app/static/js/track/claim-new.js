@@ -37,7 +37,7 @@ if (startTrackPage()) {
     const tail =
       summary && summary.email_notifications
         ? "Te avisaremos por correo cuando cambie su estado."
-        : "Consulta aquí su estado cuando quieras con tu código de compra y tu documento de identidad.";
+        : "Consulta aquí su estado cuando quieras con tu ID de compra y tu número de pasaporte.";
     return `Recibimos tu reclamo N° ${claimId}. ${tail}`;
   }
 
