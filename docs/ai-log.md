@@ -293,3 +293,10 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: nueva tarjeta con franja de marca, insignia, iconos dentro de los campos, entradas de 56 px, botón con spinner y vista previa "Se leerá como ...", todo con `textContent` y sin `innerHTML`. Se agregó una prueba de marcado. Ruff, bandit, pytest y pruebas de Node en verde.
 - Revisión humana: pendiente; no se verificó en un navegador real a 390 px ni con lector de pantalla. No existía el archivo de la habilidad `interface-design`, por lo que se siguió el lenguaje visual de `styles.css`.
 - Aprendizaje: `setSubmitting` reemplaza el texto del botón, así que el spinner se añade con una clase y un pseudoelemento en lugar de insertar nodos. Las pruebas existentes exigen el marcado exacto de `label` e `input`, por lo que los iconos van en un contenedor aparte.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: encapsular la consulta de la portada como un mini formulario con el mismo sistema de diseño (issue #85).
+- Prompt/instrucción (resumen): usar el texto indicado, hacer un componente compacto y autocontenido con los tokens existentes y aplicar la habilidad `design-taste-frontend` solo en sus principios aplicables a un formulario funcional.
+- Resultado: la tarjeta pasa a `.mini-form` (26 rem, radio y sombra del sistema, sin degradado ni insignia grande, campos y botón de 48 px, espaciado de 4 px). Se conservan ids, validación, vista previa, estado de carga y alertas. El texto ya coincidía con el solicitado. No se tocaron rutas, API ni administración.
+- Revisión humana: pendiente; no se verificó visualmente en un navegador real ni a 390 px. No se ejecutaron los verificadores de la habilidad porque arman un gate y crean archivos en el repositorio y están pensados para sitios de marketing.
+- Aprendizaje: de la habilidad solo aplican bordes iguales, espaciado consistente, texto directo y microinteracciones discretas; fotos, escenas y entradas animadas del hero no encajan en un formulario dentro de una aplicación.

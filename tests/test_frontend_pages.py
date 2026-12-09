@@ -143,6 +143,8 @@ def test_lookup_fields_are_labelled_and_forgiving(client: TestClient) -> None:
 
 def test_lookup_card_has_icons_preview_and_trust_note(client: TestClient) -> None:
     html = client.get("/").text
+    assert 'class="mini-form"' in html and "Consulta tu equipaje" in html
+    assert "Tarda menos de un minuto." in html
     assert html.count('class="input-icon"') == 2
     assert 'id="ticket-code-preview"' in html
     assert 'class="privacy-note"' in html and "no se guarda en tu navegador" in html
