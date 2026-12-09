@@ -1,6 +1,6 @@
 # Flujos de UX y wireframes de BagTrack
 
-Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7, y la nota "Cambio de alcance 2026-12-06"), `docs/specs/api.md` (sección 10) y `docs/specs/acceptance-criteria.md`. La interfaz se divide en un portal público y un portal de administración (ADR-0008). Desde el cambio de alcance del 2026-12-06 (ADR-0009) el portal público **no tiene inicio de sesión ni registro**: el pasajero consulta con el código de compra de su ticket y su cédula. No define alcance nuevo fuera de esa decisión.
+Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7, y la nota "Cambio de alcance 2026-12-06"), `docs/specs/api.md` (sección 10) y `docs/specs/acceptance-criteria.md`. La interfaz se divide en un portal público y un portal de administración (ADR-0008). Desde el cambio de alcance del 2026-12-06 (ADR-0009) el portal público **no tiene inicio de sesión ni registro**: el pasajero consulta con el código de compra de su ticket y su documento de identidad (cédula o pasaporte). No define alcance nuevo fuera de esa decisión.
 
 Estado: este documento describe la interfaz objetivo de la versión 2.0.0. Las secciones 1 a 6 y 10 a 12 cambiaron el 2026-12-06; las secciones 7 a 9 (panel, insignias, guía de estilo y diseño visual) no cambian. La implementación corresponde a los issues #85 (portal público, implementado) y #86 (administración); hasta que se cierre el #86, el portal de administración conserva las pantallas de la versión 1.1.0.
 
@@ -14,7 +14,7 @@ Objetivos medibles de diseño:
 - HTML semántico, JavaScript sin dependencias (módulos ES nativos) y CSS sin paso de compilación. Sin frameworks.
 - FastAPI sirve los archivos estáticos y las páginas HTML. El frontend consume la API bajo `/api/v1` en el mismo origen (no se requiere CORS).
 - Sesión del personal: el token se guarda en `sessionStorage` (clave `bagtrack_token`) junto con el usuario (`bagtrack_user`). Dura 3600 s.
-- Consulta del pasajero: el token de consulta se guarda en `sessionStorage` (clave `bagtrack_ticket_token`) junto con el resumen del ticket (`bagtrack_ticket`, JSON de `TicketSummaryOut`). Dura 1800 s. Se usa `sessionStorage` para que la consulta termine al cerrar la pestaña. La cédula nunca se guarda en el navegador: solo viaja en el cuerpo de `POST /tracking/lookup`.
+- Consulta del pasajero: el token de consulta se guarda en `sessionStorage` (clave `bagtrack_ticket_token`) junto con el resumen del ticket (`bagtrack_ticket`, JSON de `TicketSummaryOut`). Dura 1800 s. Se usa `sessionStorage` para que la consulta termine al cerrar la pestaña. El documento de identidad nunca se guarda en el navegador: solo viaja en el cuerpo de `POST /tracking/lookup`.
 - Ambos tokens se envían como `Authorization: Bearer <token>`; `api.js` elige el token según el portal de la página (`data-portal`).
 - Todo texto insertado desde la API se asigna con `textContent`, nunca con `innerHTML`, para evitar XSS.
 - Idioma de la interfaz: español neutro. Los identificadores, rutas y nombres de archivo van en inglés.
@@ -39,7 +39,7 @@ Objetivos medibles de diseño:
 | Panel del supervisor | `/admin/dashboard` | supervisor | RF-10 |
 | Notificaciones enviadas | `/admin/notifications` | agent, supervisor | RF-09 |
 
-"Pasajero verificado" es quien completó la consulta con código de compra y cédula y tiene un token de consulta vigente. Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de ruta para que cada página sea un archivo HTML estático.
+"Pasajero verificado" es quien completó la consulta con código de compra y documento de identidad y tiene un token de consulta vigente. Se usa un identificador por parámetro de consulta (`?id=`) y no por segmento de ruta para que cada página sea un archivo HTML estático.
 
 Pantallas eliminadas: `/login`, `/register`, `/notifications` y `/passenger/*`. Sus URLs responden 308 hacia `/` sin conservar la cadena de consulta (no hay equivalente uno a uno).
 
@@ -59,7 +59,7 @@ El inicio de sesión de administración solo existe para el personal; ya no hay 
  PORTAL PÚBLICO (sin cuenta)
  +-------------------------------+   POST /tracking/lookup   +--------------------+
  | /  portada + formulario       |-------------------------->| /track             |
- |    código de compra + cédula  |<--- 404 / 429 / 422 ------|  vuelo y maletas   |
+ |    código de compra + documento |<--- 404 / 429 / 422 ------|  vuelo y maletas   |
  +-------------------------------+   (mensaje en el form)    +--------------------+
         ^                                                       |           |
         | "Terminar consulta" o 401 (consulta vencida)          v           v
@@ -112,7 +112,7 @@ Regla de envío de formularios: al enviar se deshabilita el botón y su texto ca
 
 Los errores 422 de esquema traen `detail` como lista de objetos (`loc`, `msg`); se muestra un mensaje en español junto al campo cuyo último elemento de `loc` coincide con el nombre. Los errores con `detail` de texto se muestran en la zona de mensajes del formulario.
 
-## 5. Portal público: consulta por código de compra y cédula (issue #85)
+## 5. Portal público: consulta por código de compra y documento de identidad (issue #85)
 
 Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; entrada tolerante (mayúsculas, espacios y guiones no importan); mensajes que dicen qué hacer, no qué falló internamente; ningún dato de otra compra.
 
@@ -131,9 +131,10 @@ Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; 
 |  6 letras y números. Está en el correo de confirmación de    |
 |  tu compra y en tu pase de abordar.                          |
 |                                                              |
-|  Cédula *                                                    |
-|  [ 8-123-4567__________ ]                                    |
-|  Escríbela como prefieras: con o sin guiones o espacios.     |
+|  Cédula o pasaporte *                                        |
+|  [ 8-123-4567 o PA1234567 ]                                  |
+|  Escribe tu cédula o tu número de pasaporte, con o sin       |
+|  guiones o espacios.                                         |
 |                                                              |
 |  [ Consultar mi equipaje ]                                   |
 |                                                              |
@@ -148,14 +149,14 @@ Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; 
   - Código vacío: "Escribe el código de compra."
   - Código que no queda en 6 caracteres: "El código de compra tiene 6 letras y números, por ejemplo Q4K7MZ."
   - Código con `O`, `0`, `I` o `1`: "El código no usa la letra O ni el número 0, ni la letra I ni el número 1. Revisa esos caracteres."
-  - Cédula vacía: "Escribe tu número de cédula."
-  - Cédula con caracteres que no sean letras, números, espacios o guiones, o con menos de 4 o más de 20 caracteres tras normalizar: "Revisa tu número de cédula."
-- Envío: `POST /tracking/lookup` con `{ticket_code, cedula}` normalizados. 200: guardar `access_token` y `ticket` en `sessionStorage`, borrar el campo de cédula y navegar a `/track`.
-- Respuestas de error (mensaje en la zona del formulario, con `role="alert"`, sin perder el código escrito; la cédula sí se borra tras un 404 para no dejarla visible):
+  - Documento vacío: "Escribe tu cédula o tu número de pasaporte."
+  - Documento con caracteres que no sean letras, números, espacios o guiones, o con menos de 4 o más de 20 caracteres tras normalizar: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números." El campo acepta cualquier documento de identidad (cédula panameña o pasaporte de un pasajero extranjero); `cedula` es solo el nombre interno del campo (ADR-0009).
+- Envío: `POST /tracking/lookup` con `{ticket_code, cedula}` normalizados. 200: guardar `access_token` y `ticket` en `sessionStorage`, borrar el campo del documento y navegar a `/track`.
+- Respuestas de error (mensaje en la zona del formulario, con `role="alert"`, sin perder el código escrito; el documento sí se borra tras un 404 para no dejarla visible):
 
 | Código | Mensaje |
 |---|---|
-| 404 | "No encontramos una compra con ese código y esa cédula. Revisa los datos e inténtalo de nuevo." (el mismo mensaje en ambos casos, BR-11) |
+| 404 | "No encontramos una compra con ese código y ese documento. Revisa los datos e inténtalo de nuevo." (el mismo mensaje en ambos casos, BR-11) |
 | 429 | "Hiciste varios intentos seguidos. Por seguridad, espera {n} minutos e inténtalo de nuevo." (`n` = `Retry-After` redondeado hacia arriba en minutos; el botón queda deshabilitado hasta entonces y un texto "Podrás intentarlo de nuevo en 14:32." cuenta hacia atrás sin anunciarse a cada segundo; al llegar a cero se habilita el botón) |
 | 422 | Mensaje del campo correspondiente, como en la validación del cliente |
 | Red o 5xx | Mensaje de la sección 4 con "Reintentar" |
@@ -239,7 +240,7 @@ Cuéntanos qué pasó * (máximo 1000 caracteres)
 - Carga: `GET /tracking/bags/{bag_id}` para mostrar la etiqueta y el estado. Opciones según el estado (ayuda visual): `retrasado` ofrece "retrasada"; `extraviado` ofrece "extraviada"; `llegado` y `entregado` ofrecen solo "dañada". Si solo hay una opción, queda seleccionada.
 - Envío: `POST /tracking/claims` con `{bag_id, type, description}`; `type` usa `retrasada`, `extraviada` o `danada`.
 - Validaciones: tipo obligatorio ("Elige el tipo de reclamo."); descripción obligatoria, 1 a 1000 caracteres ("Cuéntanos brevemente qué pasó."), con contador visible.
-- 201: navegar a `/track/claims/view?id={id}` con "Recibimos tu reclamo N° {id}." más "Te avisaremos por correo cuando cambie su estado." o, sin correo, "Consulta aquí su estado cuando quieras con tu código de compra y tu cédula."
+- 201: navegar a `/track/claims/view?id={id}` con "Recibimos tu reclamo N° {id}." más "Te avisaremos por correo cuando cambie su estado." o, sin correo, "Consulta aquí su estado cuando quieras con tu código de compra y tu documento de identidad."
 - 409: "Ya tienes un reclamo abierto para esta maleta." con enlace al reclamo. 422 con `detail` de texto: "Por ahora no se puede presentar este tipo de reclamo para esta maleta." 404 y 401: sección 4.
 
 ### 5.5 Reclamos de la compra (`/track/claims`)
@@ -282,8 +283,8 @@ Respuesta de la aerolínea: (aparece al resolver o rechazar)
 Desviaciones respecto de los bocetos anteriores, todas de presentación o de refuerzo:
 
 - La portada usa un encabezado de héroe más corto y la ficha de consulta (`.lookup-card`, una etiqueta de equipaje con su orificio) se superpone a su borde inferior para que el formulario sea el foco. El eyebrow dice "Sin cuenta ni contraseña" y los tres pasos son "Ingresa tus datos", "Mira dónde va tu equipaje" y "Reclama si hace falta".
-- El formulario declara `method="post" action="/"`: si el script no se ejecutara, el navegador no pondría la cédula en la URL (la ruta `/` solo admite GET y responde 405).
-- Los campos de la portada usan los identificadores `ticket-code` y `cedula` (nombres `ticket_code` y `cedula`); `inputmode="text"` porque la cédula puede llevar letras (`PE-12-345`, `E-8-12345`).
+- El formulario declara `method="post" action="/"`: si el script no se ejecutara, el navegador no pondría el documento en la URL (la ruta `/` solo admite GET y responde 405).
+- Los campos de la portada usan los identificadores `ticket-code` y `cedula` (nombres `ticket_code` y `cedula`); `inputmode="text"` porque el documento puede llevar letras (`PE-12-345`, `E-8-12345`, `PA1234567`).
 - El código se muestra en mayúsculas con CSS; la normalización real ocurre al enviar.
 - En el resumen, la tarjeta de cada maleta agrega la explicación del estado en lenguaje sencillo (`BAG_STATUS_HELP` en `labels.js`). En la ruta, la última parada lleva la marca "Ubicación actual" además del estilo.
 - El detalle de reclamo muestra un progreso de dos pasos construido con `created_at`, el estado y `resolved_at`, porque la API no guarda un historial de reclamos (brecha B3).
@@ -637,7 +638,7 @@ app/static/
 │   ├── ui.js                 # estados, mensajes, errores por campo, foco
 │   ├── labels.js             # etiquetas, insignias y fechas
 │   ├── layout.js             # encabezado y menú por portal
-│   ├── normalize.js          # normalización del código de compra y de la cédula (5.1)
+│   ├── normalize.js          # normalización del código de compra y del documento de identidad (5.1)
 │   ├── messages.js           # mensajes de error de la consulta y del reclamo, cuenta regresiva del 429
 │   ├── home.js               # portada: formulario de consulta (5.1)
 │   ├── track/

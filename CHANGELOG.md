@@ -13,6 +13,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Changed (issue #85)
 
+- El campo de identidad de la consulta pública acepta cualquier documento de identidad (cédula o pasaporte) para no excluir a pasajeros extranjeros: etiqueta "Cédula o pasaporte", ejemplo y ayuda nuevos, mensajes de validación y del 404 uniforme sin referencia exclusiva a la cédula, y documentación actualizada (adenda en ADR-0009). La validación y el contrato de la API no cambian; `cedula` y `cedula_hash` se conservan como nombres internos.
 - Rediseño del formulario de consulta de la portada: tarjeta con jerarquía clara, iconos SVG de boleto y cédula dentro de los campos, entradas de 56 px, vista previa de la normalización del código ("Se leerá como Q4K7MZ"), botón con estado de carga y aviso de privacidad con candado. Sin cambios en rutas ni en el contrato de la API.
 - El formulario de consulta pasa a ser un mini formulario compacto (`.mini-form`, 26 rem) con los mismos tokens de radio, sombra y escala tipográfica del resto del portal: sin degradado, campos de 48 px, texto de ayuda de 13 px y botón de 48 px. Mismos ids, validación y estados.
 - Las URLs `/login`, `/register`, `/notifications` y `/passenger/*` ya no son pantallas: responden 308 a `/` sin cadena de consulta. Se eliminan sus páginas, módulos y la ilustración `auth-scene.svg`.

@@ -28,7 +28,7 @@ Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor
 
 | Rol | Qué puede hacer |
 |---|---|
-| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su cédula y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública es `/tracking/*` y la interfaz llega con los issues #85 y #86 |
+| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su documento de identidad (cédula o pasaporte) y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública es `/tracking/*` y la interfaz llega con los issues #85 y #86 |
 | `agent` | Iniciar sesión en el portal de administración, ver un ticket por su código, registrar maletas con el código de compra, cambiar su estado con ubicación y nota, listar reclamos con filtros por estado y tipo y cambiarles el estado con comentario, y ver la bandeja de notificaciones |
 | `supervisor` | Todo lo del agente, más el panel con totales por estado, reclamos abiertos y reclamos atrasados (más de 48 horas sin resolverse) |
 
@@ -62,7 +62,7 @@ python -m app.seed                     # carga los datos simulados (RF-11)
 uvicorn app.main:app --reload          # http://localhost:8000 (GET /health, /docs)
 ```
 
-Con la aplicación en marcha, abre http://localhost:8000/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y la cédula `8-123-4567`; ver "Datos simulados"). El personal entra por `/admin`.
+Con la aplicación en marcha, abre http://localhost:8000/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y el documento `8-123-4567`; ver "Datos simulados"). El personal entra por `/admin`.
 
 ## Ejecución con Docker Compose
 
@@ -82,7 +82,7 @@ docker compose down                        # detiene (el volumen se conserva; -v
 
 URLs: aplicación y documentación de la API en http://localhost:8000 (`/health`, `/docs`) y correos simulados en http://localhost:8025. Para levantar solo los servicios de apoyo en desarrollo local: `docker compose up -d mailhog db`; con esa base, `DATABASE_URL=postgresql+psycopg://bagtrack:bagtrack@localhost:5432/bagtrack`.
 
-`scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url`, `--mailhog-url`, `--skip-mailhog` (omite la comprobación de MailHog en ejecuciones locales sin él) y `--check-throttling` (bloquea un código de compra aleatorio, nunca uno de demostración, para comprobar el 429; suma cinco fallos al contador de la IP, por lo que debe ejecutarse solo). Recorre el flujo completo con los datos del seed: consulta con el ticket `Q4K7MZ` y su cédula, 404 uniforme con una cédula incorrecta, ruta de una maleta, registro de una maleta nueva por código de compra, reclamo con el token de consulta, resolución por el agente, correos en MailHog y panel del supervisor. Cada ejecución provoca dos consultas fallidas desde tu IP (BR-12): no la repitas más de cuatro veces en 15 minutos o la consulta de los tickets de demostración queda bloqueada para esa IP durante la ventana de bloqueo. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto; el procedimiento completo, la salida real y los comandos de reinicio están en `docs/deployment.md`.
+`scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url`, `--mailhog-url`, `--skip-mailhog` (omite la comprobación de MailHog en ejecuciones locales sin él) y `--check-throttling` (bloquea un código de compra aleatorio, nunca uno de demostración, para comprobar el 429; suma cinco fallos al contador de la IP, por lo que debe ejecutarse solo). Recorre el flujo completo con los datos del seed: consulta con el ticket `Q4K7MZ` y su documento de identidad, 404 uniforme con un documento incorrecto, ruta de una maleta, registro de una maleta nueva por código de compra, reclamo con el token de consulta, resolución por el agente, correos en MailHog y panel del supervisor. Cada ejecución provoca dos consultas fallidas desde tu IP (BR-12): no la repitas más de cuatro veces en 15 minutos o la consulta de los tickets de demostración queda bloqueada para esa IP durante la ventana de bloqueo. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto; el procedimiento completo, la salida real y los comandos de reinicio están en `docs/deployment.md`.
 
 Actualización desde la versión 1.x (cambio incompatible, ADR-0009): haz una copia de seguridad antes de actualizar una base existente (`docker compose exec db pg_dump -U bagtrack bagtrack > respaldo.sql`) y agrega `ID_HASH_KEY` al `.env`, porque `docker compose` se detiene sin ella. La migración `0002` se aplica sola al arrancar y **borra** todas las maletas, eventos, reclamos y notificaciones, además de los usuarios `passenger`; conserva vuelos y personal. Después ejecuta `docker compose exec app python -m app.seed` para cargar los tickets de demostración. Los tokens emitidos antes de la actualización dejan de ser válidos: el personal debe iniciar sesión de nuevo.
 
@@ -148,7 +148,7 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 | `supervisor` | `supervisor@example.com` | `Demo12345` |
 | `agent` | `agent1@example.com`, `agent2@example.com` | `Demo12345` |
 
-Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo y pruebas: los códigos y las cédulas están en este archivo y en `TICKETS` de `app/seed.py`, no pertenecen a ninguna persona y no deben usarse con datos reales. La consulta normaliza mayúsculas, espacios y guiones (`q4k 7mz` y `8 123 4567` también sirven).
+Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo y pruebas: los códigos y los documentos de identidad están en este archivo y en `TICKETS` de `app/seed.py`, no pertenecen a ninguna persona y no deben usarse con datos reales. La consulta normaliza mayúsculas, espacios y guiones (`q4k 7mz` y `8 123 4567` también sirven).
 
 | Código de compra | Cédula | Pasajero | Qué verás |
 |---|---|---|---|
@@ -163,17 +163,17 @@ Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo 
 | `Y4A7WH` | `8-555-1212` | Sofía Mendoza | Sin maletas registradas. Sin correo |
 | `Z5B8XJ` | `E-1-23456` | Kevin Lee | `BT-900011` extraviada y recuperada (llegada), con un reclamo resuelto. Con correo |
 
-Una cédula incorrecta y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
+Un documento incorrecto y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
 
 ## Interfaz web
 
-Aviso (ADR-0009): el portal público ya no tiene inicio de sesión ni registro; el pasajero consulta con el código de compra y la cédula (issue #85). El portal de administración sigue con las pantallas de la versión 1.1.0 y conserva dos desajustes con la API nueva (el formulario de registrar maleta y el contador de notificaciones sin leer) que corrige el issue #86.
+Aviso (ADR-0009): el portal público ya no tiene inicio de sesión ni registro; el pasajero consulta con el código de compra y su documento de identidad, cédula o pasaporte (issue #85). El portal de administración sigue con las pantallas de la versión 1.1.0 y conserva dos desajustes con la API nueva (el formulario de registrar maleta y el contador de notificaciones sin leer) que corrige el issue #86.
 
 La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros, sin cuentas, y el portal de administración para agentes y supervisores, que es el único con inicio de sesión (`/admin/login`). Cada uno tiene su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
 
 | Portal | Entrada | Acceso | Pantalla de inicio | Datos de demostración |
 |---|---|---|---|---|
-| Público | `/` (formulario de consulta) | código de compra y cédula, sin cuenta | `/track` | `Q4K7MZ` y `8-123-4567` |
+| Público | `/` (formulario de consulta) | código de compra y documento de identidad (cédula o pasaporte), sin cuenta | `/track` | `Q4K7MZ` y `8-123-4567` |
 | Administración | `/admin` y `/admin/login` | `agent` | `/admin/bags` | `agent1@example.com` |
 | Administración | `/admin` y `/admin/login` | `supervisor` | `/admin/dashboard` | `supervisor@example.com` |
 
@@ -182,9 +182,9 @@ La contraseña del personal de demostración y los tickets están en la sección
 Límite honesto: esta separación es de interfaz. Los guardas de página se ejecutan en el navegador y cualquiera puede abrir un cascarón HTML; lo que protege los datos es la API, que valida el JWT y el rol en cada endpoint (ADR-0002). El contrato de la API no cambió.
 
 - Portal público (sin inicio de sesión): portada con el formulario de consulta (`/`); resumen de la compra con vuelo y maletas (`/track`); ruta de una maleta con explicación de su estado y acceso al reclamo cuando corresponde (`/track/bag?id=<id>`); nuevo reclamo (`/track/claims/new?bag_id=<id>`); reclamos de la compra (`/track/claims`) y detalle de un reclamo (`/track/claims/view?id=<id>`).
-  - Entrada tolerante: el código de compra y la cédula se aceptan con mayúsculas o minúsculas, con o sin espacios y guiones (`q4k 7mz` y `8 123 4567`); el cliente normaliza igual que el servidor, que sigue siendo quien decide.
-  - Mensajes: 404 uniforme ("No encontramos una compra con ese código y esa cédula"), 429 con los minutos de espera y una cuenta regresiva a partir de `Retry-After` (el botón queda deshabilitado), 422 por campo, error de red y consulta vencida.
-  - Privacidad: en `sessionStorage` solo quedan el token de consulta (`bagtrack_ticket_token`) y el resumen del ticket (`bagtrack_ticket`); la cédula se borra del formulario tras enviarla y nunca viaja en la URL. "Terminar consulta" borra ambos datos.
+  - Entrada tolerante: el código de compra y el documento de identidad (cédula o pasaporte) se aceptan con mayúsculas o minúsculas, con o sin espacios y guiones (`q4k 7mz` y `8 123 4567`); el cliente normaliza igual que el servidor, que sigue siendo quien decide.
+  - Mensajes: 404 uniforme ("No encontramos una compra con ese código y ese documento"), 429 con los minutos de espera y una cuenta regresiva a partir de `Retry-After` (el botón queda deshabilitado), 422 por campo, error de red y consulta vencida.
+  - Privacidad: en `sessionStorage` solo quedan el token de consulta (`bagtrack_ticket_token`) y el resumen del ticket (`bagtrack_ticket`); el documento se borra del formulario tras enviarlo y nunca viaja en la URL. "Terminar consulta" borra ambos datos.
 - Portal de administración, personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/admin/bags`), registrar maleta (`/admin/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/admin/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/admin/claims`), detalle de reclamo con cambio de estado y comentario (`/admin/claims/view?id=<id>`) y notificaciones (`/admin/notifications`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
 - Supervisor (`/admin/dashboard`, RF-10): reclamos abiertos y atrasados, total de maletas, distribución de maletas y reclamos por estado y tabla de reclamos atrasados enlazada a su detalle. Un agente que abre la ruta recibe el mensaje de acceso denegado (403 de la API); un pasajero es redirigido a `/`.
 - URLs anteriores: `/staff/*` y `/supervisor/dashboard` redirigen con 308 a su equivalente en `/admin/*`, conservando la cadena de consulta. Las pantallas de cuentas de pasajero (`/login`, `/register`, `/notifications` y `/passenger/*`) ya no existen y responden 308 a `/` sin cadena de consulta, porque sus identificadores no sirven sin una consulta.
@@ -202,7 +202,7 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 
 | Endpoint | Descripción |
 |---|---|
-| `POST /tracking/lookup` | Público: verifica código de compra y cédula y devuelve un token de consulta de 30 minutos, el resumen del ticket y sus maletas; 404 uniforme y 429 con `Retry-After` tras demasiados fallos (RF-04) |
+| `POST /tracking/lookup` | Público: verifica código de compra y documento de identidad y devuelve un token de consulta de 30 minutos, el resumen del ticket y sus maletas; 404 uniforme y 429 con `Retry-After` tras demasiados fallos (RF-04) |
 | `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}` | Con token de consulta: resumen, maletas del ticket y detalle con la ruta (RF-04) |
 | `POST /tracking/claims`, `GET /tracking/claims`, `GET /tracking/claims/{id}` | Con token de consulta: crear y consultar reclamos del ticket (RF-05, RF-06) |
 | `POST /auth/login` | Inicia sesión del personal (agent, supervisor) y devuelve un JWT con `typ = "staff"` (RF-01) |

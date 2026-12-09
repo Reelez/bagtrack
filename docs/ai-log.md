@@ -300,3 +300,10 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: la tarjeta pasa a `.mini-form` (26 rem, radio y sombra del sistema, sin degradado ni insignia grande, campos y botón de 48 px, espaciado de 4 px). Se conservan ids, validación, vista previa, estado de carga y alertas. El texto ya coincidía con el solicitado. No se tocaron rutas, API ni administración.
 - Revisión humana: pendiente; no se verificó visualmente en un navegador real ni a 390 px. No se ejecutaron los verificadores de la habilidad porque arman un gate y crean archivos en el repositorio y están pensados para sitios de marketing.
 - Aprendizaje: de la habilidad solo aplican bordes iguales, espaciado consistente, texto directo y microinteracciones discretas; fotos, escenas y entradas animadas del hero no encajan en un formulario dentro de una aplicación.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: que el campo de identidad de la consulta pública no sea específico de Panamá y acepte cédula o pasaporte (issue #85).
+- Prompt/instrucción (resumen): decisión del director de aceptar cualquier documento de identidad; cambiar solo textos visibles y documentación, sin renombrar el campo `cedula`, la columna `cedula_hash` ni crear migraciones.
+- Resultado: etiqueta "Cédula o pasaporte", ejemplo y ayuda nuevos, mensajes de validación, del 404 uniforme y del 422 sin referencia exclusiva a la cédula, pruebas con valores tipo pasaporte (`PA1234567`, `pa-123 4567`) en Node y Python, documentación actualizada y adenda en ADR-0009. La validación del servidor (`^[A-Z0-9]{4,20}$`) ya admitía pasaportes.
+- Revisión humana: pendiente; no se verificó en un navegador real.
+- Aprendizaje: conservar el nombre interno `cedula` evita una migración y una ruptura del contrato; el costo es un nombre menos preciso, documentado en la adenda.
