@@ -2399,6 +2399,252 @@ progress::-moz-progress-bar {
   }
 }
 
+/* ---- Public portal: lookup form on the landing page and the /track screens ---- */
+
+/* The landing hero is shorter: the lookup card overlaps its lower edge and is the focal point. */
+.hero.hero-compact {
+  min-height: 0;
+  padding: 3rem 2.5rem 6.5rem;
+}
+
+.lookup-card {
+  position: relative;
+  z-index: 2;
+  max-width: 34rem;
+  margin: -4rem auto 0;
+  padding: 2.75rem 1.5rem 1.5rem;
+  border: 1px solid var(--tag-edge);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgba(15, 26, 43, 0.04), 0 24px 44px -22px rgba(11, 31, 77, 0.55);
+  animation: rise 440ms var(--ease-out) backwards;
+}
+
+/* The punched hole of a luggage tag. */
+.lookup-card::before {
+  content: "";
+  position: absolute;
+  top: 0.875rem;
+  left: 50%;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-left: -0.4375rem;
+  border-radius: 50%;
+  background: var(--dusk);
+  box-shadow: inset 0 0 0 2px var(--tag-punch);
+}
+
+.lookup-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+
+.lookup-lead {
+  margin: 0 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+.lookup-card .message {
+  margin-top: 0;
+}
+
+.lookup-card input[type="text"] {
+  min-height: 52px;
+  font-size: 1.125rem;
+}
+
+.input-code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.button-wide {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.0625rem;
+}
+
+.lockout-timer {
+  margin: 0.75rem 0 0;
+  color: var(--signal-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-note {
+  margin: 1rem 0 0;
+  color: var(--ink-faint);
+  font-size: 0.875rem;
+}
+
+.open-lookup {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--teal);
+  border-radius: var(--radius-control);
+  background: var(--teal-wash);
+}
+
+.open-lookup p {
+  margin: 0;
+}
+
+.open-lookup .actions {
+  margin-top: 0.5rem;
+}
+
+a.brand {
+  text-decoration: none;
+}
+
+.ticket-who {
+  overflow-wrap: anywhere;
+}
+
+/* Purchase summary: who, which flight, and the bags of the purchase. */
+.ticket-card {
+  padding: 1.25rem 1.5rem 1.25rem 1.75rem;
+  border-radius: var(--radius-card);
+  background: linear-gradient(120deg, var(--route-wash), var(--sunrise-wash));
+  box-shadow: var(--shadow-card), inset 6px 0 0 var(--teal);
+}
+
+.ticket-card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.ticket-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.ticket-facts dt {
+  color: var(--ink-faint);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.ticket-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+
+.ticket-note {
+  margin: 0.875rem 0 0;
+  color: var(--ink-soft);
+}
+
+.bag-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border-top: 4px solid var(--route);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  animation: rise 440ms var(--ease-out) backwards;
+}
+
+.bag-card:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.bag-card:nth-child(n + 3) {
+  animation-delay: 110ms;
+}
+
+.bag-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bag-card p {
+  margin: 0;
+}
+
+.bag-card-desc {
+  font-weight: 650;
+}
+
+.bag-card-help {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.bag-card-where {
+  display: flex;
+  flex-direction: column;
+}
+
+.bag-card-label {
+  color: var(--ink-faint);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.bag-card .actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.status-help {
+  margin: 0 0 1rem;
+  font-size: 1.0625rem;
+}
+
+/* Route of a bag: the newest stop says so in words, not only by its marker. */
+.history-item.is-current .history-place {
+  font-size: 1.0625rem;
+}
+
+.current-mark {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--route);
+  color: var(--on-route);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .hero.hero-compact {
+    min-height: 0;
+    padding: 1.75rem 1.25rem 6rem;
+  }
+
+  .lookup-card {
+    margin-top: -3.5rem;
+    padding: 2.75rem 1.25rem 1.25rem;
+  }
+}
+
 /* ---- Reduced motion: no movement, no loops, no entrance. State stays visible. ---- */
 
 @media (prefers-reduced-motion: reduce) {
