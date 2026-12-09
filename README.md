@@ -62,7 +62,7 @@ python -m app.seed                     # carga los datos simulados (RF-11)
 uvicorn app.main:app --reload          # http://localhost:8000 (GET /health, /docs)
 ```
 
-Con la aplicación en marcha, abre http://localhost:8000/ (redirige a `/login`) e inicia sesión con un usuario de demostración (ver "Datos simulados").
+Con la aplicación en marcha, abre http://localhost:8000/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y la cédula `8-123-4567`; ver "Datos simulados"). El personal entra por `/admin`.
 
 ## Ejecución con Docker Compose
 
@@ -167,29 +167,32 @@ Una cédula incorrecta y un código inexistente devuelven exactamente la misma r
 
 ## Interfaz web
 
-Aviso (ADR-0009): las pantallas del portal público de esta sección (inicio de sesión, registro, mis maletas y mis reclamos) corresponden a la versión 1.1.0 y llaman a endpoints que ya no existen (la API de reemplazo ya está en `/tracking/*`); el issue #85 las reemplaza por la consulta con código de compra y cédula. El portal de administración sigue funcionando salvo el formulario de registrar maleta y las columnas de dueño, que se actualizan en el issue #86.
+Aviso (ADR-0009): el portal público ya no tiene inicio de sesión ni registro; el pasajero consulta con el código de compra y la cédula (issue #85). El portal de administración sigue con las pantallas de la versión 1.1.0 y conserva dos desajustes con la API nueva (el formulario de registrar maleta y el contador de notificaciones sin leer) que corrige el issue #86.
 
-La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros y el portal de administración para agentes y supervisores. Cada uno tiene su propio inicio de sesión y su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
+La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; diseño en `docs/design/ux-flows.md`). Son dos portales dentro de la misma aplicación (ADR-0008): el portal público para pasajeros, sin cuentas, y el portal de administración para agentes y supervisores, que es el único con inicio de sesión (`/admin/login`). Cada uno tiene su propia apariencia; el portal de administración usa el encabezado oscuro "BagTrack Administración" con la insignia del rol.
 
-| Portal | Entrada | Rol | Pantalla de inicio | Usuario de demostración |
+| Portal | Entrada | Acceso | Pantalla de inicio | Datos de demostración |
 |---|---|---|---|---|
-| Público | `/` (presentación) y `/login` | `passenger` | `/passenger/bags` | `ana@example.com` |
+| Público | `/` (formulario de consulta) | código de compra y cédula, sin cuenta | `/track` | `Q4K7MZ` y `8-123-4567` |
 | Administración | `/admin` y `/admin/login` | `agent` | `/admin/bags` | `agent1@example.com` |
 | Administración | `/admin` y `/admin/login` | `supervisor` | `/admin/dashboard` | `supervisor@example.com` |
 
-La contraseña de demostración es la indicada en la sección de datos simulados. Cada formulario de inicio de sesión solo acepta los roles de su portal: si un agente o supervisor entra por `/login`, o un pasajero por `/admin/login`, la sesión se descarta de inmediato (no se guarda en `sessionStorage`) y se muestra un mensaje (en el portal público es neutro y no enlaza ni nombra la administración; en `/admin/login` enlaza al portal público). Las páginas de cada portal redirigen a quien tenga el rol del otro portal (el personal va a `/admin` y el pasajero a `/`), y al cerrar sesión cada portal vuelve a su propio inicio de sesión. `/admin` sin sesión lleva a `/admin/login`.
+La contraseña del personal de demostración y los tickets están en la sección de datos simulados. El formulario de `/admin/login` solo guarda sesiones de personal. Ninguna página pública enlaza ni menciona la administración. Las páginas `/track*` sin consulta abierta llevan a `/`; `/admin` sin sesión lleva a `/admin/login`; al terminar la consulta o al vencer (401, 30 minutos) se vuelve a `/` con un aviso, y al cerrar la sesión del personal se vuelve a `/admin/login`.
 
 Límite honesto: esta separación es de interfaz. Los guardas de página se ejecutan en el navegador y cualquiera puede abrir un cascarón HTML; lo que protege los datos es la API, que valida el JWT y el rol en cada endpoint (ADR-0002). El contrato de la API no cambió.
 
-- Portal público: presentación (`/`), inicio de sesión (`/login`), registro (`/register`), mis maletas con historial de estados (`/passenger/bags`), presentar un reclamo (`/passenger/claims/new?bag_id=<id>`), mis reclamos (`/passenger/claims`) y notificaciones (`/notifications`). El registro público crea siempre pasajeros.
+- Portal público (sin inicio de sesión): portada con el formulario de consulta (`/`); resumen de la compra con vuelo y maletas (`/track`); ruta de una maleta con explicación de su estado y acceso al reclamo cuando corresponde (`/track/bag?id=<id>`); nuevo reclamo (`/track/claims/new?bag_id=<id>`); reclamos de la compra (`/track/claims`) y detalle de un reclamo (`/track/claims/view?id=<id>`).
+  - Entrada tolerante: el código de compra y la cédula se aceptan con mayúsculas o minúsculas, con o sin espacios y guiones (`q4k 7mz` y `8 123 4567`); el cliente normaliza igual que el servidor, que sigue siendo quien decide.
+  - Mensajes: 404 uniforme ("No encontramos una compra con ese código y esa cédula"), 429 con los minutos de espera y una cuenta regresiva a partir de `Retry-After` (el botón queda deshabilitado), 422 por campo, error de red y consulta vencida.
+  - Privacidad: en `sessionStorage` solo quedan el token de consulta (`bagtrack_ticket_token`) y el resumen del ticket (`bagtrack_ticket`); la cédula se borra del formulario tras enviarla y nunca viaja en la URL. "Terminar consulta" borra ambos datos.
 - Portal de administración, personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/admin/bags`), registrar maleta (`/admin/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/admin/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/admin/claims`), detalle de reclamo con cambio de estado y comentario (`/admin/claims/view?id=<id>`) y notificaciones (`/admin/notifications`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
 - Supervisor (`/admin/dashboard`, RF-10): reclamos abiertos y atrasados, total de maletas, distribución de maletas y reclamos por estado y tabla de reclamos atrasados enlazada a su detalle. Un agente que abre la ruta recibe el mensaje de acceso denegado (403 de la API); un pasajero es redirigido a `/`.
-- URLs anteriores: `/staff/*` y `/supervisor/dashboard` redirigen con 308 a su equivalente en `/admin/*`, conservando la cadena de consulta.
+- URLs anteriores: `/staff/*` y `/supervisor/dashboard` redirigen con 308 a su equivalente en `/admin/*`, conservando la cadena de consulta. Las pantallas de cuentas de pasajero (`/login`, `/register`, `/notifications` y `/passenger/*`) ya no existen y responden 308 a `/` sin cadena de consulta, porque sus identificadores no sirven sin una consulta.
 
 Notas técnicas:
 
 - Los archivos estáticos están en `app/static/` (`/static/...`); las páginas HTML son cascarones sin datos, servidos por `app/routers/pages.py` y excluidos del esquema OpenAPI. Los datos llegan solo desde `/api/v1`.
-- El token JWT se guarda en `sessionStorage` (la sesión termina al cerrar la pestaña); un 401 limpia la sesión y vuelve al login.
+- Los tokens se guardan en `sessionStorage` (la sesión termina al cerrar la pestaña): el del personal con `bagtrack_token` y el de consulta con `bagtrack_ticket_token`; `api.js` elige uno según `data-portal`. Un 401 limpia la sesión de su portal y vuelve al inicio de sesión del personal o a la portada con el aviso de consulta vencida.
 - Todo texto que viene de la API se inserta con `textContent`; una prueba impide patrones de inyección de HTML en los módulos JavaScript.
 - No hay navegador automatizado en las pruebas: la verificación visual es manual y no se registró una revisión visual y de teclado completa.
 

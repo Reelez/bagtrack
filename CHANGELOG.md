@@ -5,6 +5,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added (issue #85)
+
+- Portal público sin inicio de sesión (ADR-0009): la portada `/` trae el formulario de consulta con código de compra y cédula, entrada tolerante (mayúsculas, espacios y guiones se normalizan también en el cliente), texto de ayuda con ejemplo, errores por campo, 404 uniforme, 429 con minutos de espera y cuenta regresiva a partir de `Retry-After`, y aviso de consulta vencida o terminada. Páginas nuevas: `/track` (saludo, vuelo y maletas con estado y ubicación), `/track/bag?id=` (ruta con explicación del estado y acceso al reclamo según BR-05 y BR-06), `/track/claims/new?bag_id=`, `/track/claims` y `/track/claims/view?id=`.
+- Sesión de consulta en `sessionStorage` (`bagtrack_ticket_token` y `bagtrack_ticket`); la cédula nunca se guarda ni viaja en la URL. `api.js` elige el token según `data-portal` y un 401 vuelve a la portada. "Terminar consulta" borra la sesión.
+- Módulos puros `normalize.js` y `messages.js` con pruebas de Node (`tests/js/lookup.test.mjs`) y pruebas de páginas para las rutas, las redirecciones y las reglas estáticas.
+
+### Changed (issue #85)
+
+- Las URLs `/login`, `/register`, `/notifications` y `/passenger/*` ya no son pantallas: responden 308 a `/` sin cadena de consulta. Se eliminan sus páginas, módulos y la ilustración `auth-scene.svg`.
+- `auth.js`, `layout.js` y `login.js` quedan solo para el personal (`login.js` pasa a `js/admin/login.js` y `notifications.js` a `js/admin/notifications.js`); el formulario de `/admin/login` ya no enlaza al portal público.
+- Pendiente para el issue #86: `admin/bag-new.js` sigue enviando el cuerpo de la versión 1.1.0 a `POST /bags`, y el contador de notificaciones sin leer del encabezado usa `read_at`, que ya no se asigna.
+
 ### Added
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.

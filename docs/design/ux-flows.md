@@ -2,7 +2,7 @@
 
 Fuente: `docs/specs/PRD.md` (secciones 2, 3, 6 y 7, y la nota "Cambio de alcance 2026-12-06"), `docs/specs/api.md` (sección 10) y `docs/specs/acceptance-criteria.md`. La interfaz se divide en un portal público y un portal de administración (ADR-0008). Desde el cambio de alcance del 2026-12-06 (ADR-0009) el portal público **no tiene inicio de sesión ni registro**: el pasajero consulta con el código de compra de su ticket y su cédula. No define alcance nuevo fuera de esa decisión.
 
-Estado: este documento describe la interfaz objetivo de la versión 2.0.0. Las secciones 1 a 6 y 10 a 12 cambiaron el 2026-12-06; las secciones 7 a 9 (panel, insignias, guía de estilo y diseño visual) no cambian. La implementación corresponde a los issues #85 (portal público) y #86 (administración); hasta entonces, el código sirve las pantallas de la versión 1.1.0.
+Estado: este documento describe la interfaz objetivo de la versión 2.0.0. Las secciones 1 a 6 y 10 a 12 cambiaron el 2026-12-06; las secciones 7 a 9 (panel, insignias, guía de estilo y diseño visual) no cambian. La implementación corresponde a los issues #85 (portal público, implementado) y #86 (administración); hasta que se cierre el #86, el portal de administración conserva las pantallas de la versión 1.1.0.
 
 Objetivos medibles de diseño:
 
@@ -102,7 +102,7 @@ Cada pantalla que consulta datos maneja siempre estos estados, con un contenedor
 | Cargando | Esqueleto de carga dentro de un contenedor con `role="status"`; los botones de acción quedan deshabilitados. |
 | Vacío | Mensaje explicativo y, si aplica, una acción (ver cada pantalla). |
 | Error de red o 5xx | "No se pudo conectar con el servidor. Intenta de nuevo." con botón "Reintentar". |
-| 401 en `/track*` | Se borra la consulta y se redirige a `/?expired=1`; la portada muestra "Por seguridad, tu consulta se cerró. Vuelve a escribir tu código de compra y tu cédula." |
+| 401 en `/track*` | Se borra la consulta y se redirige a `/?expired=1`; la portada muestra "Tu consulta expiró. Por seguridad se cierra a los 30 minutos: vuelve a ingresar tus datos." (redacción ajustada en el issue #85 a petición del director) |
 | 401 en `/admin/*` | Se borra la sesión y se redirige a `/admin/login?expired=1`: "Tu sesión expiró. Inicia sesión de nuevo." |
 | 403 (solo administración) | "No tienes permiso para ver esta página." con enlace a la pantalla de inicio del rol. |
 | 404 | "No encontramos lo que buscas." con enlace de regreso. En el portal público, una maleta o un reclamo de otra compra también produce 404 (BR-04, CA-04) y se muestra el mismo mensaje. |
@@ -156,11 +156,11 @@ Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; 
 | Código | Mensaje |
 |---|---|
 | 404 | "No encontramos una compra con ese código y esa cédula. Revisa los datos e inténtalo de nuevo." (el mismo mensaje en ambos casos, BR-11) |
-| 429 | "Hiciste varios intentos seguidos. Por seguridad, espera {n} minutos e inténtalo de nuevo." (`n` = `Retry-After` redondeado hacia arriba en minutos; el botón queda deshabilitado hasta entonces) |
+| 429 | "Hiciste varios intentos seguidos. Por seguridad, espera {n} minutos e inténtalo de nuevo." (`n` = `Retry-After` redondeado hacia arriba en minutos; el botón queda deshabilitado hasta entonces y un texto "Podrás intentarlo de nuevo en 14:32." cuenta hacia atrás sin anunciarse a cada segundo; al llegar a cero se habilita el botón) |
 | 422 | Mensaje del campo correspondiente, como en la validación del cliente |
 | Red o 5xx | Mensaje de la sección 4 con "Reintentar" |
 
-- Con `?expired=1` se muestra el aviso de consulta cerrada de la sección 4; con `?ended=1`, el de consulta terminada de la sección 3.
+- Con `?expired=1` se muestra el aviso de consulta cerrada de la sección 4; con `?ended=1`, el de consulta terminada de la sección 3. Tras mostrarlo, la dirección vuelve a `/` sin parámetros.
 
 ### 5.2 Resumen de la compra (`/track`)
 
@@ -276,6 +276,18 @@ Respuesta de la aerolínea: (aparece al resolver o rechazar)
 - "Terminar consulta" (sección 3) borra los datos de la consulta del navegador.
 - El token dura 30 minutos y no se renueva: al vencer, la siguiente petición responde 401 y se aplica la sección 4. El pasajero vuelve a consultar con sus dos datos.
 - Cerrar la pestaña también termina la consulta (`sessionStorage`).
+
+### 5.8 Implementación del issue #85
+
+Desviaciones respecto de los bocetos anteriores, todas de presentación o de refuerzo:
+
+- La portada usa un encabezado de héroe más corto y la ficha de consulta (`.lookup-card`, una etiqueta de equipaje con su orificio) se superpone a su borde inferior para que el formulario sea el foco. El eyebrow dice "Sin cuenta ni contraseña" y los tres pasos son "Ingresa tus datos", "Mira dónde va tu equipaje" y "Reclama si hace falta".
+- El formulario declara `method="post" action="/"`: si el script no se ejecutara, el navegador no pondría la cédula en la URL (la ruta `/` solo admite GET y responde 405).
+- Los campos de la portada usan los identificadores `ticket-code` y `cedula` (nombres `ticket_code` y `cedula`); `inputmode="text"` porque la cédula puede llevar letras (`PE-12-345`, `E-8-12345`).
+- El código se muestra en mayúsculas con CSS; la normalización real ocurre al enviar.
+- En el resumen, la tarjeta de cada maleta agrega la explicación del estado en lenguaje sencillo (`BAG_STATUS_HELP` en `labels.js`). En la ruta, la última parada lleva la marca "Ubicación actual" además del estilo.
+- El detalle de reclamo muestra un progreso de dos pasos construido con `created_at`, el estado y `resolved_at`, porque la API no guarda un historial de reclamos (brecha B3).
+- El encabezado de `/track*` enlaza la marca a `/`; no se enlaza ninguna pantalla de administración.
 
 ## 6. Pantallas del agente (issue #86)
 
@@ -537,8 +549,7 @@ Resultado del proceso de la skill `interface-design` (issues #72 y #76). Es solo
 |---|---|
 | `hero-scene.svg`, `hero-plane.svg`, `hero-clouds.svg` | Portada: terminal y avión a la hora dorada, carro de equipaje, avión y nubes como capas animables |
 | `conveyor.svg` | Cinta de equipaje con maletas, banda final de la portada |
-| `auth-scene.svg` | Lado ilustrado de iniciar sesión y crear cuenta |
-| `admin-banner.svg`, `admin-aside.svg` | Banner de título y lado ilustrado del acceso de administración |
+| `admin-banner.svg`, `admin-aside.svg` | Banner de título y lado ilustrado del acceso de administración (`auth-scene.svg` se eliminó con las pantallas de cuenta) |
 | `empty-bags.svg`, `empty-claims.svg`, `empty-notifications.svg` | Estados vacíos |
 | `icon-bag.svg`, `icon-route.svg`, `icon-claim.svg` | Iconos de los tres pasos de la portada |
 | `icon-check.svg`, `icon-alert.svg` | Iconos de mensajes y errores de campo (máscara CSS con el color del texto) |
@@ -627,8 +638,10 @@ app/static/
 │   ├── labels.js             # etiquetas, insignias y fechas
 │   ├── layout.js             # encabezado y menú por portal
 │   ├── normalize.js          # normalización del código de compra y de la cédula (5.1)
+│   ├── messages.js           # mensajes de error de la consulta y del reclamo, cuenta regresiva del 429
 │   ├── home.js               # portada: formulario de consulta (5.1)
 │   ├── track/
+│   │   ├── page.js           # guarda de página, encabezado y "Terminar consulta"
 │   │   ├── summary.js        # resumen de la compra (5.2)
 │   │   ├── bag.js            # ruta de la maleta (5.3)
 │   │   ├── claim-new.js      # nuevo reclamo (5.4)
