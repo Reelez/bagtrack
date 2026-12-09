@@ -4,7 +4,7 @@ import { CEDULA_MESSAGES, TICKET_CODE_MESSAGES } from "./normalize.js";
 
 export const NETWORK_MESSAGE = "No se pudo conectar con el servidor. Intenta de nuevo.";
 export const NOT_FOUND_LOOKUP_MESSAGE =
-  "No encontramos una compra con ese código y esa cédula. Revisa los datos e inténtalo de nuevo.";
+  "No encontramos una compra con ese código y ese documento. Revisa los datos e inténtalo de nuevo.";
 export const EXPIRED_MESSAGE =
   "Tu consulta expiró. Por seguridad se cierra a los 30 minutos: vuelve a ingresar tus datos.";
 export const ENDED_MESSAGE = "Consulta terminada. Tus datos ya no están en este navegador.";

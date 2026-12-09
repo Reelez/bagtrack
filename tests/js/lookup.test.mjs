@@ -35,10 +35,13 @@ for (const raw of ["8-123-4567", "8 123 4567", "81234567", " 8-123 4567 "]) {
 }
 assert.deepEqual(n.validateCedula("pe-12-345"), { ok: true, value: "PE12345" });
 assert.deepEqual(n.validateCedula("E-8-12345"), { ok: true, value: "E812345" });
-assert.deepEqual(n.validateCedula(""), { ok: false, message: "Escribe tu número de cédula." });
-assert.deepEqual(n.validateCedula("   "), { ok: false, message: "Escribe tu número de cédula." });
+// Passport numbers (any ID document) normalize the same way.
+assert.deepEqual(n.validateCedula("PA1234567"), { ok: true, value: "PA1234567" });
+assert.deepEqual(n.validateCedula("pa-123 4567"), { ok: true, value: "PA1234567" });
+assert.deepEqual(n.validateCedula(""), { ok: false, message: "Escribe tu cédula o tu número de pasaporte." });
+assert.deepEqual(n.validateCedula("   "), { ok: false, message: "Escribe tu cédula o tu número de pasaporte." });
 for (const raw of ["123", "8-1", "12345678901234567890X", "8.123.4567", "8/123", "ab#cd"]) {
-  assert.deepEqual(n.validateCedula(raw), { ok: false, message: "Revisa tu número de cédula." }, raw);
+  assert.deepEqual(n.validateCedula(raw), { ok: false, message: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números." }, raw);
 }
 assert.equal(n.validateCedula("1234").ok, true); // lower bound
 assert.equal(n.validateCedula("12345678901234567890").ok, true); // upper bound (20)
@@ -50,9 +53,9 @@ assert.deepEqual(n.validateLookup("q4k-7mz", "8-123-4567"), {
 });
 assert.deepEqual(n.validateLookup("", ""), {
   ok: false,
-  errors: { ticket_code: "Escribe el código de compra.", cedula: "Escribe tu número de cédula." },
+  errors: { ticket_code: "Escribe el código de compra.", cedula: "Escribe tu cédula o tu número de pasaporte." },
 });
-assert.deepEqual(n.validateLookup("Q4K7MZ", "1").errors, { cedula: "Revisa tu número de cédula." });
+assert.deepEqual(n.validateLookup("Q4K7MZ", "1").errors, { cedula: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números." });
 
 // ---- Lockout: minutes rounded up, plural, countdown ----
 assert.equal(m.retryMinutes(900), 15);
@@ -81,7 +84,7 @@ assert.equal(m.secondsLeft(10_000, 12_000), 0);
 
 // ---- Lookup error mapping ----
 const lookup = (status, extra = {}) => m.describeLookupError({ status, detail: null, retryAfter: null, ...extra });
-const notFound = lookup(404, { detail: "No encontramos una compra con ese código y esa cédula." });
+const notFound = lookup(404, { detail: "No encontramos una compra con ese código y ese documento." });
 assert.equal(notFound.kind, "notfound");
 assert.equal(notFound.message, m.NOT_FOUND_LOOKUP_MESSAGE);
 assert.equal(notFound.clearCedula, true);
@@ -102,7 +105,7 @@ const invalid = lookup(422, {
 });
 assert.equal(invalid.kind, "validation");
 assert.deepEqual(Object.keys(invalid.fields).sort(), ["cedula", "ticket_code"]);
-assert.equal(invalid.fields.cedula, "Revisa tu número de cédula.");
+assert.equal(invalid.fields.cedula, "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números.");
 assert.ok(!JSON.stringify(invalid).includes("Value error"), "server English text is never shown");
 assert.equal(lookup(422, { detail: "x" }).kind, "validation");
 assert.deepEqual(lookup(422, { detail: "x" }).fields, {});

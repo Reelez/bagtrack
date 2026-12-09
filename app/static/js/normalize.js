@@ -5,6 +5,8 @@
 // Whitespace, the ASCII hyphen, the Unicode dashes and the minus sign.
 const SEPARATORS = /[\s\-\u2010-\u2015\u2212]+/g;
 const TICKET_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
+// The identity field accepts any ID document (cedula or passport); `cedula` is only
+// the internal name kept for API compatibility (ADR-0009).
 const CEDULA_PATTERN = /^[A-Z0-9]{4,20}$/;
 const LOOK_ALIKE = /[O0I1]/;
 
@@ -20,8 +22,8 @@ export const TICKET_CODE_MESSAGES = {
 };
 
 export const CEDULA_MESSAGES = {
-  empty: "Escribe tu número de cédula.",
-  invalid: "Revisa tu número de cédula.",
+  empty: "Escribe tu cédula o tu número de pasaporte.",
+  invalid: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números.",
 };
 
 /** NFKC, no spaces or hyphens, upper case. Never throws. */

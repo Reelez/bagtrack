@@ -54,7 +54,13 @@ def test_cedula_variants_are_equivalent(raw: str) -> None:
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [("pe-12-345", "PE12345"), ("E-8-12345", "E812345"), ("n-12-3456", "N123456")],
+    [
+        ("pe-12-345", "PE12345"),
+        ("E-8-12345", "E812345"),
+        ("n-12-3456", "N123456"),
+        ("PA1234567", "PA1234567"),
+        ("pa-123 4567", "PA1234567"),
+    ],
 )
 def test_cedula_with_letters_is_accepted_and_upper_cased(
     raw: str, expected: str
@@ -66,7 +72,9 @@ def test_cedula_with_letters_is_accepted_and_upper_cased(
     "raw", ["", "123", "8-12", "x" * 21, "8-123_4567", "8.123.4567"]
 )
 def test_cedula_rejects_malformed_values(raw: str) -> None:
-    with pytest.raises(ValueError, match="cedula"):
+    with pytest.raises(
+        ValueError, match="ID document must have 4 to 20 letters or digits"
+    ):
         normalize_cedula(raw)
 
 

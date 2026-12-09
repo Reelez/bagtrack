@@ -34,7 +34,7 @@ from app.services.lookup_limiter import LookupBlocked, LookupLimiter
 
 logger = logging.getLogger(__name__)
 
-LOOKUP_NOT_FOUND = "No encontramos una compra con ese código y esa cédula."
+LOOKUP_NOT_FOUND = "No encontramos una compra con ese código y ese documento."
 # Compared against when the ticket does not exist, so both paths do the same work.
 _DUMMY_HASH = "0" * 64
 
