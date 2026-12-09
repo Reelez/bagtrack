@@ -15,20 +15,18 @@ from app.routers.pages import (
     PAGE_FILES,
     PAGES_DIR,
     PUBLIC_PAGES,
+    REMOVED_PAGE_REDIRECTS,
     STATIC_DIR,
 )
 
 JS_DIR = STATIC_DIR / "js"
 EXPECTED_PUBLIC = {
     "/",
-    "/login",
-    "/register",
-    "/notifications",
-    "/passenger/bags",
-    "/passenger/bags/view",
-    "/passenger/claims/new",
-    "/passenger/claims",
-    "/passenger/claims/view",
+    "/track",
+    "/track/bag",
+    "/track/claims/new",
+    "/track/claims",
+    "/track/claims/view",
 }
 EXPECTED_ADMIN = {
     "/admin",
@@ -49,6 +47,18 @@ EXPECTED_REDIRECTS = {
     "/staff/claims/view": "/admin/claims/view",
     "/supervisor/dashboard": "/admin/dashboard",
 }
+# Pages of the account-based portal removed by ADR-0009 (issue #85).
+EXPECTED_REMOVED = {
+    "/login",
+    "/register",
+    "/notifications",
+    "/passenger/bags",
+    "/passenger/bags/view",
+    "/passenger/claims",
+    "/passenger/claims/new",
+    "/passenger/claims/view",
+}
+TRACK_PAGES = sorted(route for route in EXPECTED_PUBLIC if route.startswith("/track"))
 
 
 def test_expected_routes_are_registered() -> None:
@@ -56,7 +66,11 @@ def test_expected_routes_are_registered() -> None:
     assert set(ADMIN_PAGES) == EXPECTED_ADMIN
     assert set(PAGE_FILES) == EXPECTED_PUBLIC | EXPECTED_ADMIN
     assert LEGACY_REDIRECTS == EXPECTED_REDIRECTS
+    assert set(REMOVED_PAGE_REDIRECTS) == EXPECTED_REMOVED
+    assert set(REMOVED_PAGE_REDIRECTS.values()) == {"/"}
     assert not set(PAGE_FILES) & set(LEGACY_REDIRECTS)
+    assert not set(PAGE_FILES) & set(REMOVED_PAGE_REDIRECTS)
+    assert not set(LEGACY_REDIRECTS) & set(REMOVED_PAGE_REDIRECTS)
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -69,16 +83,107 @@ def test_page_route_returns_html(client: TestClient, route: str) -> None:
 
 def test_pages_do_not_need_a_query_string(client: TestClient) -> None:
     # Detail pages read ?id= in the browser; the shell itself is always the same.
-    assert client.get("/passenger/bags/view?id=1").status_code == 200
-    assert client.get("/passenger/claims/new?bag_id=1").status_code == 200
+    assert client.get("/track/bag?id=1").status_code == 200
+    assert client.get("/track/claims/new?bag_id=1").status_code == 200
+    assert client.get("/track/claims/view?id=1").status_code == 200
 
 
-def test_root_is_the_public_landing_page(client: TestClient) -> None:
+def test_root_is_the_public_landing_with_the_lookup_form(client: TestClient) -> None:
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 200
-    assert 'href="/login"' in response.text
-    assert 'href="/register"' in response.text
-    assert 'data-portal="public"' in response.text
+    html = response.text
+    assert 'data-portal="public"' in html
+    # The only entry of the public portal is the lookup form: no login, no sign up.
+    for fragment in (
+        'href="/login"',
+        'href="/register"',
+        "Iniciar sesión",
+        "Crear cuenta",
+    ):
+        assert fragment not in html, fragment
+    for element_id in (
+        "lookup-form",
+        "ticket-code",
+        "cedula",
+        "lookup-submit",
+        "lockout-timer",
+    ):
+        assert f'id="{element_id}"' in html, element_id
+    assert 'name="ticket_code"' in html and 'name="cedula"' in html
+    # Three step cues below the form.
+    assert "Ingresa tus datos" in html
+    assert "Mira dónde va tu equipaje" in html
+    assert "Reclama si hace falta" in html
+
+
+def test_lookup_form_is_safe_without_javascript(client: TestClient) -> None:
+    """If the script does not run, the browser must not put the ID in the URL."""
+    html = client.get("/").text
+    form = re.search(r'<form id="lookup-form"[^>]*>', html)
+    assert form is not None
+    assert 'method="post"' in form.group(0)
+    assert client.post("/", data={"cedula": "x"}).status_code == 405
+
+
+def test_lookup_fields_are_labelled_and_forgiving(client: TestClient) -> None:
+    html = client.get("/").text
+    for field in ("ticket-code", "cedula"):
+        assert f'<label for="{field}">' in html
+        tag = re.search(rf'<input id="{field}"[^>]*>', html)
+        assert tag is not None
+        assert 'autocomplete="off"' in tag.group(0)
+        assert 'spellcheck="false"' in tag.group(0)
+        assert "required" in tag.group(0)
+        assert f'aria-describedby="{field}-hint"' in tag.group(0)
+        assert f'id="{field}-hint"' in html
+    assert 'autocapitalize="characters"' in html
+    assert "Q4K7MZ" in html and "8-123-4567" in html
+    assert "con o sin guiones o espacios" in html
+
+
+@pytest.mark.parametrize("route", TRACK_PAGES)
+def test_track_pages_have_a_stable_shell(client: TestClient, route: str) -> None:
+    html = client.get(route).text
+    assert '<header id="site-header" class="site-header"></header>' in html
+    assert 'id="view"' in html
+    # The shell never carries lookup data: the header is drawn by the script.
+    assert "Terminar consulta" not in html
+
+
+@pytest.mark.parametrize("old", sorted(EXPECTED_REMOVED))
+def test_removed_pages_redirect_to_the_landing_page(
+    client: TestClient, old: str
+) -> None:
+    response = client.get(old, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == "/"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_removed_pages_drop_the_query_string(client: TestClient) -> None:
+    # The old identifiers mean nothing without a lookup; nothing is carried over.
+    for old in (
+        "/passenger/bags/view?id=7",
+        "/passenger/claims/new?bag_id=3",
+        "/login?x=1",
+    ):
+        response = client.get(old, follow_redirects=False)
+        assert response.status_code == 308
+        assert response.headers["location"] == "/"
+    followed = client.get("/passenger/claims/view?id=3")
+    assert followed.status_code == 200
+    assert 'id="lookup-form"' in followed.text
+
+
+def test_removed_pages_have_no_files_or_modules() -> None:
+    for name in ("login", "register", "notifications"):
+        assert not (PAGES_DIR / f"{name}.html").exists()
+    assert not (PAGES_DIR / "passenger").exists()
+    assert not (JS_DIR / "passenger").exists()
+    for name in ("login", "register", "notifications"):
+        assert not (JS_DIR / f"{name}.js").exists()
+    assert (JS_DIR / "admin" / "login.js").is_file()
+    assert (JS_DIR / "admin" / "notifications.js").is_file()
 
 
 @pytest.mark.parametrize(("old", "new"), sorted(EXPECTED_REDIRECTS.items()))
@@ -98,7 +203,9 @@ def test_legacy_redirect_preserves_query_string(client: TestClient) -> None:
 
 
 def test_legacy_urls_are_not_in_openapi_or_routed_twice() -> None:
-    assert not set(app.openapi()["paths"]) & set(LEGACY_REDIRECTS)
+    paths = set(app.openapi()["paths"])
+    assert not paths & set(LEGACY_REDIRECTS)
+    assert not paths & set(REMOVED_PAGE_REDIRECTS)
 
 
 def test_every_page_file_exists_and_is_routed() -> None:
@@ -134,16 +241,66 @@ def test_pages_do_not_link_to_legacy_urls() -> None:
         assert "/staff/" not in text and "/supervisor/dashboard" not in text, source
 
 
+PUBLIC_MODULES = [
+    JS_DIR / "home.js",
+    JS_DIR / "normalize.js",
+    JS_DIR / "messages.js",
+    *sorted((JS_DIR / "track").glob("*.js")),
+]
+
+
 def test_public_pages_do_not_expose_the_admin_portal() -> None:
-    """Public pages neither link nor name the admin portal."""
+    """Public pages and their modules neither link nor name the admin portal."""
     for route in EXPECTED_PUBLIC:
         source = PAGES_DIR / PAGE_FILES[route]
         text = source.read_text(encoding="utf-8")
         assert "/admin" not in text, source
         assert "administración" not in text.lower(), source
+    assert len(PUBLIC_MODULES) >= 8
+    for source in PUBLIC_MODULES:
+        text = source.read_text(encoding="utf-8")
+        assert "/admin" not in text, source
+        assert "administración" not in text.lower(), source
+
+
+def test_public_pages_have_no_login_or_register_links() -> None:
+    for source in [*PAGES_DIR.glob("*.html"), *(PAGES_DIR / "track").glob("*.html")]:
+        text = source.read_text(encoding="utf-8")
+        assert 'href="/login"' not in text and 'href="/register"' not in text, source
+        assert "/passenger" not in text, source
+    for source in [*PUBLIC_MODULES, JS_DIR / "layout.js", JS_DIR / "auth.js"]:
+        text = source.read_text(encoding="utf-8")
+        assert "/passenger" not in text and '"/register"' not in text, source
+        assert '"/login"' not in text and '"/notifications"' not in text, source
+
+
+def test_public_modules_never_put_lookup_data_in_the_url() -> None:
+    home = (JS_DIR / "home.js").read_text(encoding="utf-8")
+    # The ID is only read from its input and sent in the request body.
+    assert "cedula" in home
+    for forbidden in (
+        "location.search",
+        "searchParams",
+        "?cedula",
+        "&cedula",
+        "?ticket",
+    ):
+        assert forbidden not in home, forbidden
+    assert 'apiPost("/tracking/lookup", verdict.payload, { auth: false })' in home
+    for source in PUBLIC_MODULES:
+        text = source.read_text(encoding="utf-8")
+        assert "localStorage" not in text and "document.cookie" not in text, source
+        # Nothing stores the ID document; only auth.js touches the lookup keys.
+        assert "setItem" not in text or source.name == "ui.js", source
+
+
+def test_only_the_lookup_token_and_summary_are_stored() -> None:
     auth_js = (JS_DIR / "auth.js").read_text(encoding="utf-8")
-    public_block = auth_js.split("public: {", 1)[1].split("},", 1)[0]
-    assert "/admin" not in public_block and "administración" not in public_block.lower()
+    assert 'const TICKET_TOKEN_KEY = "bagtrack_ticket_token";' in auth_js
+    assert 'const TICKET_KEY = "bagtrack_ticket";' in auth_js
+    assert "cedula" not in auth_js.lower()
+    stored = re.findall(r"sessionStorage\.setItem\((\w+)", auth_js)
+    assert sorted(stored) == ["TICKET_KEY", "TICKET_TOKEN_KEY", "TOKEN_KEY", "USER_KEY"]
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -269,8 +426,9 @@ def test_token_is_only_kept_in_session_storage() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
-def test_pure_js_helpers() -> None:
-    script = Path(__file__).parent / "js" / "helpers.test.mjs"
+@pytest.mark.parametrize("name", ["helpers.test.mjs", "lookup.test.mjs"])
+def test_pure_js_helpers(name: str) -> None:
+    script = Path(__file__).parent / "js" / name
     result = subprocess.run(  # noqa: S603  # nosec B603 - fixed command, no user input
         [shutil.which("node"), str(script)],
         capture_output=True,
@@ -327,7 +485,7 @@ def test_form_payload_fields_match_api_schemas() -> None:
     del BagCreate
     checks = {
         "admin/bag-detail.js": BagEventCreate,
-        "passenger/claim-new.js": ClaimCreate,
+        "track/claim-new.js": ClaimCreate,
     }
     for filename, schema in checks.items():
         source = (JS_DIR / filename).read_text(encoding="utf-8")
