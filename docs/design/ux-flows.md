@@ -126,17 +126,23 @@ Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; 
 |  Consulta el estado y la ruta de tu equipaje.                |
 |  No necesitas crear una cuenta.                              |
 |                                                              |
-|  Código de compra *                                          |
-|  [ Q4K7MZ______________ ]                                    |
-|  6 letras y números. Está en el correo de confirmación de    |
-|  tu compra y en tu pase de abordar.                          |
-|                                                              |
-|  Cédula o pasaporte *                                        |
-|  [ 8-123-4567 o PA1234567 ]                                  |
-|  Escribe tu cédula o tu número de pasaporte, con o sin       |
-|  guiones o espacios.                                         |
-|                                                              |
-|  [ Consultar mi equipaje ]                                   |
+|  Consulta tu equipaje                                        |
+|  Escribe tu ID de compra y tu número de pasaporte.           |
+|  Tarda menos de un minuto.                                   |
+|  +--------------------------------------------------------+  |
+|  |  ID de compra *                                        |  |
+|  |  [ Q4K7MZ______________ ]                              |  |
+|  |  6 letras y números, por ejemplo Q4K7MZ. Está en el    |  |
+|  |  correo de confirmación de tu compra y en tu pase de   |  |
+|  |  abordar.                                              |  |
+|  |                                                        |  |
+|  |  Número de pasaporte *                                 |  |
+|  |  [ PA1234567___________ ]                              |  |
+|  |  Escríbelo como prefieras: con o sin guiones o         |  |
+|  |  espacios.                                             |  |
+|  |  ------------------------------------------------------|  |
+|  |  [ Consultar mi equipaje ]                             |  |
+|  +--------------------------------------------------------+  |
 |                                                              |
 |  Usamos estos datos solo para encontrar tu compra.           |
 +--------------------------------------------------------------+
@@ -146,17 +152,17 @@ Principios: sin cuenta ni contraseña; solo dos datos que el pasajero ya tiene; 
 - Campos: `ticket_code` (`type="text"`, `autocomplete="off"`, `autocapitalize="characters"`, `spellcheck="false"`, `maxlength="20"`) y `cedula` (`type="text"`, `autocomplete="off"`, `spellcheck="false"`, `maxlength="40"`). El código se muestra en mayúsculas mientras se escribe.
 - Normalización en el cliente, igual que en el servidor (que es quien decide): quitar espacios y guiones y pasar a mayúsculas.
 - Validación en el cliente antes de enviar:
-  - Código vacío: "Escribe el código de compra."
-  - Código que no queda en 6 caracteres: "El código de compra tiene 6 letras y números, por ejemplo Q4K7MZ."
-  - Código con `O`, `0`, `I` o `1`: "El código no usa la letra O ni el número 0, ni la letra I ni el número 1. Revisa esos caracteres."
-  - Documento vacío: "Escribe tu cédula o tu número de pasaporte."
-  - Documento con caracteres que no sean letras, números, espacios o guiones, o con menos de 4 o más de 20 caracteres tras normalizar: "Revisa tu cédula o tu número de pasaporte. Debe tener entre 4 y 20 letras o números." El campo acepta cualquier documento de identidad (cédula panameña o pasaporte de un pasajero extranjero); `cedula` es solo el nombre interno del campo (ADR-0009).
+  - ID de compra vacío: "Escribe el ID de compra."
+  - ID de compra que no queda en 6 caracteres: "El ID de compra tiene 6 letras y números, por ejemplo Q4K7MZ."
+  - ID de compra con `O`, `0`, `I` o `1`: "El ID de compra no usa la letra O ni el número 0, ni la letra I ni el número 1. Revisa esos caracteres."
+  - Pasaporte vacío: "Escribe tu número de pasaporte."
+  - Número de pasaporte con caracteres que no sean letras, números, espacios o guiones, o con menos de 4 o más de 20 caracteres tras normalizar: "Revisa tu número de pasaporte. Debe tener entre 4 y 20 letras o números." La interfaz pide el número de pasaporte, pero el servidor acepta cualquier documento de identidad de 4 a 20 letras o números (también una cédula); `cedula` es solo el nombre interno del campo (ADR-0009).
 - Envío: `POST /tracking/lookup` con `{ticket_code, cedula}` normalizados. 200: guardar `access_token` y `ticket` en `sessionStorage`, borrar el campo del documento y navegar a `/track`.
 - Respuestas de error (mensaje en la zona del formulario, con `role="alert"`, sin perder el código escrito; el documento sí se borra tras un 404 para no dejarla visible):
 
 | Código | Mensaje |
 |---|---|
-| 404 | "No encontramos una compra con ese código y ese documento. Revisa los datos e inténtalo de nuevo." (el mismo mensaje en ambos casos, BR-11) |
+| 404 | "No encontramos una compra con ese ID de compra y ese número de pasaporte. Revisa los datos e inténtalo de nuevo." (el mismo mensaje en ambos casos, BR-11) |
 | 429 | "Hiciste varios intentos seguidos. Por seguridad, espera {n} minutos e inténtalo de nuevo." (`n` = `Retry-After` redondeado hacia arriba en minutos; el botón queda deshabilitado hasta entonces y un texto "Podrás intentarlo de nuevo en 14:32." cuenta hacia atrás sin anunciarse a cada segundo; al llegar a cero se habilita el botón) |
 | 422 | Mensaje del campo correspondiente, como en la validación del cliente |
 | Red o 5xx | Mensaje de la sección 4 con "Reintentar" |
@@ -240,7 +246,7 @@ Cuéntanos qué pasó * (máximo 1000 caracteres)
 - Carga: `GET /tracking/bags/{bag_id}` para mostrar la etiqueta y el estado. Opciones según el estado (ayuda visual): `retrasado` ofrece "retrasada"; `extraviado` ofrece "extraviada"; `llegado` y `entregado` ofrecen solo "dañada". Si solo hay una opción, queda seleccionada.
 - Envío: `POST /tracking/claims` con `{bag_id, type, description}`; `type` usa `retrasada`, `extraviada` o `danada`.
 - Validaciones: tipo obligatorio ("Elige el tipo de reclamo."); descripción obligatoria, 1 a 1000 caracteres ("Cuéntanos brevemente qué pasó."), con contador visible.
-- 201: navegar a `/track/claims/view?id={id}` con "Recibimos tu reclamo N° {id}." más "Te avisaremos por correo cuando cambie su estado." o, sin correo, "Consulta aquí su estado cuando quieras con tu código de compra y tu documento de identidad."
+- 201: navegar a `/track/claims/view?id={id}` con "Recibimos tu reclamo N° {id}." más "Te avisaremos por correo cuando cambie su estado." o, sin correo, "Consulta aquí su estado cuando quieras con tu ID de compra y tu número de pasaporte."
 - 409: "Ya tienes un reclamo abierto para esta maleta." con enlace al reclamo. 422 con `detail` de texto: "Por ahora no se puede presentar este tipo de reclamo para esta maleta." 404 y 401: sección 4.
 
 ### 5.5 Reclamos de la compra (`/track/claims`)

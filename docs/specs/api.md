@@ -70,7 +70,7 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 ### 1.4 Normalización de identificadores
 
 - `ticket_code`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-HJ-NP-Z2-9]{6}$` (6 caracteres sin `0`, `O`, `1` ni `I`; ejemplo `Q4K7MZ`). Longitud máxima antes de normalizar: 20.
-- `cedula` (nombre interno; acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes, y `pa-123 4567` equivale a `PA1234567`. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
+- `cedula` (nombre interno; la interfaz pide el número de pasaporte, pero acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes, y `pa-123 4567` equivale a `PA1234567`. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
 
 ## 2. Resumen de endpoints
 
@@ -176,7 +176,7 @@ Respuesta 200 (`LookupOut`):
 | Código | Condición |
 |---|---|
 | 200 | Código y documento corresponden al mismo ticket (BR-11, CA-11) |
-| 404 | Código inexistente o documento incorrecto; cuerpo único `{"detail": "No encontramos una compra con ese código y ese documento."}` (BR-11, CA-12) |
+| 404 | Código inexistente o documento incorrecto; cuerpo único `{"detail": "No encontramos una compra con ese ID de compra y ese número de pasaporte."}` (BR-11, CA-12) |
 | 422 | Campos ausentes o con formato inválido tras normalizar |
 | 400 | La solicitud no trae dirección de cliente (no ocurre detrás de uvicorn con TCP); no se cuenta ni comparte contador |
 | 429 | Bloqueo por exceso de intentos fallidos, por cliente o por código, o limitador saturado de bloqueos vigentes; cabecera `Retry-After` (BR-12, CA-13) |

@@ -108,7 +108,7 @@ Cubre: RF-05, BR-06. **Cambio 2026-12-06:** el actor es el pasajero verificado.
 
 ## CA-11 Consulta exitosa con código de compra y documento de identidad
 
-- **Dado** un ticket con código `Q4K7MZ`, documento `8-123-4567` (cédula o pasaporte, por ejemplo `PA1234567`) y dos maletas
+- **Dado** un ticket con código `Q4K7MZ`, documento `8-123-4567` (número de pasaporte, por ejemplo `PA1234567`; también se acepta una cédula) y dos maletas
 - **Cuando** se envía `POST /tracking/lookup` con el código en minúsculas o con espacios o guiones (por ejemplo `q4k-7mz`) y el documento con o sin guiones o espacios
 - **Entonces** responde 200 con un token de consulta (`token_type = bearer`, `expires_in = 1800`), el resumen del ticket (código, nombre del pasajero, vuelo con número, origen, destino y salida) y las dos maletas con su estado y ubicación actual; la respuesta no contiene el documento ni su hash.
 
