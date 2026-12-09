@@ -83,6 +83,7 @@ def _is_private_path(path: str) -> bool:
         path.startswith(f"{API_PREFIX}/")
         or path in pages.PAGE_FILES
         or path in pages.LEGACY_REDIRECTS
+        or path in pages.REMOVED_PAGE_REDIRECTS
     )
 
 
