@@ -60,6 +60,7 @@ No se registran valores secretos. Los valores de PostgreSQL mostrados son los pr
 | `JWT_EXPIRE_MINUTES` | No | Vigencia del token del personal en minutos (por defecto 60) |
 | `TICKET_TOKEN_EXPIRE_MINUTES` | No | Vigencia del token de consulta del pasajero (por defecto 30) |
 | `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET` | No | Fallos de consulta que bloquean una IP o un código de compra (por defecto 10 y 5; BR-12) |
+| `LOOKUP_MAX_FAILURES_PER_FLIGHT` | No | Fallos de la consulta por vuelo, pasaporte y fecha que bloquean un vuelo y fecha (por defecto 5; BR-12, ADR-0010) |
 | `LOOKUP_WINDOW_SECONDS`, `LOOKUP_LOCKOUT_SECONDS` | No | Ventana de conteo y duración del bloqueo (por defecto 900 y 900) |
 | `SMTP_FROM` | No | Remitente de las notificaciones |
 

@@ -24,6 +24,7 @@ Objetivos medibles de diseño:
 | Pantalla | Ruta de página | Actor | RF |
 |---|---|---|---|
 | Portada con formulario de consulta | `/` | público | RF-04 |
+| Perdí mi maleta: identificación, maletas y reclamo | `/lost-bag` | público, luego pasajero verificado | RF-04, RF-05 |
 | Resumen de la compra y sus maletas | `/track` | pasajero verificado | RF-04 |
 | Ruta de la maleta | `/track/bag?id={id}` | pasajero verificado | RF-04 |
 | Nuevo reclamo | `/track/claims/new?bag_id={id}` | pasajero verificado | RF-05 |
@@ -48,6 +49,7 @@ Pantallas eliminadas: `/login`, `/register`, `/notifications` y `/passenger/*`. 
 | Portal | Cómo se entra | Destino |
 |---|---|---|
 | Público | Formulario de la portada (`POST /tracking/lookup`) | `/track` |
+| Público | Formulario de `/lost-bag` (`POST /tracking/lookup-by-flight`, ADR-0010) | `/lost-bag` (paso 2) |
 | Administración, `agent` | `/admin/login` | `/admin/bags` |
 | Administración, `supervisor` | `/admin/login` | `/admin/dashboard` |
 
@@ -67,6 +69,16 @@ El inicio de sesión de administración solo existe para el personal; ya no hay 
                                                           |  (ruta)          |
                                                           v (si elegible)    v
                                               /track/claims/new?bag_id -> /track/claims/view?id
+
+ FLUJO "PERDÍ MI MALETA" (ADR-0010, sección 5.9)
+ +-----------+  "Perdí mi maleta"  +------------------------+  POST /tracking/lookup-by-flight
+ | /         |-------------------->| /lost-bag  paso 1      |---------------------------------+
+ +-----------+                     | vuelo + pasaporte+fecha|<-- 404 / 429 / 422 (en el form) -+
+                                   +------------------------+                                  |
+                                   | /lost-bag  paso 2      |<---------- 200 token -----------+
+                                   | N maletas, tipo y      |
+                                   | "Crear reclamo"        |--> /track/claims/new?bag_id&type&from
+                                   +------------------------+         --> /track/claims/view?id
 
  PORTAL DE ADMINISTRACIÓN (sin cambios de navegación)
    /admin/login -> agent: /admin/bags | supervisor: /admin/dashboard -> /admin/* ;
@@ -295,6 +307,37 @@ Desviaciones respecto de los bocetos anteriores, todas de presentación o de ref
 - En el resumen, la tarjeta de cada maleta agrega la explicación del estado en lenguaje sencillo (`BAG_STATUS_HELP` en `labels.js`). En la ruta, la última parada lleva la marca "Ubicación actual" además del estilo.
 - El detalle de reclamo muestra un progreso de dos pasos construido con `created_at`, el estado y `resolved_at`, porque la API no guarda un historial de reclamos (brecha B3).
 - El encabezado de `/track*` enlaza la marca a `/`; no se enlaza ninguna pantalla de administración.
+
+### 5.9 Perdí mi maleta (`/lost-bag`, issue #99, ADR-0010)
+
+Flujo público alternativo para quien no tiene el ID de compra. Se entra con el botón secundario "Perdí mi maleta" de la portada (en el encabezado de la portada, antes de la ficha de consulta) o directamente por la URL. No hay inicio de sesión ni cuenta; el resultado es el mismo token de consulta de la sección 5.1.
+
+**Paso 1: identificación.** Título "Perdí mi maleta" y enlace "Volver al inicio". Formulario con tres campos obligatorios, cada uno con etiqueta visible, ayuda asociada con `aria-describedby` y error por campo:
+
+| Campo | Id | Ayuda | Validación en el navegador |
+|---|---|---|---|
+| Número de vuelo * | `flight-number` | "Está en tu pase de abordar y en el correo de confirmación. Lleva 2 letras y de 1 a 4 números." Vista previa "Se leerá como CM101" | Mayúsculas, sin espacios ni guiones; `^[A-Z0-9]{2}[0-9]{1,4}$` |
+| Número de pasaporte * | `passport` | "Escríbelo como prefieras: con o sin guiones o espacios." | Igual que la portada: 4 a 20 letras o números |
+| Fecha del vuelo * | `flight-date` (`type="date"`) | "El día de la salida, en hora de Panamá, tal como figura en tu pase de abordar." | Día calendario real, año entre 2000 y 2100 |
+
+El botón "Buscar mis maletas" se desactiva mientras se envía ("Buscando..."). Los errores siguen el mismo patrón que la portada: 422 y validación local marcan el campo; el 404 es uniforme ("No encontramos una compra con ese número de vuelo, ese número de pasaporte y esa fecha. Revisa los datos e inténtalo de nuevo.", sin indicar cuál dato falló y sin conservar el pasaporte); el 429 muestra el mensaje de espera, desactiva el botón y cuenta regresiva a partir de `Retry-After`. El formulario declara `method="post" action="/lost-bag"`: sin script, el navegador no pondría el pasaporte en la URL y la ruta responde 405. El pasaporte se borra del campo al enviar y no se guarda; se guardan solo el token y el resumen, en las claves de `sessionStorage` de la sección 5.7.
+
+**Paso 2: maletas y reclamo.** Misma página (el formulario se oculta y el foco pasa al título). Contenido:
+
+1. Título "Encontramos N maleta(s) registrada(s) a tu nombre" ("Encontramos 1 maleta registrada a tu nombre"; con cero, "No encontramos maletas registradas a tu nombre en este vuelo" y una indicación para volver a consultar o acudir al personal).
+2. Tarjeta del vuelo: saludo con el nombre, vuelo, ruta y salida.
+3. Una tarjeta por maleta (`li.bag-card`): etiqueta, insignia de estado, descripción, explicación del estado y última ubicación, y debajo la acción de reclamo según `claimEligibility` (ayuda visual; decide el servidor, BR-05 y BR-06):
+   - Maleta que admite reclamo: selector "Tipo de reclamo" con Retrasada, Extraviada y Dañada (los que BR-05 no permite para ese estado salen deshabilitados con "no disponible para esta maleta" y el permitido viene seleccionado) y el botón "Crear reclamo".
+   - Maleta que no admite reclamo (registrada o en tránsito): botón "Crear reclamo" con `aria-disabled="true"` y el motivo asociado con `aria-describedby`.
+   - Maleta con reclamo abierto: "Ya tienes un reclamo abierto para esta maleta." y el enlace "Ver mi reclamo" al detalle (BR-06).
+   - En todos los casos, "Ver ruta" lleva a `/track/bag?id=`.
+4. Enlaces "Ver mis reclamos" y "Ver mi compra", y el aviso de que la consulta se cierra a los 30 minutos.
+
+"Crear reclamo" abre el formulario existente `/track/claims/new?bag_id={id}&type={tipo}&from=lost-bag`: la maleta y el tipo llegan preseleccionados (solo viajan identificadores y un tipo; el servidor valida de nuevo) y "Cancelar" vuelve a `/lost-bag`. Al guardar, en lugar de la confirmación en la misma página, el pasajero llega a `/track/claims/view?id={id}` con el aviso "Recibimos tu reclamo. Tu número de reclamo es N° {id}.": el registro de su caso, con estado y respuesta del personal (sección 5.6). Un 409 o 422 del servidor se muestra como en la sección 5.4.
+
+**Terminar consulta.** El encabezado de `/lost-bag` muestra la compra y "Terminar consulta" mientras hay una consulta abierta (borra los datos y vuelve a `/`). Si la pestaña ya tiene una consulta abierta, `/lost-bag` entra directo al paso 2. Un 401 por token vencido vuelve a `/` con el aviso de la sección 5.7.
+
+**Accesibilidad y diseño.** Misma guía de la sección 9: encabezado único, etiquetas visibles, errores en `role="alert"`, foco al primer campo inválido, objetivos de 44 px, columnas que se adaptan al ancho (tarjetas en cuadrícula) y sin emojis.
 
 ## 6. Pantallas del agente (issue #86)
 
@@ -693,6 +736,7 @@ Las rutas de página no usan el prefijo `/api/v1`, quedan fuera del esquema Open
 | Ruta de página | Archivo |
 |---|---|
 | `GET /` | `pages/index.html` (portada con formulario de consulta) |
+| `GET /lost-bag` | `pages/lost-bag.html` (flujo "Perdí mi maleta", ADR-0010) |
 | `GET /track` | `pages/track/index.html` |
 | `GET /track/bag` | `pages/track/bag.html` |
 | `GET /track/claims/new` | `pages/track/claim-new.html` |
