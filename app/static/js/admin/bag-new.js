@@ -107,7 +107,7 @@ if (startPage(["agent", "supervisor"])) {
     try {
       const { data } = await apiPost("/bags", buildPayload());
       setFlash("Maleta registrada.");
-      window.location.assign(`/admin/bags/view?id=${data.id}`);
+      window.location.assign(`/admin/bags/view?id=${encodeURIComponent(data.id)}`);
     } catch (err) {
       setSubmitting(submit, false);
       showBagError(err);

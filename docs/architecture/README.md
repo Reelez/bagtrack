@@ -117,3 +117,5 @@ Cambios respecto de la versión original:
 | Seed | No incluido | `python -m app.seed` idempotente (RF-11) |
 
 Límites del diagrama final: el despliegue se verificó en Ubuntu bajo WSL 2, no en un servidor remoto; no hay TLS ni proxy inverso. El diagrama no los dibuja porque no existen.
+
+El diagrama interactivo del portal de administración (`app/static/diagrams/architecture.html`) es una salida generada con Archify; no se edita a mano. Se sirve sin autenticación bajo `/static/` y contiene JavaScript propio de la herramienta. Después de regenerarlo hay que revisar que no haga solicitudes de red ni incluya secretos. Una política CSP para `/static/diagrams/` queda como mejora futura.
