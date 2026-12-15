@@ -624,3 +624,13 @@ def test_claim_flow_exposes_a_per_bag_action_and_a_confirmation_screen() -> None
     assert "Enviando reclamo..." in form
     summary = (track / "summary.js").read_text(encoding="utf-8")
     assert "/tracking/claims" in summary
+
+
+def test_admin_nav_links_to_the_architecture_diagram(client: TestClient) -> None:
+    layout = (JS_DIR / "layout.js").read_text(encoding="utf-8")
+    assert "/static/diagrams/architecture.html" in layout
+    assert '"_blank"' in layout and '"noopener"' in layout
+    response = client.get("/static/diagrams/architecture.html")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "BagTrack" in response.text

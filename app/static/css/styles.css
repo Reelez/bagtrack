@@ -349,6 +349,18 @@ tbody tr:nth-child(n + 6) {
   border-bottom-color: var(--header-current);
 }
 
+/* Opens the architecture diagram in a new tab: drawn as a button, not a page link. */
+.nav-list a.nav-diagram {
+  margin-left: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.nav-list a.nav-diagram::after {
+  content: "\2197";
+  font-size: 0.875em;
+}
+
 .header-cta {
   display: flex;
   align-items: center;

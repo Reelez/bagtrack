@@ -12,6 +12,12 @@ import {
 import { consumeFlash, h } from "./ui.js";
 
 const ADMIN_NOTIFICATIONS = { href: "/admin/notifications", text: "Notificaciones", badge: true };
+// Static architecture diagram; opens in a new tab so the staff session is untouched.
+export const ARCHITECTURE_LINK = {
+  href: "/static/diagrams/architecture.html",
+  text: "Arquitectura",
+  external: true,
+};
 
 export const NAV_BY_ROLE = {
   agent: [
@@ -19,6 +25,7 @@ export const NAV_BY_ROLE = {
     { href: "/admin/claims", text: "Reclamos" },
     { href: "/admin/bags/new", text: "Registrar maleta" },
     ADMIN_NOTIFICATIONS,
+    ARCHITECTURE_LINK,
   ],
   supervisor: [
     { href: "/admin/dashboard", text: "Panel" },
@@ -26,6 +33,7 @@ export const NAV_BY_ROLE = {
     { href: "/admin/claims", text: "Reclamos" },
     { href: "/admin/bags/new", text: "Registrar maleta" },
     ADMIN_NOTIFICATIONS,
+    ARCHITECTURE_LINK,
   ],
 };
 
@@ -48,7 +56,13 @@ export function mountLayout(user) {
   if (!header) return;
   const here = window.location.pathname;
   const items = (NAV_BY_ROLE[user.role] || []).map((item) => {
-    const anchor = h("a", { href: item.href, text: item.text });
+    const anchor = h("a", {
+      href: item.href,
+      text: item.text,
+      class: item.external ? "nav-diagram" : null,
+      target: item.external ? "_blank" : null,
+      rel: item.external ? "noopener" : null,
+    });
     if (item.href === here) anchor.setAttribute("aria-current", "page");
     const children = [anchor];
     if (item.badge) {

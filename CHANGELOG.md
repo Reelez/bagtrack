@@ -14,6 +14,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Ticket de demostración completo `MAL3TA` (pasaporte `PM3000003`, vuelo CM707 PTY a MAD): tres maletas en tres fases (`BT-910001` entregada, `BT-910002` llegada en la banda y `BT-910003` retrasada) con rutas completas y sin reclamos, para probar el flujo de reclamo en vivo. El seed pasa a 7 vuelos, 11 tickets, 14 maletas y 39 notificaciones; sigue idempotente. Ver README, "Datos simulados".
 - Acción de reclamo por maleta en `/track` y `/track/bag?id=`: habilitada solo si la maleta admite reclamo (BR-05, BR-06), deshabilitada con el motivo ("Disponible cuando la maleta se reporte como retrasada o extraviada, o si llega dañada") en caso contrario, y con enlace al reclamo abierto. Nuevo módulo `track/claim-action.js` y regla `claimEligibility` en `rules.js`.
 - Formulario de reclamo guiado: maleta preseleccionada, descripción de cada tipo, descripción obligatoria con contador, estado de envío y pantalla de confirmación con el número de reclamo. La página `/track` lista el estado de los reclamos del ticket.
+- Diagrama de arquitectura interactivo generado con Archify (`app/static/diagrams/architecture.html`) y botón "Arquitectura" en el menú del portal de administración, que lo abre en una pestaña nueva.
 
 ### Changed (issue #85)
 
