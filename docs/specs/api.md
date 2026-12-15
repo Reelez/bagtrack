@@ -47,11 +47,11 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 
 **TicketOut**: `id`, `ticket_code`, `passenger_name`, `email` (o `null`), `flight` (FlightOut), `created_at`. Nunca incluye la cédula ni su hash.
 
-**BagOut**: `id`, `tag_code`, `ticket_code`, `passenger_name`, `flight` (FlightOut, el del ticket), `description`, `weight_kg` (número o `null`), `status` (`bag_status`), `created_at`.
+**BagOut**: `id`, `tag_code`, `ticket_code`, `passenger_name`, `passenger_document` (pasaporte enmascarado con los últimos 4 caracteres, por ejemplo `*****0003`, o `null` si aún no se rellenó; solo lectura y nunca el documento completo), `flight` (FlightOut, el del ticket), `description`, `weight_kg` (número o `null`), `status` (`bag_status`), `created_at`.
 
 **BagEventOut**: `id`, `bag_id`, `status` (`bag_status`), `location`, `note` (o `null`), `created_by` (id de usuario del personal), `created_at`.
 
-**ClaimOut**: `id`, `bag_id`, `bag_tag_code`, `ticket_code`, `passenger_name`, `type` (`claim_type`), `description`, `status` (`claim_status`), `resolution_note` (o `null`), `created_at`, `resolved_at` (o `null`), `is_overdue` (bool; verdadero si el reclamo no es final y lleva más de 48 horas, BR-08).
+**ClaimOut**: `id`, `bag_id`, `bag_tag_code`, `ticket_code`, `passenger_name`, `passenger_document` (igual que en BagOut), `type` (`claim_type`), `description`, `status` (`claim_status`), `resolution_note` (o `null`), `created_at`, `resolved_at` (o `null`), `is_overdue` (bool; verdadero si el reclamo no es final y lleva más de 48 horas, BR-08).
 
 **NotificationOut**: `id`, `ticket_code`, `recipient_email` (correo del ticket o `null`), `subject`, `body`, `related_bag_id` (o `null`), `related_claim_id` (o `null`), `created_at`, `sent_at` (o `null`: el ticket no tiene correo, el envío falló o está pendiente), `read_at` (o `null`; sin uso en la versión 2.0.0).
 

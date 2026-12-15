@@ -307,3 +307,10 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: primera versión con la etiqueta "Cédula o pasaporte"; el director la reemplazó después por "ID de compra" y "Número de pasaporte" (ejemplo `PA1234567`), con 404 y mensajes de campo actualizados, y pidió un formulario enmarcado con texto más grande (panel con borde y divisor, etiquetas de 1,125 rem, entradas de 60 px). Pruebas con valores tipo pasaporte (`PA1234567`, `pa-123 4567`) en Node y Python, documentación actualizada y adenda en ADR-0009. La validación del servidor (`^[A-Z0-9]{4,20}$`) ya admitía pasaportes.
 - Revisión humana: pendiente; no se verificó en un navegador real.
 - Aprendizaje: conservar el nombre interno `cedula` evita una migración y una ruptura del contrato; el costo es un nombre menos preciso, documentado en la adenda.
+
+## 2026-12-14 · Fase 8 · agente: backend-dev
+- Objetivo: corregir la identidad del pasajero en el detalle de reclamo y de maleta del personal (issue #96), que mostraba "undefined" por leer `claimant_id`.
+- Prompt/instrucción (resumen): opción B del director; guardar solo una forma enmascarada del pasaporte (últimos 4 caracteres) en `tickets.passport_masked`, mostrarla con el nombre y el código de compra, rellenarla desde el seed y documentarlo en una adenda de ADR-0009.
+- Resultado: función `mask_cedula`, migración 0003, modelo, seed con rellenado idempotente y contador, campo `passenger_document` en `BagOut` y `ClaimOut`, cambios en `claim-detail.js` y `bag-detail.js` (este último leía también `owner_id`), pruebas y documentación. Tres commits locales (backend, frontend, documentación); sin push ni PR.
+- Revisión humana: pendiente del code-reviewer y del director. No se verificó en un navegador real ni sobre PostgreSQL.
+- Aprendizaje: `ticket_code` y `passenger_name` ya se exponían, por lo que el cambio de API se redujo a un campo. El detalle de maleta tenía el mismo defecto que el de reclamo; conviene buscar con `rg` otros usos de campos eliminados tras una migración de modelo.
