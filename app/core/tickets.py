@@ -2,7 +2,8 @@
 
 The same normalization runs on the server for every input (lookup, staff forms,
 seed). The ID document ("cedula") is never stored or logged in clear: only its
-HMAC-SHA256 digest, keyed with `ID_HASH_KEY`, is kept.
+HMAC-SHA256 digest, keyed with `ID_HASH_KEY`, is kept, plus a masked form (last 4
+characters) for staff display.
 """
 
 import hashlib
@@ -18,6 +19,8 @@ TICKET_CODE_LENGTH = 6
 TICKET_CODE_PATTERN = r"^[A-HJ-NP-Z2-9]{6}$"
 CEDULA_PATTERN = r"^[A-Z0-9]{4,20}$"
 CEDULA_HASH_LENGTH = 64
+PASSPORT_MASKED_LENGTH = 32
+PASSPORT_VISIBLE_CHARS = 4
 
 _TICKET_CODE_RE = re.compile(TICKET_CODE_PATTERN)
 _CEDULA_RE = re.compile(CEDULA_PATTERN)
@@ -49,6 +52,20 @@ def normalize_cedula(raw: str) -> str:
 def hash_cedula(raw: str) -> str:
     """HMAC-SHA256 (hex, 64 chars) of the normalized ID document."""
     return _digest(normalize_cedula(raw))
+
+
+def mask_cedula(normalized: str) -> str:
+    """Mask a normalized ID document, keeping at most its last 4 characters.
+
+    The result is stored for staff display; the full value is never kept. At least
+    half of the characters stay hidden, so a short document shows fewer than 4
+    (5 characters show 2, 7 show 3, 8 or more show 4). A value of 4 characters or
+    fewer is masked completely so nothing is revealed.
+    """
+    if len(normalized) <= PASSPORT_VISIBLE_CHARS:
+        return "*" * PASSPORT_VISIBLE_CHARS
+    visible = min(PASSPORT_VISIBLE_CHARS, len(normalized) // 2)
+    return "*" * (len(normalized) - visible) + normalized[-visible:]
 
 
 def _digest(normalized_cedula: str) -> str:

@@ -646,3 +646,17 @@ def test_cache_headers_split_private_pages_static_assets_and_missing_files(
     missing = client.get("/static/does-not-exist.js")
     assert missing.status_code == 404
     assert "no-store" not in missing.headers.get("cache-control", "")
+
+
+def test_admin_detail_pages_show_the_passenger_identity_not_internal_ids() -> None:
+    claim = (JS_DIR / "admin" / "claim-detail.js").read_text(encoding="utf-8")
+    bag = (JS_DIR / "admin" / "bag-detail.js").read_text(encoding="utf-8")
+    assert "claimant_id" not in claim
+    assert "owner_id" not in bag
+    for source, name in ((claim, "claim"), (bag, "bag")):
+        assert "Pasajero (id)" not in source and "Dueño (id)" not in source
+        assert f"{name}.passenger_name" in source
+        assert f"{name}.ticket_code" in source
+        assert f"{name}.passenger_document" in source
+        assert '"Código de compra"' in source
+        assert '"Pasaporte"' in source

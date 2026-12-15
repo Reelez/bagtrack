@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session_factory
 from app.core.security import hash_password
-from app.core.tickets import hash_cedula
+from app.core.tickets import hash_cedula, mask_cedula, normalize_cedula
 from app.models import Bag, BagEvent, Claim, Flight, Notification, Ticket, User
 from app.models.enums import BagStatus, ClaimStatus, ClaimType, UserRole
 from app.repositories import (
@@ -118,6 +118,7 @@ class SeedReport:
     flights: int = 0
     tickets: int = 0
     rehashed: int = 0
+    masked: int = 0
     bags: int = 0
     events: int = 0
     claims: int = 0
@@ -546,6 +547,7 @@ def _ensure_tickets(
     tickets: dict[str, Ticket] = {}
     for spec in TICKETS:
         digest = hash_cedula(spec.cedula)
+        masked = mask_cedula(normalize_cedula(spec.cedula))
         ticket = ticket_repository.get_by_code(db, spec.code)
         if ticket is None:
             ticket = ticket_repository.add(
@@ -554,6 +556,7 @@ def _ensure_tickets(
                     ticket_code=spec.code,
                     passenger_name=spec.passenger_name,
                     cedula_hash=digest,
+                    passport_masked=masked,
                     email=spec.email,
                     flight_id=flights[spec.flight].id,
                 ),
@@ -562,6 +565,9 @@ def _ensure_tickets(
         elif ticket.cedula_hash != digest:  # `ID_HASH_KEY` changed since the last run
             ticket.cedula_hash = digest
             report.rehashed += 1
+        if ticket.passport_masked != masked:  # rows created before migration 0003
+            ticket.passport_masked = masked
+            report.masked += 1
         tickets[spec.code] = ticket
     return tickets
 
@@ -720,7 +726,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{report.notifications} notifications created "
         f"({report.skipped_bags} bags already present, "
         f"{report.removed_bags} removed by --reset, "
-        f"{report.rehashed} tickets re-hashed)."
+        f"{report.rehashed} tickets re-hashed, "
+        f"{report.masked} passports masked)."
     )
     print(f"Demo staff accounts: <key>@{_DOMAIN} with the demo password (see README).")
     print(

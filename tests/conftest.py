@@ -155,7 +155,7 @@ def make_ticket(db: Session, make_flight):
 
     `cedula` is the clear ID document used to compute `cedula_hash`.
     """
-    from app.core.tickets import hash_cedula
+    from app.core.tickets import hash_cedula, mask_cedula, normalize_cedula
     from app.models import Ticket
 
     counter = {"n": 0}
@@ -166,6 +166,7 @@ def make_ticket(db: Session, make_flight):
         passenger_name: str = "Ana Perez",
         cedula: str = DEFAULT_CEDULA,
         email: str | None = None,
+        masked: bool = True,
     ) -> Ticket:
         counter["n"] += 1
         n = counter["n"]
@@ -183,6 +184,7 @@ def make_ticket(db: Session, make_flight):
             ticket_code=code,
             passenger_name=passenger_name,
             cedula_hash=hash_cedula(cedula),
+            passport_masked=(mask_cedula(normalize_cedula(cedula)) if masked else None),
             email=email,
             flight_id=(flight or make_flight(f"CM{n:03d}")).id,
         )

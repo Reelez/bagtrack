@@ -28,6 +28,7 @@ class BagOut(BaseModel):
     tag_code: str
     ticket_code: str
     passenger_name: str
+    passenger_document: str | None
     flight: FlightOut
     description: str
     weight_kg: float | None

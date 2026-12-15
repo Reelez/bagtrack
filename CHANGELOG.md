@@ -5,6 +5,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Fixed (issue #96)
+
+- El detalle de reclamo del personal mostraba "Pasajero (id): undefined" porque leía `claimant_id`, inexistente desde ADR-0009; el detalle de maleta leía `owner_id` con el mismo problema. Ambos muestran ahora el nombre del pasajero, el código de compra y el pasaporte enmascarado (guion largo si no hay valor).
+
+### Added (issue #96)
+
+- Columna `tickets.passport_masked` (migración 0003): el pasaporte con hasta 4 caracteres finales visibles (menos en documentos cortos: siempre queda oculta al menos la mitad), para identificar al pasajero en el panel del personal. El documento completo sigue guardado solo como HMAC. Las filas existentes quedan en `NULL` hasta volver a ejecutar `python -m app.seed`, que ahora también rellena el valor de forma idempotente e informa cuántos pasaportes enmascaró.
+- Campo de solo lectura `passenger_document` en `BagOut` y `ClaimOut` (rutas del personal). La consulta pública no cambia. Adenda en ADR-0009.
+
 ### Added (issue #85)
 
 - Portal público sin inicio de sesión (ADR-0009): la portada `/` trae el formulario de consulta con código de compra y cédula, entrada tolerante (mayúsculas, espacios y guiones se normalizan también en el cliente), texto de ayuda con ejemplo, errores por campo, 404 uniforme, 429 con minutos de espera y cuenta regresiva a partir de `Retry-After`, y aviso de consulta vencida o terminada. Páginas nuevas: `/track` (saludo, vuelo y maletas con estado y ubicación), `/track/bag?id=` (ruta con explicación del estado y acceso al reclamo según BR-05 y BR-06), `/track/claims/new?bag_id=`, `/track/claims` y `/track/claims/view?id=`.
