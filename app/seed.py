@@ -502,9 +502,10 @@ _CORE_BAGS = (
 # ---------------------------------------------------------------------------
 # Ten random-looking demo passengers (issue #98). The number of bags of each one
 # (1 to 3) comes from a `random.Random` with a FIXED seed, so every run yields the
-# same plan: the seed stays idempotent and the tests stay stable. The first bag of
-# every passenger is chosen so the plan always covers the six bag statuses, the
-# three claim types and the four claim statuses, whatever the random counts are.
+# same plan: the seed stays idempotent and the tests stay stable. The fixed seed was
+# picked so the plan covers the six bag statuses, the three claim types and the four
+# claim statuses (8 to 12 claims); most seeds do (about 85%), but not every one, so
+# the tests pin this plan and a new seed must be re-checked against them.
 # ---------------------------------------------------------------------------
 
 RANDOM_PLAN_SEED = 20261212

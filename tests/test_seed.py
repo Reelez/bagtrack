@@ -578,7 +578,7 @@ def test_seeded_bags_have_at_most_one_open_claim_each(db: Session, seeded) -> No
 
 
 @pytest.mark.parametrize("code", RANDOM_CODES)
-def test_random_passenger_is_found_by_flight_passport_and_date(
+def test_random_passenger_has_a_matching_hash_mask_and_unique_flight_number(
     db: Session, seeded, code: str
 ) -> None:
     passenger = next(p for p in seed.RANDOM_PASSENGERS if p.ticket.code == code)
