@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added (issue #98)
+
+- El seed incorpora diez pasajeros ficticios de demostración (códigos de compra `K3W8RN` a `Y5Z7CP`, pasaportes `PN4501234` a `PZ4410123`), tres vuelos nuevos (`CM810`, `AV911`, `CM120`) y un número de maletas de 1 a 3 por pasajero, obtenido con `random.Random` y una semilla fija para que el plan sea siempre el mismo. Hay 22 maletas nuevas (etiquetas `BT-92xxxx`) en los seis estados y 9 reclamos de los tres tipos y los cuatro estados, tres de ellos atrasados, respetando BR-03, BR-05, BR-06 y BR-07; todos los tickets conservan el pasaporte enmascarado. El seed pasa a 10 vuelos, 21 tickets, 36 maletas, 104 eventos, 15 reclamos y 95 notificaciones; sigue siendo idempotente y es solo para demostración. Ver README, "Datos simulados".
+
 ### Fixed (issue #96)
 
 - El detalle de reclamo del personal mostraba "Pasajero (id): undefined" porque leía `claimant_id`, inexistente desde ADR-0009; el detalle de maleta leía `owner_id` con el mismo problema. Ambos muestran ahora el nombre del pasajero, el código de compra y el pasaporte enmascarado (guion largo si no hay valor).
