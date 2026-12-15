@@ -46,7 +46,22 @@ def _iso_date_only(value: object) -> object:
     return value
 
 
-FlightDateInput = Annotated[date, BeforeValidator(_iso_date_only)]
+MIN_FLIGHT_YEAR = 2000
+MAX_FLIGHT_YEAR = 2100
+
+
+def _flight_year_in_range(value: date) -> date:
+    """Reject dates whose day window cannot be computed (e.g. 9999-12-31 overflows)."""
+    if not MIN_FLIGHT_YEAR <= value.year <= MAX_FLIGHT_YEAR:
+        raise ValueError(
+            f"year must be between {MIN_FLIGHT_YEAR} and {MAX_FLIGHT_YEAR}"
+        )
+    return value
+
+
+FlightDateInput = Annotated[
+    date, BeforeValidator(_iso_date_only), AfterValidator(_flight_year_in_range)
+]
 
 
 class FlightOut(BaseModel):
