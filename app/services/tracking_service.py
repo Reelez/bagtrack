@@ -15,12 +15,13 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, RateLimitedError
 from app.core.security import create_ticket_token
-from app.core.tickets import hash_cedula
+from app.core.tickets import flight_date_window, hash_cedula
 from app.models import Bag, BagEvent, Claim, Ticket
 from app.repositories import bag_repository, claim_repository, ticket_repository
 from app.schemas.claim import ClaimCreate
 from app.schemas.ticket import FlightOut
 from app.schemas.tracking import (
+    FlightLookupRequest,
     LookupOut,
     LookupRequest,
     TicketSummaryOut,
@@ -30,7 +31,11 @@ from app.schemas.tracking import (
     TrackedEventOut,
 )
 from app.services import bag_service, claim_service
-from app.services.lookup_limiter import LookupBlocked, LookupLimiter
+from app.services.lookup_limiter import (
+    FLIGHT_NAMESPACE,
+    LookupBlocked,
+    LookupLimiter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +90,10 @@ def lookup(
         raise NotFoundError(LOOKUP_NOT_FOUND)
 
     limiter.release_success(reservation)
+    return _issue_lookup(db, ticket)
+
+
+def _issue_lookup(db: Session, ticket: Ticket) -> LookupOut:
     settings = get_settings()
     return LookupOut(
         access_token=create_ticket_token(ticket.id),
@@ -92,6 +101,41 @@ def lookup(
         ticket=ticket_summary(ticket),
         bags=list_bags(db, ticket),
     )
+
+
+def lookup_by_flight(
+    db: Session, limiter: LookupLimiter, client_ip: str, data: FlightLookupRequest
+) -> LookupOut:
+    """Verify flight number, date and ID document; issue a ticket token (ADR-0010).
+
+    Same guarantees as `lookup`: BR-11 uniform 404 and BR-12 failure counting, here
+    per client and per flight key (number and date). The input is never logged: a
+    failure records only the client. The ID document hash is always computed and
+    always compared, whether or not a ticket was found. The 404 body is the one of
+    `lookup` (the web page shows its own message for this flow).
+    """
+    flight_key = f"{data.flight_number}|{data.flight_date.isoformat()}"
+    try:
+        reservation = limiter.acquire(client_ip, flight_key, namespace=FLIGHT_NAMESPACE)
+    except LookupBlocked as blocked:
+        logger.warning("Flight lookup refused (locked) ip=%s", client_ip)
+        raise RateLimitedError(
+            _lockout_message(blocked.retry_after), blocked.retry_after
+        ) from None
+
+    computed = hash_cedula(data.cedula)
+    start, end = flight_date_window(data.flight_date)
+    ticket = ticket_repository.find_by_flight_and_hash(
+        db, data.flight_number, start, end, computed
+    )
+    stored_hash = ticket.cedula_hash if ticket is not None else _DUMMY_HASH
+    matches = hmac.compare_digest(computed, stored_hash)
+    if ticket is None or not matches:
+        logger.warning("Flight lookup failed ip=%s", client_ip)
+        raise NotFoundError(LOOKUP_NOT_FOUND)
+
+    limiter.release_success(reservation)
+    return _issue_lookup(db, ticket)
 
 
 def ticket_summary(ticket: Ticket) -> TicketSummaryOut:

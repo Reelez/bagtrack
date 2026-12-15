@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     ticket_token_expire_minutes: int = Field(default=30, ge=1)
     lookup_max_failures_per_ip: int = Field(default=10, ge=1)
     lookup_max_failures_per_ticket: int = Field(default=5, ge=1)
+    lookup_max_failures_per_flight: int = Field(default=5, ge=1)
     lookup_window_seconds: int = Field(default=900, ge=1)
     lookup_lockout_seconds: int = Field(default=900, ge=1)
     # Simulated mail (MailHog) defaults for local development.

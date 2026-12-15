@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import re
 import unicodedata
+from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from app.core.config import get_settings
 
@@ -18,12 +19,18 @@ TICKET_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 TICKET_CODE_LENGTH = 6
 TICKET_CODE_PATTERN = r"^[A-HJ-NP-Z2-9]{6}$"
 CEDULA_PATTERN = r"^[A-Z0-9]{4,20}$"
+# Airline designator (2 letters or digits) plus a flight number of 1 to 4 digits.
+FLIGHT_NUMBER_PATTERN = r"^[A-Z0-9]{2}[0-9]{1,4}$"
+# Local time of the public lookup by flight (ADR-0010): Panama, UTC-5 all year (it
+# has no daylight saving time), so a fixed offset needs no tz database.
+LOOKUP_TIMEZONE = timezone(timedelta(hours=-5), "America/Panama")
 CEDULA_HASH_LENGTH = 64
 PASSPORT_MASKED_LENGTH = 32
 PASSPORT_VISIBLE_CHARS = 4
 
 _TICKET_CODE_RE = re.compile(TICKET_CODE_PATTERN)
 _CEDULA_RE = re.compile(CEDULA_PATTERN)
+_FLIGHT_NUMBER_RE = re.compile(FLIGHT_NUMBER_PATTERN)
 # Whitespace plus the ASCII hyphen and the common Unicode dashes and minus sign.
 _SEPARATORS_RE = re.compile(r"[\s\-\u2010-\u2015\u2212]+")
 
@@ -47,6 +54,24 @@ def normalize_cedula(raw: str) -> str:
     if not _CEDULA_RE.fullmatch(cedula):
         raise ValueError("ID document must have 4 to 20 letters or digits")
     return cedula
+
+
+def normalize_flight_number(raw: str) -> str:
+    """Return the canonical flight number ("cm 101" -> "CM101") or raise."""
+    number = _squash(raw)
+    if not _FLIGHT_NUMBER_RE.fullmatch(number):
+        raise ValueError("flight number must be 2 letters or digits and 1 to 4 digits")
+    return number
+
+
+def flight_date_window(day: date) -> tuple[datetime, datetime]:
+    """UTC interval `[start, end)` of a calendar day in the lookup time zone.
+
+    The passenger types the departure date as printed on the ticket, in Panama
+    time (ADR-0010); flights are stored in UTC, so a day is a 24-hour UTC interval.
+    """
+    start = datetime.combine(day, time.min, tzinfo=LOOKUP_TIMEZONE).astimezone(UTC)
+    return start, start + timedelta(days=1)
 
 
 def hash_cedula(raw: str) -> str:

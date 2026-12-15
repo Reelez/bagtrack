@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "specs" / "acceptance-criteria.md"
-CA_IDS = [f"CA-{n:02d}" for n in range(1, 18)]
+CA_IDS = [f"CA-{n:02d}" for n in range(1, 20)]
 _TEST_NAME_CA = re.compile(r"^test_ca_?(\d{2})_")
 
 

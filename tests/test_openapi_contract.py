@@ -108,7 +108,7 @@ def _openapi_operations(client: TestClient) -> dict[tuple[str, str], dict]:
 
 def test_doc_table_is_parsed_and_complete() -> None:
     """Guard against a parser that silently reads nothing."""
-    assert len(DOC) == 19
+    assert len(DOC) == 20
     assert all(entry["codes"] for entry in DOC.values())
 
 
