@@ -290,7 +290,7 @@ Desviaciones respecto de los bocetos anteriores, todas de presentación o de ref
 
 - La portada usa un encabezado de héroe más corto y la ficha de consulta (`.lookup-card`, una etiqueta de equipaje con su orificio) se superpone a su borde inferior para que el formulario sea el foco. El eyebrow dice "Sin cuenta ni contraseña" y los tres pasos son "Ingresa tus datos", "Mira dónde va tu equipaje" y "Reclama si hace falta".
 - El formulario declara `method="post" action="/"`: si el script no se ejecutara, el navegador no pondría el documento en la URL (la ruta `/` solo admite GET y responde 405).
-- Los campos de la portada usan los identificadores `ticket-code` y `cedula` (nombres `ticket_code` y `cedula`); `inputmode="text"` porque el documento puede llevar letras (`PE-12-345`, `E-8-12345`, `PA1234567`).
+- Los campos de la portada usan los identificadores `ticket-code` y `cedula` (nombres `ticket_code` y `cedula`); `inputmode="text"` porque el documento puede llevar letras (`PA1234567`).
 - El código se muestra en mayúsculas con CSS; la normalización real ocurre al enviar.
 - En el resumen, la tarjeta de cada maleta agrega la explicación del estado en lenguaje sencillo (`BAG_STATUS_HELP` en `labels.js`). En la ruta, la última parada lleva la marca "Ubicación actual" además del estilo.
 - El detalle de reclamo muestra un progreso de dos pasos construido con `created_at`, el estado y `resolved_at`, porque la API no guarda un historial de reclamos (brecha B3).

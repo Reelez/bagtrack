@@ -70,7 +70,7 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 ### 1.4 Normalización de identificadores
 
 - `ticket_code`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-HJ-NP-Z2-9]{6}$` (6 caracteres sin `0`, `O`, `1` ni `I`; ejemplo `Q4K7MZ`). Longitud máxima antes de normalizar: 20.
-- `cedula` (nombre interno; la interfaz pide el número de pasaporte, pero acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes, y `pa-123 4567` equivale a `PA1234567`. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
+- `cedula` (nombre interno; la interfaz pide el número de pasaporte, pero acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `PA-123-4567`, `pa 123 4567` y `PA1234567` son equivalentes. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
 
 ## 2. Resumen de endpoints
 
@@ -147,7 +147,7 @@ La consulta no tiene sesión: el pasajero escribe el código de compra de su tic
 Solicitud:
 
 ```json
-{ "ticket_code": "q4k-7mz", "cedula": "8-123-4567" }
+{ "ticket_code": "q4k-7mz", "cedula": "PA-123-4567" }
 ```
 
 Validación: ambos campos obligatorios, como texto; se normalizan y validan según la sección 1.4.

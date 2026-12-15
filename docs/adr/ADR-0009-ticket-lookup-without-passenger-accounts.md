@@ -47,7 +47,7 @@ Una fila por compra simulada. Un ticket corresponde a un solo vuelo; las conexio
 Normalización (misma función en el servidor y como ayuda en el cliente):
 
 - Código de compra: quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-HJ-NP-Z2-9]{6}$`.
-- Cédula: aplicar NFKC, quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-Z0-9]{4,20}$`. Así `8-123-4567`, `8 123 4567` y `81234567` son equivalentes, y las cédulas con letras (`PE-12-345`, `E-8-12345`, `N-...`) se aceptan. El mismo patrón admite un número de pasaporte, aunque el formulario solo nombra la cédula (pregunta abierta para el director).
+- Cédula: aplicar NFKC, quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-Z0-9]{4,20}$`. Así `PA-123-4567`, `pa 123 4567` y `PA1234567` son equivalentes. El mismo patrón admite un número de pasaporte, aunque el formulario solo nombra la cédula (pregunta abierta para el director).
 
 ### 2. Relaciones (delegación)
 

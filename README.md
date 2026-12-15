@@ -59,10 +59,10 @@ pip install -r requirements-dev.txt
 
 alembic upgrade head                   # aplica las migraciones
 python -m app.seed                     # carga los datos simulados (RF-11)
-uvicorn app.main:app --reload          # http://localhost:8000 (GET /health, /docs)
+uvicorn app.main:app --reload --port 8001   # http://localhost:8001 (GET /health, /docs)
 ```
 
-Con la aplicación en marcha, abre http://localhost:8000/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y el documento `8-123-4567`; ver "Datos simulados"). El personal entra por `/admin`.
+Con la aplicación en marcha, abre http://localhost:8001/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y el número de pasaporte `PA1234567`; ver "Datos simulados"). El personal entra por `/admin`.
 
 ## Ejecución con Docker Compose
 
@@ -80,7 +80,7 @@ docker compose logs -f app                 # registros de la aplicación
 docker compose down                        # detiene (el volumen se conserva; -v lo borra)
 ```
 
-URLs: aplicación y documentación de la API en http://localhost:8000 (`/health`, `/docs`) y correos simulados en http://localhost:8025. Para levantar solo los servicios de apoyo en desarrollo local: `docker compose up -d mailhog db`; con esa base, `DATABASE_URL=postgresql+psycopg://bagtrack:bagtrack@localhost:5432/bagtrack`.
+URLs: aplicación y documentación de la API en http://localhost:8001 (`/health`, `/docs`) y correos simulados en http://localhost:8025. Para levantar solo los servicios de apoyo en desarrollo local: `docker compose up -d mailhog db`; con esa base, `DATABASE_URL=postgresql+psycopg://bagtrack:bagtrack@localhost:5432/bagtrack`.
 
 `scripts/smoke_test.py` solo usa la biblioteca estándar y acepta `--base-url`, `--mailhog-url`, `--skip-mailhog` (omite la comprobación de MailHog en ejecuciones locales sin él) y `--check-throttling` (bloquea un código de compra aleatorio, nunca uno de demostración, para comprobar el 429; suma cinco fallos al contador de la IP, por lo que debe ejecutarse solo). Recorre el flujo completo con los datos del seed: consulta con el ticket `Q4K7MZ` y su documento de identidad, 404 uniforme con un documento incorrecto, ruta de una maleta, registro de una maleta nueva por código de compra, reclamo con el token de consulta, resolución por el agente, correos en MailHog y panel del supervisor. Cada ejecución provoca dos consultas fallidas desde tu IP (BR-12): no la repitas más de cuatro veces en 15 minutos o la consulta de los tickets de demostración queda bloqueada para esa IP durante la ventana de bloqueo. El despliegue se verificó en Ubuntu 24.04 bajo WSL 2, no en un servidor remoto; el procedimiento completo, la salida real y los comandos de reinicio están en `docs/deployment.md`.
 
@@ -105,7 +105,7 @@ Compose lee el archivo `.env` de la raíz para interpolar estos valores. No se g
 
 ADR-0004 nombra las variables `MAIL_HOST` y `MAIL_PORT`; la configuración y el envío usan `SMTP_HOST` y `SMTP_PORT` (nombres de `app/core/config.py`). Si la contraseña de PostgreSQL contiene caracteres reservados de URL, debe codificarse como porcentaje o evitarse.
 
-Exposición de puertos: `db` (5432) y `mailhog` (1025 y 8025) se publican solo en `127.0.0.1`. El servicio `app` publica el 8000 en `0.0.0.0` para que el servidor sea accesible desde la red; restringe el acceso con el cortafuegos del servidor (por ejemplo, `ufw`) o un proxy inverso con TLS. La aplicación no incluye TLS ni limitación de intentos de inicio de sesión (riesgo aceptado en ADR-0002; mejora futura en el issue #59).
+Exposición de puertos: `db` (5432) y `mailhog` (1025 y 8025) se publican solo en `127.0.0.1`. El servicio `app` publica el 8001 en `0.0.0.0` (el contenedor escucha en el 8000) para que el servidor sea accesible desde la red; restringe el acceso con el cortafuegos del servidor (por ejemplo, `ufw`) o un proxy inverso con TLS. La aplicación no incluye TLS ni limitación de intentos de inicio de sesión (riesgo aceptado en ADR-0002; mejora futura en el issue #59).
 
 ## Pruebas y calidad
 
@@ -137,7 +137,7 @@ python -m app.seed            # carga los datos; ejecutarlo de nuevo no duplica 
 python -m app.seed --reset    # elimina las maletas del seed (con eventos, reclamos y notificaciones) y las vuelve a cargar con fechas nuevas
 ```
 
-Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 6 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 10 tickets de demostración (6 con correo y 4 sin él; la cédula se guarda solo como HMAC-SHA256 con `ID_HASH_KEY`), 11 maletas en los seis estados vinculadas a los tickets, con eventos que tienen ubicación y forman una ruta (mostrador de registro, carga en la aeronave, sala de llegadas, banda o entrega), 6 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y 32 notificaciones, marcadas como enviadas solo si el ticket tiene correo (el seed no envía SMTP). El comando imprime al final los códigos y las cédulas de demostración. Con `--reset` se conservan los usuarios, vuelos y tickets existentes y los datos que no pertenecen al seed.
+Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 7 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 11 tickets de demostración (7 con correo y 4 sin él; la cédula se guarda solo como HMAC-SHA256 con `ID_HASH_KEY`), 14 maletas en los seis estados vinculadas a los tickets, con eventos que tienen ubicación y forman una ruta (mostrador de registro, carga en la aeronave, sala de llegadas, banda o entrega), 6 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y 39 notificaciones, marcadas como enviadas solo si el ticket tiene correo (el seed no envía SMTP). El comando imprime al final los códigos y las cédulas de demostración. Con `--reset` se conservan los usuarios, vuelos y tickets existentes y los datos que no pertenecen al seed.
 
 Las rutas respetan BR-03: un mismo estado no se repite, de modo que el control de seguridad y la carga en la aeronave se reflejan en la ubicación y la nota del evento `en_transito`.
 
@@ -148,20 +148,21 @@ Credenciales de demostración (solo para desarrollo y pruebas; la contraseña es
 | `supervisor` | `supervisor@example.com` | `Demo12345` |
 | `agent` | `agent1@example.com`, `agent2@example.com` | `Demo12345` |
 
-Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo y pruebas: los códigos y los documentos de identidad están en este archivo y en `TICKETS` de `app/seed.py`, no pertenecen a ninguna persona y no deben usarse con datos reales. La consulta normaliza mayúsculas, espacios y guiones (`q4k 7mz` y `8 123 4567` también sirven).
+Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo y pruebas: los códigos y los documentos de identidad están en este archivo y en `TICKETS` de `app/seed.py`, no pertenecen a ninguna persona y no deben usarse con datos reales. La consulta normaliza mayúsculas, espacios y guiones (`q4k 7mz` y `pa 123 4567` también sirven).
 
-| Código de compra | Cédula | Pasajero | Qué verás |
+| Código de compra | Número de pasaporte | Pasajero | Qué verás |
 |---|---|---|---|
-| `Q4K7MZ` | `8-123-4567` | Ana Pérez | Vuelo CM101 que sale en cuatro horas: `BT-900001` registrada y `BT-900002` cargada en la aeronave (en tránsito). Con correo; es el ticket de la prueba de humo |
-| `R5N8PA` | `PE-12-345` | Luis Chen | `BT-900003` retrasada con un reclamo abierto de 72 horas (atrasado). Con correo |
-| `S6T9QB` | `E-8-12345` | Marta Gómez | `BT-900004` retrasada con un reclamo en revisión de 60 horas (atrasado). Sin correo |
-| `T7V2RC` | `8-765-4321` | Carlos Ruiz | `BT-900005` llegada y `BT-900006` entregada con un reclamo por daño rechazado. Con correo |
-| `U8W3SD` | `4-101-2002` | Diana Castillo | `BT-900007` entregada con un reclamo por daño resuelto. Sin correo |
-| `V9X4TE` | `N-20-1234` | Omar Vargas | `BT-900008` extraviada con un reclamo abierto reciente (5 horas). Con correo |
-| `W2Y5UF` | `3-85-1234` | Elena Quintero | `BT-900009` en tránsito, sin reclamos. Sin correo |
-| `X3Z6VG` | `PE-9-8765` | Pedro Samaniego | `BT-900010` llegada a la sala de llegadas, sin reclamos. Con correo |
-| `Y4A7WH` | `8-555-1212` | Sofía Mendoza | Sin maletas registradas. Sin correo |
-| `Z5B8XJ` | `E-1-23456` | Kevin Lee | `BT-900011` extraviada y recuperada (llegada), con un reclamo resuelto. Con correo |
+| `Q4K7MZ` | `PA1234567` | Ana Pérez | Vuelo CM101 que sale en cuatro horas: `BT-900001` registrada y `BT-900002` cargada en la aeronave (en tránsito). Con correo; es el ticket de la prueba de humo |
+| `R5N8PA` | `PB2345678` | Luis Chen | `BT-900003` retrasada con un reclamo abierto de 72 horas (atrasado). Con correo |
+| `S6T9QB` | `PC3456789` | Marta Gómez | `BT-900004` retrasada con un reclamo en revisión de 60 horas (atrasado). Sin correo |
+| `T7V2RC` | `PD4567890` | Carlos Ruiz | `BT-900005` llegada y `BT-900006` entregada con un reclamo por daño rechazado. Con correo |
+| `U8W3SD` | `PE5678901` | Diana Castillo | `BT-900007` entregada con un reclamo por daño resuelto. Sin correo |
+| `V9X4TE` | `PF6789012` | Omar Vargas | `BT-900008` extraviada con un reclamo abierto reciente (5 horas). Con correo |
+| `W2Y5UF` | `PG7890123` | Elena Quintero | `BT-900009` en tránsito, sin reclamos. Sin correo |
+| `X3Z6VG` | `PH8901234` | Pedro Samaniego | `BT-900010` llegada a la sala de llegadas, sin reclamos. Con correo |
+| `Y4A7WH` | `PJ9012345` | Sofía Mendoza | Sin maletas registradas. Sin correo |
+| `Z5B8XJ` | `PK0123456` | Kevin Lee | `BT-900011` extraviada y recuperada (llegada), con un reclamo resuelto. Con correo |
+| `MAL3TA` | `PM3000003` | Valeria Moreno | Ticket de demostración completo, sin reclamos, con tres maletas del vuelo CM707 (PTY a MAD) en tres fases, cada una con su ruta completa: `BT-910001` entregada (registro, carga, llegada a la banda y entrega), `BT-910002` llegada y disponible en la banda (se puede reportar un daño) y `BT-910003` retrasada (se puede presentar un reclamo). Con correo |
 
 Un documento incorrecto y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
 
@@ -173,7 +174,7 @@ La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; 
 
 | Portal | Entrada | Acceso | Pantalla de inicio | Datos de demostración |
 |---|---|---|---|---|
-| Público | `/` (formulario de consulta) | código de compra y documento de identidad (cédula o pasaporte), sin cuenta | `/track` | `Q4K7MZ` y `8-123-4567` |
+| Público | `/` (formulario de consulta) | código de compra y número de pasaporte, sin cuenta | `/track` | `Q4K7MZ` y `PA1234567` |
 | Administración | `/admin` y `/admin/login` | `agent` | `/admin/bags` | `agent1@example.com` |
 | Administración | `/admin` y `/admin/login` | `supervisor` | `/admin/dashboard` | `supervisor@example.com` |
 
@@ -182,7 +183,7 @@ La contraseña del personal de demostración y los tickets están en la sección
 Límite honesto: esta separación es de interfaz. Los guardas de página se ejecutan en el navegador y cualquiera puede abrir un cascarón HTML; lo que protege los datos es la API, que valida el JWT y el rol en cada endpoint (ADR-0002). El contrato de la API no cambió.
 
 - Portal público (sin inicio de sesión): portada con el formulario de consulta (`/`); resumen de la compra con vuelo y maletas (`/track`); ruta de una maleta con explicación de su estado y acceso al reclamo cuando corresponde (`/track/bag?id=<id>`); nuevo reclamo (`/track/claims/new?bag_id=<id>`); reclamos de la compra (`/track/claims`) y detalle de un reclamo (`/track/claims/view?id=<id>`).
-  - Entrada tolerante: el código de compra y el documento de identidad (cédula o pasaporte) se aceptan con mayúsculas o minúsculas, con o sin espacios y guiones (`q4k 7mz` y `8 123 4567`); el cliente normaliza igual que el servidor, que sigue siendo quien decide.
+  - Entrada tolerante: el código de compra y el documento de identidad (cédula o pasaporte) se aceptan con mayúsculas o minúsculas, con o sin espacios y guiones (`q4k 7mz` y `pa 123 4567`); el cliente normaliza igual que el servidor, que sigue siendo quien decide.
   - Mensajes: 404 uniforme ("No encontramos una compra con ese ID de compra y ese número de pasaporte"), 429 con los minutos de espera y una cuenta regresiva a partir de `Retry-After` (el botón queda deshabilitado), 422 por campo, error de red y consulta vencida.
   - Privacidad: en `sessionStorage` solo quedan el token de consulta (`bagtrack_ticket_token`) y el resumen del ticket (`bagtrack_ticket`); el documento se borra del formulario tras enviarlo y nunca viaja en la URL. "Terminar consulta" borra ambos datos.
 - Portal de administración, personal (`agent` y `supervisor`): maletas con búsqueda por etiqueta exacta y estado (`/admin/bags`), registrar maleta (`/admin/bags/new`), detalle de maleta con cambio de estado, ubicación y nota (`/admin/bags/view?id=<id>`), reclamos con filtros por estado y tipo (`/admin/claims`), detalle de reclamo con cambio de estado y comentario (`/admin/claims/view?id=<id>`) y notificaciones (`/admin/notifications`). Los selectores solo ofrecen las transiciones permitidas; el servidor sigue validando.
