@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models import BagEvent, Claim, Notification, User
 
-CEDULA = "8-123-4567"
+CEDULA = "PA1234567"
 LOOKUP = "/api/v1/tracking/lookup"
 NOT_FOUND_BODY = {
     "detail": (
@@ -84,7 +84,11 @@ def test_ca11_lookup_returns_token_summary_and_bags(client, db, ticket, make_bag
 
 @pytest.mark.parametrize(
     ("code", "cedula"),
-    [("k7-ana2", "8 123 4567"), (" K7ANA2 ", "8–123–4567"), ("k7ana2", "8-123-4567")],
+    [
+        ("k7-ana2", "PA 123 4567"),
+        (" K7ANA2 ", "PA–123–4567"),
+        ("k7ana2", "PA-123-4567"),
+    ],
 )
 def test_ca11_lookup_accepts_lowercase_spaces_and_hyphens(client, ticket, code, cedula):
     assert _lookup(client, code, cedula).status_code == 200

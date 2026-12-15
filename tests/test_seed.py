@@ -190,12 +190,12 @@ def test_seeded_supervisor_reads_the_dashboard(client: TestClient, db: Session) 
 def test_seed_ticket_codes_and_cedulas_are_valid_and_unique() -> None:
     codes = [spec.code for spec in seed.TICKETS]
     cedulas = [normalize_cedula(spec.cedula) for spec in seed.TICKETS]
-    assert len(seed.TICKETS) == 10
+    assert len(seed.TICKETS) == 11
     assert len(set(codes)) == len(set(cedulas)) == len(codes)
     for spec in seed.TICKETS:
         assert normalize_ticket_code(spec.code) == spec.code
         assert spec.scenario
-    assert {"8-123-4567", "PE-12-345", "E-8-12345"} <= {t.cedula for t in seed.TICKETS}
+    assert {"PA1234567", "PB2345678", "PC3456789"} <= {t.cedula for t in seed.TICKETS}
     assert any(t.email for t in seed.TICKETS)
     assert any(not t.email for t in seed.TICKETS)
 
@@ -242,7 +242,7 @@ def test_seed_rehashes_a_ticket_when_the_key_changed(db: Session, seeded) -> Non
 
     assert report.rehashed == 1
     db.refresh(ticket)
-    assert ticket.cedula_hash == hash_cedula("8-123-4567")
+    assert ticket.cedula_hash == hash_cedula("PA1234567")
     assert seed.run(db, now=NOW).rehashed == 0
 
 
@@ -273,7 +273,7 @@ def test_lookup_with_a_wrong_cedula_is_the_same_as_an_unknown_ticket(
     )
     unknown = client.post(
         "/api/v1/tracking/lookup",
-        json={"ticket_code": "ZZZZZZ", "cedula": "8-123-4567"},
+        json={"ticket_code": "ZZZZZZ", "cedula": "PA1234567"},
     )
 
     assert wrong.status_code == unknown.status_code == 404
@@ -285,7 +285,7 @@ def test_seeded_tracking_shows_the_route_and_the_claim_of_a_bag(
 ) -> None:
     token = client.post(
         "/api/v1/tracking/lookup",
-        json={"ticket_code": "R5N8PA", "cedula": "PE-12-345"},
+        json={"ticket_code": "R5N8PA", "cedula": "PB2345678"},
     ).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -410,5 +410,30 @@ def test_main_runs_against_the_configured_database(
     output = capsys.readouterr().out
     assert "Seed complete" in output
     assert "Q4K7MZ" in output
-    assert "8-123-4567" in output
+    assert "PA1234567" in output
     assert _count(db, Bag) == len(seed.BAGS)
+
+
+def test_flagship_ticket_has_three_bags_in_three_phases_and_no_claims(
+    db: Session, seeded
+) -> None:
+    ticket = db.scalar(select(Ticket).where(Ticket.ticket_code == "MAL3TA"))
+    assert ticket is not None
+    assert ticket.cedula_hash == hash_cedula("PM3000003")
+    bags = list(db.scalars(select(Bag).where(Bag.ticket_id == ticket.id)))
+    assert len(bags) == 3
+    assert {bag.status for bag in bags} == {"entregado", "llegado", "retrasado"}
+    assert _count(db, Claim) == seeded.claims
+    assert not list(db.scalars(select(Claim).where(Claim.ticket_id == ticket.id)))
+    for bag in bags:
+        events = list(
+            db.scalars(
+                select(BagEvent)
+                .where(BagEvent.bag_id == bag.id)
+                .order_by(BagEvent.created_at)
+            )
+        )
+        assert len(events) >= 3  # check-in, loaded and at least the arrival
+        assert events[0].status == "registrado" and events[1].status == "en_transito"
+        assert events[-1].status == bag.status
+        assert all(event.note for event in events)

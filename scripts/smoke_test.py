@@ -45,7 +45,7 @@ AGENT_EMAIL = "agent1@example.com"
 SUPERVISOR_EMAIL = "supervisor@example.com"
 # Public demo data (see the README): a ticket with email and its ID document.
 DEMO_TICKET = "Q4K7MZ"
-DEMO_CEDULA = "8-123-4567"
+DEMO_CEDULA = "PA1234567"
 DEMO_PASSENGER = "Ana Pérez"
 DEMO_EMAIL = "ana.perez@example.com"
 DEMO_ROUTE_BAG = "BT-900002"  # registered and loaded: two events
@@ -485,7 +485,7 @@ class Smoke:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BagTrack deployment smoke test.")
-    parser.add_argument("--base-url", default="http://localhost:8000")
+    parser.add_argument("--base-url", default="http://localhost:8001")
     parser.add_argument("--mailhog-url", default="http://localhost:8025")
     parser.add_argument(
         "--skip-mailhog", action="store_true", help="skip the MailHog step"
