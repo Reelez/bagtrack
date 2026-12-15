@@ -25,6 +25,8 @@ Notación: "pasajero verificado" es quien hizo una consulta exitosa con código 
 | CA-15 | RF-05, RF-06 | BR-04 | pasajero verificado |
 | CA-16 | RF-01 | BR-10 | público |
 | CA-17 | RF-04 | BR-11 | pasajero verificado |
+| CA-18 | RF-04, RF-05 | BR-11 | público |
+| CA-19 | RF-04 | BR-11, BR-12 | público |
 
 ## CA-01 Creación de reclamo sobre maleta retrasada
 
@@ -162,6 +164,22 @@ Cubre: RF-01, BR-10. **Nuevo 2026-12-06.**
 
 Cubre: RF-04, BR-11. **Nuevo 2026-12-06.**
 
+## CA-18 Consulta por número de vuelo, pasaporte y fecha
+
+- **Dado** un pasajero con un ticket del vuelo `CM101`, que sale el 2026-12-14 a las 10:00 (hora de Panamá), pasaporte `PA1234567` y dos maletas, que no tiene a mano su ID de compra
+- **Cuando** se envía `POST /tracking/lookup-by-flight` con el número de vuelo (`cm 101` o `CM101`), el pasaporte (con o sin guiones o espacios) y la fecha `2026-12-14`
+- **Entonces** responde 200 con el mismo token de consulta y la misma estructura que `POST /tracking/lookup` (resumen del ticket, vuelo y las dos maletas con su estado y ubicación actual), y ese token sirve en `/tracking/bags` y `/tracking/claims`. La fecha es el día calendario de la salida en hora de Panamá (UTC-5): un vuelo que sale a las 23:59 del día 14 en Panamá se encuentra con la fecha del 14 y no con la del 15. Si varios tickets coinciden en vuelo, fecha y pasaporte, se elige el de menor identificador.
+
+Cubre: RF-04, RF-05, BR-11. **Nuevo 2026-12-14** (ADR-0010, issue #99).
+
+## CA-19 Falla uniforme y limitación de la consulta por vuelo
+
+- **Dado** la consulta por número de vuelo, pasaporte y fecha
+- **Cuando** el pasaporte es incorrecto, el vuelo no existe o la fecha no corresponde, o los campos tienen formato inválido, o se acumulan fallos
+- **Entonces** los tres primeros casos responden 404 con el mismo cuerpo exacto que la consulta por ID de compra y sin indicar cuál dato falló; el formato inválido responde 422 con el campo señalado y sin repetir lo escrito; tras el máximo de fallos por cliente (por defecto 10) o por vuelo y fecha (por defecto 5) en la ventana, responde 429 con `Retry-After`, incluso con datos correctos. Un éxito no reinicia el contador del vuelo, que comparten todos sus pasajeros. El pasaporte, el número de vuelo y la fecha no se registran en logs ni se devuelven.
+
+Cubre: RF-04, BR-11, BR-12. **Nuevo 2026-12-14** (ADR-0010, issue #99).
+
 ## Cobertura de BR sin criterio propio
 
 BR-01 y BR-06 no tenían un CA dedicado en el PRD. En la Fase 2, el director delegó en el agente `architect` la aceptación de las propuestas, que quedan incorporadas el 2026-12-05 como CA-09 (BR-01, RF-02) y CA-10 (BR-06, RF-05), con los códigos de error fijados en `docs/specs/api.md`. Se trata de un supuesto aprobado por delegación, sujeto a la revisión del director.
@@ -199,3 +217,5 @@ Cada criterio tiene al menos una prueba cuyo nombre contiene su identificador (`
 | CA-15 | `tests/test_tracking_api.py::test_ca15_claims_are_scoped_to_the_ticket_and_newest_first` |
 | CA-16 | `tests/test_auth_api.py::test_ca16_register_endpoint_does_not_exist`, `tests/test_auth_api.py::test_ca16_database_rejects_the_passenger_role`, `tests/test_auth_api.py::test_ca16_login_authenticates_agent_and_supervisor` |
 | CA-17 | `tests/test_tracking_api.py::test_ca17_bag_detail_shows_the_route_in_ascending_order` |
+| CA-18 | `tests/test_flight_lookup.py::test_ca18_lookup_by_flight_returns_token_summary_and_bags`, `tests/test_flight_lookup.py::test_ca18_the_issued_token_works_on_the_tracking_endpoints`, `tests/test_flight_lookup.py::test_ca18_flight_number_and_passport_are_normalized`, `tests/test_flight_lookup.py::test_ca18_departure_date_is_a_calendar_day_in_panama_time`, `tests/test_flight_lookup.py::test_ca18_the_same_flight_number_on_another_day_is_another_flight`, `tests/test_flight_lookup.py::test_ca18_with_several_matches_the_lowest_ticket_id_wins`, `tests/test_flight_lookup.py::test_ca18_another_passenger_of_the_same_flight_is_not_confused` |
+| CA-19 | `tests/test_flight_lookup.py::test_ca19_wrong_passport_unknown_flight_and_wrong_date_give_identical_404`, `tests/test_flight_lookup.py::test_ca19_malformed_fields_return_422_naming_the_field`, `tests/test_flight_lookup.py::test_ca19_422_does_not_echo_what_the_client_typed`, `tests/test_flight_lookup.py::test_ca19_missing_fields_return_422`, `tests/test_flight_lookup.py::test_ca19_ip_is_locked_after_ten_failures_on_different_flights`, `tests/test_flight_lookup.py::test_ca19_flight_is_locked_after_five_failures_even_with_correct_data`, `tests/test_flight_lookup.py::test_ca19_a_ticket_lock_does_not_block_the_flight_lookup_and_vice_versa`, `tests/test_flight_lookup.py::test_ca19_the_flight_counter_is_shared_across_clients`, `tests/test_flight_lookup.py::test_ca19_a_success_never_clears_the_failures_of_the_flight`, `tests/test_flight_lookup.py::test_ca19_a_success_refunds_the_client_slot`, `tests/test_flight_lookup.py::test_ca19_neither_the_passport_nor_the_flight_input_is_logged_or_returned` |

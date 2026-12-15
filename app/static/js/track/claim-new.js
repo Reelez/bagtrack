@@ -3,6 +3,7 @@
 import { ApiError, apiGet, apiPost } from "../api.js";
 import { getTicketSummary } from "../auth.js";
 import { BAG_STATUS, CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, tagCode } from "../labels.js";
+import { claimViewPath, LOST_BAG_PATH, parseClaimPreselect } from "../lost-bag-rules.js";
 import { claimErrorMessage } from "../messages.js";
 import { CLAIM_UNAVAILABLE_REASON, claimTypesForBag } from "../rules.js";
 import {
@@ -13,9 +14,11 @@ import {
   createStates,
   focusFirstInvalid,
   getIdParam,
+  getParam,
   h,
   link,
   setFieldError,
+  setFlash,
   setSubmitting,
   showMessage,
 } from "../ui.js";
@@ -25,6 +28,9 @@ const MAX_DESCRIPTION = 1000;
 
 if (startTrackPage()) {
   const bagId = getIdParam("bag_id");
+  // Set by the lost-bag page (ADR-0010): bag and type come preselected and the flow ends
+  // on the claim view instead of the in-page confirmation. Both are ignored when invalid.
+  const preselect = (allowedTypes) => parseClaimPreselect(getParam("type"), getParam("from"), allowedTypes);
   const states = createStates(document.getElementById("view"), {
     notFoundMessage: "No encontramos lo que buscas.",
     backHref: "/track",
@@ -112,7 +118,7 @@ if (startTrackPage()) {
           name: "type",
           value: type,
           required: true,
-          checked: types.length === 1,
+          checked: types.length === 1 || preselect(types).type === type,
           "aria-describedby": `type-${type}-help`,
         }),
         h(
@@ -137,7 +143,7 @@ if (startTrackPage()) {
     const submit = h("button", { type: "submit", class: "button", text: "Enviar reclamo" });
     const cancel = h("a", {
       class: "button button-secondary",
-      href: `/track/bag?id=${encodeURIComponent(bag.id)}`,
+      href: preselect(types).fromLostBag ? LOST_BAG_PATH : `/track/bag?id=${encodeURIComponent(bag.id)}`,
       text: "Cancelar",
     });
     const form = h(
@@ -186,6 +192,11 @@ if (startTrackPage()) {
       form.setAttribute("aria-busy", "true");
       try {
         const { data } = await apiPost("/tracking/claims", { bag_id: bag.id, type: chosen.value, description });
+        if (preselect(types).fromLostBag) {
+          setFlash(`Recibimos tu reclamo. Tu número de reclamo es N° ${data.id}.`);
+          window.location.assign(claimViewPath(data.id));
+          return;
+        }
         showConfirmation(data, bag);
       } catch (err) {
         setSubmitting(submit, false);

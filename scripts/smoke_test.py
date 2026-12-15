@@ -37,6 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from email.header import decode_header, make_header
 from typing import NamedTuple
 
@@ -224,6 +225,37 @@ class Smoke:
         if "cedula" in json.dumps(data).lower():
             raise SmokeError("the lookup response mentions the ID document")
         return f"{ticket['passenger_name']}, {len(data['bags'])} bags"
+
+    def lookup_by_flight_succeeds(self) -> str:
+        """ADR-0010: same ticket, found by flight number, passport and flight date.
+
+        The date is derived from the departure the first lookup returned (UTC), in
+        Panama time (UTC-5), so the step works whenever the seed was loaded.
+        """
+        data = self.lookup_demo()
+        flight = data["ticket"]["flight"]
+        departure = datetime.fromisoformat(
+            flight["departure_at"].replace("Z", "+00:00")
+        )
+        day = (departure - timedelta(hours=5)).date().isoformat()
+        response = send(
+            "POST",
+            f"{self.base}{API_PREFIX}/tracking/lookup-by-flight",
+            body={
+                "flight_number": flight["number"].lower(),
+                "cedula": DEMO_CEDULA,
+                "flight_date": day,
+            },
+        )
+        if response.status != 200:
+            raise SmokeError(f"lookup by flight returned {response.status}")
+        found = response.body
+        if found["ticket"]["ticket_code"] != DEMO_TICKET:
+            raise SmokeError("lookup by flight found another ticket")
+        if DEMO_CEDULA in json.dumps(found):
+            raise SmokeError("the lookup response mentions the ID document")
+        self.ticket_token = found["access_token"]
+        return f"{flight['number']} on {day}: {len(found['bags'])} bags"
 
     def lookup_failure_is_uniform(self) -> str:
         wrong = self.lookup(DEMO_TICKET, WRONG_CEDULA)
@@ -447,6 +479,10 @@ class Smoke:
             ("login agent", self.login("agent", AGENT_EMAIL)),
             ("login supervisor", self.login("supervisor", SUPERVISOR_EMAIL)),
             ("lookup with ticket code and ID document", self.lookup_succeeds),
+            (
+                "lookup with flight number, ID document and date",
+                self.lookup_by_flight_succeeds,
+            ),
             (
                 "wrong ID document looks like an unknown ticket",
                 self.lookup_failure_is_uniform,

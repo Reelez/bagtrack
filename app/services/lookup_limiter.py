@@ -5,6 +5,12 @@ ticket exists, so the limiter reveals nothing). When a counter reaches its limit
 inside the window, that key is locked for `lockout_seconds`; while locked, even
 correct data is refused. A success resets only the ticket-code counter.
 
+The lookup by flight (ADR-0010) uses the same limiter with a second key namespace,
+"flight" (flight number and date): both flows share the client counter, and each has
+its own secondary counter. A flight key is shared by every passenger of the flight,
+so a success only refunds its own slot and never resets the counter; otherwise a
+passenger with valid data could clear the failures of someone guessing the others.
+
 The check and the count are one atomic step: `acquire` refuses a locked key or
 reserves a failure slot on both keys under the same lock, so a burst of concurrent
 requests cannot exceed the limit while earlier ones are still being verified. The
@@ -33,6 +39,9 @@ DEFAULT_MAX_KEYS = 10_000
 IPV6_PREFIX_BITS = 64
 
 _Key = tuple[str, str]
+
+TICKET_NAMESPACE = "ticket"
+FLIGHT_NAMESPACE = "flight"
 
 
 def client_key(host: str) -> str:
@@ -76,6 +85,7 @@ class Reservation:
     ip_key: _Key
     ticket_key: _Key
     ip_window_start: float
+    ticket_window_start: float = 0.0
 
 
 class LookupLimiter:
@@ -86,6 +96,7 @@ class LookupLimiter:
         *,
         max_failures_per_ip: int,
         max_failures_per_ticket: int,
+        max_failures_per_flight: int | None = None,
         window_seconds: float,
         lockout_seconds: float,
         clock: Callable[[], float] = time.monotonic,
@@ -93,6 +104,11 @@ class LookupLimiter:
     ) -> None:
         self._max_ip = max_failures_per_ip
         self._max_ticket = max_failures_per_ticket
+        self._max_flight = (
+            max_failures_per_flight
+            if max_failures_per_flight is not None
+            else max_failures_per_ticket
+        )
         self._window = window_seconds
         self._lockout = lockout_seconds
         self._clock = clock
@@ -103,8 +119,13 @@ class LookupLimiter:
         # then a full table is known to have no room, so refusals are O(1).
         self._saturated_until = 0.0
 
-    def acquire(self, client: str, ticket_code: str) -> Reservation:
+    def acquire(
+        self, client: str, ticket_code: str, *, namespace: str = TICKET_NAMESPACE
+    ) -> Reservation:
         """Refuse a locked or saturated lookup, or reserve one failure slot.
+
+        `ticket_code` is the secondary key (a ticket code, or a flight key when
+        `namespace` is "flight"); each namespace has its own counter and limit.
 
         Raises `LookupBlocked` with the seconds to wait. Otherwise one failure is
         already counted against the client and the ticket code; the caller calls
@@ -112,7 +133,7 @@ class LookupLimiter:
         """
         now = self._clock()
         ip_key: _Key = ("ip", client)
-        ticket_key: _Key = ("ticket", ticket_code)
+        ticket_key: _Key = (namespace, ticket_code)
         with self._lock:
             remaining = max(
                 self._remaining(ip_key, now), self._remaining(ticket_key, now)
@@ -125,35 +146,53 @@ class LookupLimiter:
             if not self._make_room(missing, now, keep=(ip_key, ticket_key)):
                 raise LookupBlocked(self._saturated_retry_after(now))
             ip_window_start = self._count(ip_key, self._max_ip, now)
-            self._count(ticket_key, self._max_ticket, now)
-        return Reservation(ip_key, ticket_key, ip_window_start)
+            ticket_window_start = self._count(
+                ticket_key, self._limit_for(namespace), now
+            )
+        return Reservation(ip_key, ticket_key, ip_window_start, ticket_window_start)
 
     def release_success(self, reservation: Reservation) -> None:
-        """A verified lookup: refund the client's slot and clear the ticket counter."""
+        """A verified lookup: refund the client's slot and clear the ticket counter.
+
+        A flight key is shared by many passengers, so it is only refunded.
+        """
         with self._lock:
-            entry = self._entries.get(reservation.ip_key)
-            if (
-                entry is not None
-                and entry.window_start == reservation.ip_window_start
-                and entry.failures > 0
-            ):
-                entry.failures -= 1
-                if entry.failures < self._max_ip:
-                    entry.locked_until = 0.0  # the lock came from this reservation
-                if entry.failures == 0:
-                    del self._entries[reservation.ip_key]
-            self._entries.pop(reservation.ticket_key, None)
+            self._refund(reservation.ip_key, reservation.ip_window_start, self._max_ip)
+            if reservation.ticket_key[0] == FLIGHT_NAMESPACE:
+                self._refund(
+                    reservation.ticket_key,
+                    reservation.ticket_window_start,
+                    self._max_flight,
+                )
+            else:
+                self._entries.pop(reservation.ticket_key, None)
             self._saturated_until = 0.0
 
-    def retry_after(self, client: str, ticket_code: str) -> int | None:
+    def _refund(self, key: _Key, window_start: float, limit: int) -> None:
+        """Give back one failure slot reserved in the same window."""
+        entry = self._entries.get(key)
+        if entry is None or entry.window_start != window_start or entry.failures <= 0:
+            return
+        entry.failures -= 1
+        if entry.failures < limit:
+            entry.locked_until = 0.0  # the lock came from this reservation
+        if entry.failures == 0:
+            del self._entries[key]
+
+    def retry_after(
+        self, client: str, ticket_code: str, *, namespace: str = TICKET_NAMESPACE
+    ) -> int | None:
         """Seconds until a lookup is allowed again, or None (read-only diagnostic)."""
         now = self._clock()
         with self._lock:
             remaining = max(
                 self._remaining(("ip", client), now),
-                self._remaining(("ticket", ticket_code), now),
+                self._remaining((namespace, ticket_code), now),
             )
         return math.ceil(remaining) if remaining > 0 else None
+
+    def _limit_for(self, namespace: str) -> int:
+        return self._max_flight if namespace == FLIGHT_NAMESPACE else self._max_ticket
 
     def size(self) -> int:
         """Number of tracked keys (for tests and diagnostics)."""
@@ -228,6 +267,7 @@ def get_lookup_limiter() -> LookupLimiter:
     return LookupLimiter(
         max_failures_per_ip=settings.lookup_max_failures_per_ip,
         max_failures_per_ticket=settings.lookup_max_failures_per_ticket,
+        max_failures_per_flight=settings.lookup_max_failures_per_flight,
         window_seconds=settings.lookup_window_seconds,
         lockout_seconds=settings.lookup_lockout_seconds,
     )

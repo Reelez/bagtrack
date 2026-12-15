@@ -56,7 +56,11 @@ def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
 
 
 # Routes whose 422 body must not repeat what the client typed (ID document, password).
-_SENSITIVE_INPUT_PATHS = (f"{API_PREFIX}/tracking/lookup", f"{API_PREFIX}/auth/login")
+_SENSITIVE_INPUT_PATHS = (
+    f"{API_PREFIX}/tracking/lookup",
+    f"{API_PREFIX}/tracking/lookup-by-flight",
+    f"{API_PREFIX}/auth/login",
+)
 
 
 async def _handle_validation_error(

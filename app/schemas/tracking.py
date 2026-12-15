@@ -1,7 +1,13 @@
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import UtcDatetime
-from app.schemas.ticket import CedulaInput, FlightOut, TicketCodeInput
+from app.schemas.ticket import (
+    CedulaInput,
+    FlightDateInput,
+    FlightNumberInput,
+    FlightOut,
+    TicketCodeInput,
+)
 
 
 class LookupRequest(BaseModel):
@@ -9,6 +15,14 @@ class LookupRequest(BaseModel):
 
     ticket_code: TicketCodeInput
     cedula: CedulaInput
+
+
+class FlightLookupRequest(BaseModel):
+    """Public lookup by flight number, ID document and departure date (ADR-0010)."""
+
+    flight_number: FlightNumberInput
+    cedula: CedulaInput
+    flight_date: FlightDateInput
 
 
 class TicketSummaryOut(BaseModel):

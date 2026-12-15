@@ -15,6 +15,7 @@ from app.routers.dependencies import get_current_ticket
 from app.routers.responses import CONFLICT, NOT_FOUND, RATE_LIMITED, UNAUTHORIZED
 from app.schemas.claim import ClaimCreate
 from app.schemas.tracking import (
+    FlightLookupRequest,
     LookupOut,
     LookupRequest,
     TicketSummaryOut,
@@ -53,6 +54,36 @@ def lookup(
     if request.client is None:
         raise DomainError("No se pudo identificar el origen de la solicitud.")
     return tracking_service.lookup(db, limiter, client_key(request.client.host), data)
+
+
+@router.post(
+    "/lookup-by-flight",
+    response_model=LookupOut,
+    responses={
+        **NOT_FOUND,
+        **RATE_LIMITED,
+        400: {"description": "Request without a client address"},
+    },
+)
+def lookup_by_flight(
+    data: FlightLookupRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    limiter: LookupLimiter = Depends(get_lookup_limiter),
+) -> LookupOut:
+    """Check flight number, passport and departure date; return a ticket token.
+
+    Public. Alternative to `/lookup` for a passenger who does not have the purchase
+    ID (ADR-0010). The date is the departure day in Panama time (UTC-5). Wrong
+    passport, unknown flight and wrong date get the same 404; failures are counted
+    per client and per flight and date (429 with `Retry-After`). Same response and
+    token as `/lookup`.
+    """
+    if request.client is None:
+        raise DomainError("No se pudo identificar el origen de la solicitud.")
+    return tracking_service.lookup_by_flight(
+        db, limiter, client_key(request.client.host), data
+    )
 
 
 @router.get("/ticket", response_model=TicketSummaryOut, responses={**UNAUTHORIZED})

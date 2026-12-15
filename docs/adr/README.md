@@ -15,3 +15,4 @@ Las decisiones marcadas como "supuesto aprobado por delegación" fueron delegada
 | [ADR-0007](ADR-0007-enum-storage-and-constraints.md) | Almacenamiento de enumeraciones y restricciones en base de datos | Aceptada (supuesto por delegación) |
 | [ADR-0008](ADR-0008-public-and-admin-portals.md) | Portal público y portal de administración dentro de la misma aplicación | Aceptada (reemplazada en parte por ADR-0009) |
 | [ADR-0009](ADR-0009-ticket-lookup-without-passenger-accounts.md) | Consulta de equipaje por código de compra y cédula, sin cuentas de pasajero | Propuesta (alcance decidido por el director; detalles por delegación) |
+| [ADR-0010](ADR-0010-public-lookup-by-flight-passport-and-date.md) | Consulta pública por número de vuelo, pasaporte y fecha | Propuesta (alcance decidido por el director; detalles por delegación) |

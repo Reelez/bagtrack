@@ -28,11 +28,11 @@ Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor
 
 | Rol | Qué puede hacer |
 |---|---|
-| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su documento de identidad (cédula o pasaporte) y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública es `/tracking/*` y la interfaz llega con los issues #85 y #86 |
+| Pasajero (sin cuenta) | No tiene cuenta ni inicio de sesión (ADR-0009): consulta sus maletas con el código de compra de su ticket y su documento de identidad (cédula o pasaporte) o, sin el código, con el número de vuelo, su pasaporte y la fecha del vuelo ("Perdí mi maleta", ADR-0010) y, una vez verificado, presenta y sigue reclamos de ese ticket. La API pública es `/tracking/*` y la interfaz llega con los issues #85 y #86 |
 | `agent` | Iniciar sesión en el portal de administración, ver un ticket por su código, registrar maletas con el código de compra, cambiar su estado con ubicación y nota, listar reclamos con filtros por estado y tipo y cambiarles el estado con comentario, y ver la bandeja de notificaciones |
 | `supervisor` | Todo lo del agente, más el panel con totales por estado, reclamos abiertos y reclamos atrasados (más de 48 horas sin resolverse) |
 
-Cada cambio de estado de una maleta o de un reclamo crea exactamente una notificación para el ticket de la maleta, guardada en la base de datos y enviada por SMTP a MailHog si el ticket tiene correo (si no, solo se guarda con `sent_at` nulo). Las reglas de negocio BR-01 a BR-12 y los criterios de aceptación CA-01 a CA-17 están en `docs/specs/`.
+Cada cambio de estado de una maleta o de un reclamo crea exactamente una notificación para el ticket de la maleta, guardada en la base de datos y enviada por SMTP a MailHog si el ticket tiene correo (si no, solo se guarda con `sent_at` nulo). Las reglas de negocio BR-01 a BR-12 y los criterios de aceptación CA-01 a CA-19 están en `docs/specs/`.
 
 ## Stack
 
@@ -62,7 +62,7 @@ python -m app.seed                     # carga los datos simulados (RF-11)
 uvicorn app.main:app --reload --port 8001   # http://localhost:8001 (GET /health, /docs)
 ```
 
-Con la aplicación en marcha, abre http://localhost:8001/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y el número de pasaporte `PA1234567`; ver "Datos simulados"). El personal entra por `/admin`.
+Con la aplicación en marcha, abre http://localhost:8001/ y consulta con un ticket de demostración (por ejemplo `Q4K7MZ` y el número de pasaporte `PA1234567`; ver "Datos simulados"). El personal entra por `/admin`. Para el flujo "Perdí mi maleta" (`/lost-bag`), ver "Probar el flujo «Perdí mi maleta»" en "Datos simulados".
 
 ## Ejecución con Docker Compose
 
@@ -97,6 +97,7 @@ Compose lee el archivo `.env` de la raíz para interpolar estos valores. No se g
 | `JWT_EXPIRE_MINUTES` | No | `60` | Vigencia del token del personal |
 | `TICKET_TOKEN_EXPIRE_MINUTES` | No | `30` | Vigencia del token de consulta del pasajero |
 | `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET` | No | `10`, `5` | Fallos de consulta que bloquean una IP o un código de compra (BR-12) |
+| `LOOKUP_MAX_FAILURES_PER_FLIGHT` | No | `5` | Fallos de la consulta por número de vuelo, pasaporte y fecha que bloquean un vuelo y fecha (BR-12, ADR-0010) |
 | `LOOKUP_WINDOW_SECONDS`, `LOOKUP_LOCKOUT_SECONDS` | No | `900`, `900` | Ventana de conteo y duración del bloqueo; el contador vive en memoria de un proceso y se pierde al reiniciar |
 | `DATABASE_URL` | Solo en ejecución local | Ver `app/core/config.py` | URL de la base; en Compose se construye con `POSTGRES_*` apuntando al host `db` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | `bagtrack` | Credenciales del contenedor `db`; cámbialas fuera de desarrollo |
@@ -183,6 +184,18 @@ Los pasajeros adicionales suman 22 maletas y 9 reclamos. Los reclamos respetan B
 
 Un documento incorrecto y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
 
+### Probar el flujo «Perdí mi maleta» (`/lost-bag`, ADR-0010)
+
+Este flujo identifica al pasajero con número de vuelo, pasaporte y fecha del vuelo, sin el ID de compra. Con el servidor en marcha y el seed cargado:
+
+1. Abre http://localhost:8001/ y pulsa "Perdí mi maleta" (o entra directamente a `/lost-bag`).
+2. Escribe el pasajero de demostración Valeria Moreno: número de vuelo `CM707` (también sirve `cm 707`), número de pasaporte `PM3000003` (también `pm-3000003`) y la fecha del vuelo según la regla de abajo.
+3. La plataforma responde "Encontramos 3 maletas registradas a tu nombre": `BT-910001` entregada, `BT-910002` llegada y `BT-910003` retrasada. En la maleta retrasada elige "Retrasada" y pulsa "Crear reclamo"; escribe una descripción y envía. Terminas en el detalle del reclamo (`/track/claims/view`), con su número y estado. En la maleta llegada o entregada solo se ofrece "Dañada". Con "Terminar consulta" cierras la consulta.
+
+Regla de la fecha. La fecha es el día de salida del vuelo en hora de Panamá (UTC-5), no la hora de tu navegador. El seed fija la salida de `CM707` 14 horas antes del momento en que se carga (redondeada a la hora, en UTC), de modo que la fecha depende de cuándo cargaste el seed. Ejemplo real: con el seed cargado el 2026-12-15 a las 04:17 UTC, la salida quedó el 2026-12-14 a las 14:00 UTC, es decir, las 09:00 en Panamá, y la fecha que se escribe es `2026-12-14`. Si no estás seguro, consulta primero con el ID de compra `MAL3TA` y el pasaporte `PM3000003` en la portada y lee "Salida" en `/track`; usa el día que aparece allí si tu navegador está en hora de Panamá, o réstale cinco horas a la hora UTC si no. Un vuelo de demostración que sale en el futuro, como `CM101` (pasajeros `Q4K7MZ`, `W2Y5UF`, `T9V2YH` y `V3W5ZK`), se busca con el día de su salida en Panamá. Los pasajeros que comparten vuelo y fecha se distinguen por su pasaporte.
+
+Con datos incorrectos (pasaporte, vuelo o fecha) la respuesta es el mismo 404, y tras 5 fallos sobre el mismo vuelo y fecha, o 10 desde la misma IP, la consulta se bloquea 15 minutos (429). El bloqueo por vuelo no impide consultar con el ID de compra.
+
 ## Interfaz web
 
 Aviso (ADR-0009): el portal público ya no tiene inicio de sesión ni registro; el pasajero consulta con el código de compra y su documento de identidad, cédula o pasaporte (issue #85). El portal de administración sigue con las pantallas de la versión 1.1.0 y conserva dos desajustes con la API nueva (el formulario de registrar maleta y el contador de notificaciones sin leer) que corrige el issue #86.
@@ -192,6 +205,7 @@ La interfaz es HTML y JavaScript sin frameworks, servida por FastAPI (ADR-0005; 
 | Portal | Entrada | Acceso | Pantalla de inicio | Datos de demostración |
 |---|---|---|---|---|
 | Público | `/` (formulario de consulta) | código de compra y número de pasaporte, sin cuenta | `/track` | `Q4K7MZ` y `PA1234567` |
+| Público | `/lost-bag` ("Perdí mi maleta") | número de vuelo, número de pasaporte y fecha del vuelo, sin cuenta | `/lost-bag` (maletas y reclamo) | `CM707`, `PM3000003` y la fecha de salida (ver "Probar el flujo «Perdí mi maleta»") |
 | Administración | `/admin` y `/admin/login` | `agent` | `/admin/bags` | `agent1@example.com` |
 | Administración | `/admin` y `/admin/login` | `supervisor` | `/admin/dashboard` | `supervisor@example.com` |
 
@@ -221,6 +235,7 @@ Prefijo `/api/v1`. Contrato completo en `docs/specs/api.md`; la documentación i
 | Endpoint | Descripción |
 |---|---|
 | `POST /tracking/lookup` | Público: verifica código de compra y documento de identidad y devuelve un token de consulta de 30 minutos, el resumen del ticket y sus maletas; 404 uniforme y 429 con `Retry-After` tras demasiados fallos (RF-04) |
+| `POST /tracking/lookup-by-flight` | Público: alternativa sin ID de compra; verifica número de vuelo, pasaporte y fecha de salida (hora de Panamá) y devuelve el mismo token y respuesta; mismo 404 uniforme y 429 por IP y por vuelo y fecha (RF-04, ADR-0010) |
 | `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}` | Con token de consulta: resumen, maletas del ticket y detalle con la ruta (RF-04) |
 | `POST /tracking/claims`, `GET /tracking/claims`, `GET /tracking/claims/{id}` | Con token de consulta: crear y consultar reclamos del ticket (RF-05, RF-06) |
 | `POST /auth/login` | Inicia sesión del personal (agent, supervisor) y devuelve un JWT con `typ = "staff"` (RF-01) |

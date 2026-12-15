@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perdí mi maleta - BagTrack</title>
+<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body data-portal="public">
+<a href="#main" class="skip-link">Saltar al contenido</a>
+<header id="site-header" class="site-header"></header>
+<main id="main" tabindex="-1">
+<h1 id="page-title">Perdí mi maleta</h1>
+<div id="message-area" role="status" aria-live="polite"></div>
+<div id="alert-area" role="alert"></div>
+<section id="identify" class="lost-identify" aria-labelledby="identify-title">
+<p><a href="/" class="back-link">Volver al inicio</a></p>
+<h2 id="identify-title">Dinos quién eres</h2>
+<p class="lead">No necesitas tu ID de compra. Con tu vuelo, tu pasaporte y la fecha de salida encontramos tus maletas y puedes presentar tu reclamo en pocos minutos.</p>
+<form id="lost-form" class="lost-form" method="post" action="/lost-bag" novalidate>
+<div class="form-panel">
+<div class="field">
+<div class="label-row">
+<label for="flight-number">Número de vuelo *</label>
+<span class="label-hint" aria-hidden="true">Por ejemplo CM101</span>
+</div>
+<input id="flight-number" name="flight_number" type="text" class="input-code" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="20" placeholder="CM101" required aria-describedby="flight-number-hint">
+<p class="norm-preview" id="flight-number-preview" aria-hidden="true" hidden></p>
+<p class="hint" id="flight-number-hint">Está en tu pase de abordar y en el correo de confirmación. Lleva 2 letras y de 1 a 4 números.</p>
+</div>
+<div class="field">
+<label for="passport">Número de pasaporte *</label>
+<input id="passport" name="cedula" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="40" placeholder="PA1234567" required aria-describedby="passport-hint">
+<p class="hint" id="passport-hint">Escríbelo como prefieras: con o sin guiones o espacios.</p>
+</div>
+<div class="field">
+<label for="flight-date">Fecha del vuelo *</label>
+<input id="flight-date" name="flight_date" type="date" autocomplete="off" enterkeyhint="go" required aria-describedby="flight-date-hint">
+<p class="hint" id="flight-date-hint">El día de la salida, en hora de Panamá, tal como figura en tu pase de abordar.</p>
+</div>
+<div class="form-actions">
+<button type="submit" id="lost-submit" class="button button-wide"><span>Buscar mis maletas</span></button>
+</div>
+</div>
+<p id="lockout-timer" class="lockout-timer" hidden></p>
+<p class="privacy-note"><span>Usamos estos datos solo para encontrar tu compra. Tu pasaporte no se guarda en tu navegador.</span></p>
+</form>
+</section>
+<section id="results" class="lost-results" aria-labelledby="results-title" hidden></section>
+<noscript><p>Esta aplicación requiere JavaScript habilitado.</p></noscript>
+</main>
+<script type="module" src="/static/js/lost-bag.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 ## 1. Convenciones generales
 
 - Prefijo de la API: `/api/v1`. Formato: JSON (`Content-Type: application/json`), fechas en ISO 8601 UTC (`2026-12-05T14:30:00Z`).
-- Autenticación: cabecera `Authorization: Bearer <access_token>` en todos los endpoints salvo `POST /auth/login`, `POST /tracking/lookup` y `GET /health`. El único inicio de sesión es el del personal (`agent`, `supervisor`); no hay registro ni cuentas de pasajero (ADR-0009).
+- Autenticación: cabecera `Authorization: Bearer <access_token>` en todos los endpoints salvo `POST /auth/login`, `POST /tracking/lookup`, `POST /tracking/lookup-by-flight` y `GET /health`. El único inicio de sesión es el del personal (`agent`, `supervisor`); no hay registro ni cuentas de pasajero (ADR-0009).
 - Tipos de token (ADR-0009): el token del personal lleva `typ = "staff"` y el de consulta del pasajero verificado `typ = "ticket"` (sección 3). Cada dependencia exige su tipo: un token del otro tipo, un token sin `typ` (emitido por la versión 1.1.0), vencido o mal firmado responde 401.
 - Paginación en listados: parámetros `limit` (por defecto 50, mínimo 1, máximo 200) y `offset` (por defecto 0). La respuesta es un arreglo JSON.
 - Documentación generada por FastAPI: `GET /openapi.json` y `GET /docs` (fuera del prefijo).
@@ -31,13 +31,13 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 |---|---|---|
 | 401 | Sin token, token inválido, vencido, sin `typ` o de otro tipo (consulta en endpoints del personal y personal en `/tracking/*`), o credenciales incorrectas. Si el ticket o el usuario del `sub` ya no existe, también 401. Incluye `WWW-Authenticate: Bearer`. | `{"detail": "..."}` |
 | 403 | Usuario del personal cuyo rol no permite el endpoint (por ejemplo `agent` en `GET /dashboard`, BR-10). | `{"detail": "..."}` |
-| 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o documento incorrecto, con un cuerpo único (BR-11). | `{"detail": "..."}` |
+| 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o documento incorrecto, con un cuerpo único (BR-11); en `POST /tracking/lookup-by-flight`, vuelo inexistente, fecha que no corresponde o documento incorrecto, con el mismo cuerpo. | `{"detail": "..."}` |
 | 409 | Conflicto de estado o de unicidad: transición inválida (BR-03, BR-07), reclamo abierto duplicado (BR-06), `tag_code` repetido (BR-01). | `{"detail": "..."}` |
-| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup` y `POST /auth/login` el cuerpo omite `input` y `ctx` para no repetir la cédula ni la contraseña. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
+| 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup`, `POST /tracking/lookup-by-flight` y `POST /auth/login` el cuerpo omite `input` y `ctx` para no repetir la cédula ni la contraseña. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
 
 | 429 | Consulta bloqueada por exceso de intentos fallidos (BR-12), o limitador saturado de bloqueos vigentes (los códigos o clientes nuevos se rechazan hasta que venza el primero). Cabecera `Retry-After` en segundos. | `{"detail": "..."}` |
 
-Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de esquema, 404 (existencia y propiedad), 422 de regla de negocio, 409 (conflictos). En `POST /tracking/lookup`: 422 de esquema y de formato normalizado, 429 (bloqueo por IP o por código), 404 o 200.
+Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de esquema, 404 (existencia y propiedad), 422 de regla de negocio, 409 (conflictos). En `POST /tracking/lookup` y `POST /tracking/lookup-by-flight`: 422 de esquema y de formato normalizado, 429 (bloqueo por IP o por código o vuelo), 404 o 200.
 
 ### 1.3 Esquemas
 
@@ -70,6 +70,8 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 ### 1.4 Normalización de identificadores
 
 - `ticket_code`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-HJ-NP-Z2-9]{6}$` (6 caracteres sin `0`, `O`, `1` ni `I`; ejemplo `Q4K7MZ`). Longitud máxima antes de normalizar: 20.
+- `flight_number` (solo en la consulta por vuelo): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{2}[0-9]{1,4}$` (designador de aerolínea de 2 caracteres y de 1 a 4 dígitos; `cm 101` equivale a `CM101`). Longitud máxima antes de normalizar: 20.
+- `flight_date` (solo en la consulta por vuelo): texto `YYYY-MM-DD` estricto (se rechazan marcas de tiempo y otros formatos). Es el día calendario de la salida del vuelo en hora de Panamá (UTC-5, sin horario de verano); las salidas se guardan en UTC, de modo que el día es el intervalo UTC `[00:00 -05:00, 24:00 -05:00)` (ADR-0010).
 - `cedula` (nombre interno; la interfaz pide el número de pasaporte, pero acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `PA-123-4567`, `pa 123 4567` y `PA1234567` son equivalentes. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
 
 ## 2. Resumen de endpoints
@@ -80,6 +82,7 @@ Columna "Acceso": `público` (sin token), `ticket` (token de consulta del pasaje
 |---|---|---|---|
 | `POST /auth/login` | RF-01 | público | Inicio de sesión del personal |
 | `POST /tracking/lookup` | RF-04 | público | Consulta con código de compra y documento de identidad |
+| `POST /tracking/lookup-by-flight` | RF-04 | público | Consulta con número de vuelo, documento de identidad y fecha del vuelo |
 | `GET /tracking/ticket` | RF-04 | ticket | Resumen del ticket verificado |
 | `GET /tracking/bags` | RF-04 | ticket | Maletas del ticket |
 | `GET /tracking/bags/{id}` | RF-04 | ticket | Detalle de maleta con su ruta |
@@ -182,6 +185,30 @@ Respuesta 200 (`LookupOut`):
 | 429 | Bloqueo por exceso de intentos fallidos, por cliente o por código, o limitador saturado de bloqueos vigentes; cabecera `Retry-After` (BR-12, CA-13) |
 
 Limitación (BR-12, ADR-0009): cuentan solo las respuestas 404. El cliente es la IPv4 o el prefijo /64 de la IPv6 (una IPv6 mapeada cuenta como su IPv4). El intento reserva su plaza de fallo antes de verificar la cédula, de modo que las peticiones simultáneas no superan el límite; un éxito la devuelve. Por defecto, 10 fallos por cliente y 5 por código de compra normalizado (exista o no) en 15 minutos; al superarlos, 429 durante 15 minutos aunque los datos sean correctos. Un éxito reinicia el contador del código, no el de la IP. El HMAC de la cédula se calcula y se compara en tiempo constante también cuando el código no existe. Ni la cédula ni su hash se registran en logs ni se devuelven.
+
+### POST /tracking/lookup-by-flight
+
+Alternativa a `POST /tracking/lookup` para el pasajero que no tiene a mano el ID de compra (ADR-0010, CA-18, CA-19). Emite el mismo token de consulta (`typ = "ticket"`, 30 minutos) y la misma respuesta `LookupOut`, de modo que los endpoints `/tracking/*` y las páginas `/track` funcionan igual.
+
+Solicitud:
+
+```json
+{ "flight_number": "cm 101", "cedula": "PA-123-4567", "flight_date": "2026-12-14" }
+```
+
+Validación: los tres campos son obligatorios y de tipo texto; se normalizan y validan según la sección 1.4. El cuerpo del 422 omite `input` y `ctx`.
+
+Selección del ticket: el que cumple a la vez que el número del vuelo es igual, la fecha de salida del vuelo en hora de Panamá (UTC-5) es igual a `flight_date` y el HMAC del documento coincide. Si varios tickets cumplen (mismo vuelo, fecha y documento), se elige el de menor `id`.
+
+| Código | Condición |
+|---|---|
+| 200 | Vuelo, fecha y documento corresponden a un ticket (CA-18); misma respuesta que `POST /tracking/lookup` |
+| 404 | Vuelo inexistente, fecha que no corresponde o documento incorrecto; el mismo cuerpo único que `POST /tracking/lookup` (BR-11, CA-19) |
+| 422 | Campos ausentes o con formato inválido (número de vuelo, fecha o documento) |
+| 400 | La solicitud no trae dirección de cliente; no se cuenta |
+| 429 | Bloqueo por exceso de fallos, por cliente o por vuelo y fecha; cabecera `Retry-After` (BR-12, CA-19) |
+
+Limitación (BR-12): usa el mismo limitador que `POST /tracking/lookup` con un espacio de claves propio. Cuentan los 404 por cliente (el mismo contador de la consulta por código) y por clave de vuelo (número normalizado y fecha). Por defecto, 5 fallos por vuelo y fecha en 15 minutos (`LOOKUP_MAX_FAILURES_PER_FLIGHT`), con bloqueo de 15 minutos. La clave de vuelo la comparten todos los pasajeros del vuelo: un éxito solo devuelve su propia plaza y no reinicia el contador. Ni el documento, ni el número de vuelo, ni la fecha se registran en logs ni se devuelven; los fallos registran solo el cliente. El HMAC se calcula y se compara en tiempo constante en todos los caminos.
 
 ### GET /tracking/ticket
 
@@ -431,8 +458,10 @@ Definiciones: `open_claims` es la cantidad de reclamos en `abierto` o `en_revisi
 | CA-15 | `GET /tracking/claims`, `GET /tracking/claims/{id}` | Solo reclamos del ticket; 404 para el de otro ticket |
 | CA-16 | `POST /auth/register` | 404: el endpoint no existe |
 | CA-17 | `GET /tracking/bags/{id}` | Eventos en orden ascendente con ubicación y sin `created_by` |
+| CA-18 | `POST /tracking/lookup-by-flight` | 200 con token y maletas; la fecha es el día de la salida en hora de Panamá |
+| CA-19 | `POST /tracking/lookup-by-flight` | 404 uniforme, 422 por campo, 429 por cliente o por vuelo y fecha |
 
-Matriz RF a endpoint: RF-01 (`POST /auth/login`, solo personal), RF-02 (`POST /bags`, `GET /tickets/{code}`), RF-03 (`POST /bags/{id}/events`), RF-04 (`POST /tracking/lookup`, `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}`; para el personal, `GET /bags`, `GET /bags/{id}`, `GET /bags/{id}/events`), RF-05 (`POST /tracking/claims`), RF-06 (`GET /tracking/claims`, `GET /tracking/claims/{id}`), RF-07 (`GET /claims`, `GET /claims/{id}`), RF-08 (`PATCH /claims/{id}/status`), RF-09 (efecto de los endpoints de cambio y `GET /notifications`), RF-10 (`GET /dashboard`), RF-11 (comando `python -m app.seed`).
+Matriz RF a endpoint: RF-01 (`POST /auth/login`, solo personal), RF-02 (`POST /bags`, `GET /tickets/{code}`), RF-03 (`POST /bags/{id}/events`), RF-04 (`POST /tracking/lookup`, `POST /tracking/lookup-by-flight`, `GET /tracking/ticket`, `GET /tracking/bags`, `GET /tracking/bags/{id}`; para el personal, `GET /bags`, `GET /bags/{id}`, `GET /bags/{id}/events`), RF-05 (`POST /tracking/claims`), RF-06 (`GET /tracking/claims`, `GET /tracking/claims/{id}`), RF-07 (`GET /claims`, `GET /claims/{id}`), RF-08 (`PATCH /claims/{id}/status`), RF-09 (efecto de los endpoints de cambio y `GET /notifications`), RF-10 (`GET /dashboard`), RF-11 (comando `python -m app.seed`).
 
 ## 9. Validación contra el OpenAPI de FastAPI
 
