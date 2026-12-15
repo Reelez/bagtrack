@@ -10,6 +10,23 @@ export const BAG_STATUS = {
   extraviado: { label: "Extraviado", cssClass: "badge-danger badge-live" },
 };
 
+// Plain-language explanation of each bag status for the passenger.
+export const BAG_STATUS_HELP = {
+  registrado: "Tu maleta quedó registrada en el mostrador y está lista para salir.",
+  en_transito: "Tu maleta va en camino a su destino.",
+  retrasado: "Tu maleta no llegó con tu vuelo. Sigue en proceso y puedes presentar un reclamo.",
+  llegado: "Tu maleta llegó a su destino.",
+  entregado: "Tu maleta ya fue entregada.",
+  extraviado: "Todavía no ubicamos tu maleta. Presenta un reclamo para que el personal la busque.",
+};
+
+export const CLAIM_STATUS_HELP = {
+  abierto: "Recibimos tu reclamo. Pronto lo revisará el personal.",
+  en_revision: "Estamos revisando tu caso.",
+  resuelto: "Tu reclamo fue resuelto.",
+  rechazado: "Tu reclamo fue cerrado sin resolverse a tu favor. Lee la respuesta de la aerolínea.",
+};
+
 export const CLAIM_STATUS = {
   abierto: { label: "Abierto", cssClass: "badge-warning badge-live" },
   en_revision: { label: "En revisión", cssClass: "badge-info" },
@@ -90,6 +107,11 @@ export function formatDateTime(value) {
 export function formatDate(value) {
   const date = parseApiDate(value);
   return date ? DATE_ONLY.format(date) : "";
+}
+
+/** "PTY → MIA" */
+export function routeText(flight) {
+  return `${flight.origin} → ${flight.destination}`;
 }
 
 export function flightText(flight) {

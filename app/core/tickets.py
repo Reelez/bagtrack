@@ -42,7 +42,7 @@ def normalize_cedula(raw: str) -> str:
     """Return the canonical ID document or raise `ValueError` when malformed."""
     cedula = _squash(raw)
     if not _CEDULA_RE.fullmatch(cedula):
-        raise ValueError("cedula must have 4 to 20 letters or digits")
+        raise ValueError("ID document must have 4 to 20 letters or digits")
     return cedula
 
 

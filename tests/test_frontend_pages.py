@@ -15,20 +15,18 @@ from app.routers.pages import (
     PAGE_FILES,
     PAGES_DIR,
     PUBLIC_PAGES,
+    REMOVED_PAGE_REDIRECTS,
     STATIC_DIR,
 )
 
 JS_DIR = STATIC_DIR / "js"
 EXPECTED_PUBLIC = {
     "/",
-    "/login",
-    "/register",
-    "/notifications",
-    "/passenger/bags",
-    "/passenger/bags/view",
-    "/passenger/claims/new",
-    "/passenger/claims",
-    "/passenger/claims/view",
+    "/track",
+    "/track/bag",
+    "/track/claims/new",
+    "/track/claims",
+    "/track/claims/view",
 }
 EXPECTED_ADMIN = {
     "/admin",
@@ -49,6 +47,18 @@ EXPECTED_REDIRECTS = {
     "/staff/claims/view": "/admin/claims/view",
     "/supervisor/dashboard": "/admin/dashboard",
 }
+# Pages of the account-based portal removed by ADR-0009 (issue #85).
+EXPECTED_REMOVED = {
+    "/login",
+    "/register",
+    "/notifications",
+    "/passenger/bags",
+    "/passenger/bags/view",
+    "/passenger/claims",
+    "/passenger/claims/new",
+    "/passenger/claims/view",
+}
+TRACK_PAGES = sorted(route for route in EXPECTED_PUBLIC if route.startswith("/track"))
 
 
 def test_expected_routes_are_registered() -> None:
@@ -56,7 +66,11 @@ def test_expected_routes_are_registered() -> None:
     assert set(ADMIN_PAGES) == EXPECTED_ADMIN
     assert set(PAGE_FILES) == EXPECTED_PUBLIC | EXPECTED_ADMIN
     assert LEGACY_REDIRECTS == EXPECTED_REDIRECTS
+    assert set(REMOVED_PAGE_REDIRECTS) == EXPECTED_REMOVED
+    assert set(REMOVED_PAGE_REDIRECTS.values()) == {"/"}
     assert not set(PAGE_FILES) & set(LEGACY_REDIRECTS)
+    assert not set(PAGE_FILES) & set(REMOVED_PAGE_REDIRECTS)
+    assert not set(LEGACY_REDIRECTS) & set(REMOVED_PAGE_REDIRECTS)
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -69,16 +83,211 @@ def test_page_route_returns_html(client: TestClient, route: str) -> None:
 
 def test_pages_do_not_need_a_query_string(client: TestClient) -> None:
     # Detail pages read ?id= in the browser; the shell itself is always the same.
-    assert client.get("/passenger/bags/view?id=1").status_code == 200
-    assert client.get("/passenger/claims/new?bag_id=1").status_code == 200
+    assert client.get("/track/bag?id=1").status_code == 200
+    assert client.get("/track/claims/new?bag_id=1").status_code == 200
+    assert client.get("/track/claims/view?id=1").status_code == 200
 
 
-def test_root_is_the_public_landing_page(client: TestClient) -> None:
+def test_root_is_the_public_landing_with_the_lookup_form(client: TestClient) -> None:
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 200
-    assert 'href="/login"' in response.text
-    assert 'href="/register"' in response.text
-    assert 'data-portal="public"' in response.text
+    html = response.text
+    assert 'data-portal="public"' in html
+    # The only entry of the public portal is the lookup form: no login, no sign up.
+    for fragment in (
+        'href="/login"',
+        'href="/register"',
+        "Iniciar sesión",
+        "Crear cuenta",
+    ):
+        assert fragment not in html, fragment
+    for element_id in (
+        "lookup-form",
+        "ticket-code",
+        "cedula",
+        "lookup-submit",
+        "lockout-timer",
+    ):
+        assert f'id="{element_id}"' in html, element_id
+    assert 'name="ticket_code"' in html and 'name="cedula"' in html
+    # Three step cues below the form.
+    assert "Ingresa tus datos" in html
+    assert "Mira dónde va tu equipaje" in html
+    assert "Reclama si hace falta" in html
+
+
+def test_lookup_form_is_safe_without_javascript(client: TestClient) -> None:
+    """If the script does not run, the browser must not put the ID in the URL."""
+    html = client.get("/").text
+    form = re.search(r'<form id="lookup-form"[^>]*>', html)
+    assert form is not None
+    assert 'method="post"' in form.group(0)
+    assert client.post("/", data={"cedula": "x"}).status_code == 405
+
+
+def test_lookup_fields_are_labelled_and_forgiving(client: TestClient) -> None:
+    html = client.get("/").text
+    for field in ("ticket-code", "cedula"):
+        assert f'<label for="{field}">' in html
+        tag = re.search(rf'<input id="{field}"[^>]*>', html)
+        assert tag is not None
+        assert 'autocomplete="off"' in tag.group(0)
+        assert 'spellcheck="false"' in tag.group(0)
+        assert "required" in tag.group(0)
+        assert f'aria-describedby="{field}-hint"' in tag.group(0)
+        assert f'id="{field}-hint"' in html
+    assert 'autocapitalize="characters"' in html
+    assert "Q4K7MZ" in html and "PA1234567" in html
+    assert "con o sin guiones o espacios" in html
+
+
+def test_lookup_form_uses_the_purchase_id_and_passport_copy(client: TestClient) -> None:
+    html = client.get("/").text
+    assert "ID de compra *</label>" in html
+    assert "Número de pasaporte *</label>" in html
+    assert "Escribe tu ID de compra y tu número de pasaporte." in html
+    assert "Escríbelo como prefieras: con o sin guiones o espacios." in html
+    assert "Cédula" not in html
+    # Fields and button sit inside one framed panel, with a divider before the button.
+    panel = html.index('class="form-panel"')
+    assert panel < html.index('id="ticket-code"') < html.index('id="cedula"')
+    assert html.index('id="cedula"') < html.index('class="form-actions"')
+    assert html.index('class="form-actions"') < html.index('id="lookup-submit"')
+
+
+def test_static_assets_are_revalidated_on_every_load(client: TestClient) -> None:
+    for path in ("/static/css/styles.css", "/static/js/home.js"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"
+        assert response.headers.get("etag")
+
+
+def test_landing_hero_is_a_wordmark_with_the_form_beside_it(client: TestClient) -> None:
+    html = client.get("/").text
+    assert 'class="landing"' in html and 'class="landing-hero"' in html
+    h1 = '<h1 id="page-title" class="wordmark">'
+    assert h1 + 'BAG<span class="wordmark-accent">TRACK</span></h1>' in html
+    assert html.count("<h1") == 1
+    assert "¿Dónde está mi" not in html and "maleta</span>" not in html
+    # Wordmark column first, then the lookup card, both inside the hero.
+    hero = html.index('class="landing-hero"')
+    assert hero < html.index('class="hero-body"') < html.index('class="mini-form"')
+    assert html.index('class="mini-form"') < html.index('class="landing-body"')
+    # Animated scene reused as a background; no other luggage image above the fold.
+    assert "/static/img/hero-scene.svg" in html and "/static/img/hero-plane.svg" in html
+    assert html.index("/static/img/icon-bag.svg") > html.index('class="landing-body"')
+    assert 'class="label-hint"' in html and "6 caracteres" in html
+    assert "http://" not in html and "https://" not in html
+    assert 'class="hero-tag"' in html and "BT-123456" in html
+    assert "Equipaje</span>" in html and "Sin cuenta ni contraseña" not in html
+    assert "Consulta el estado y la ruta" in html
+    assert "/admin" not in html
+
+
+def test_landing_css_has_no_external_requests_and_honors_reduced_motion(
+    client: TestClient,
+) -> None:
+    css = client.get("/static/css/styles.css").text
+    assert ".landing-hero {" in css and ".wordmark {" in css
+    assert "http" not in css
+    assert "https://" not in css and "@import" not in css
+    assert "prefers-reduced-motion: reduce" in css
+    # Cream luggage tag restyled (hidden under lg) and flat 10px inputs on the card.
+    assert "#fbf6e6" in css and "#1e293b" in css and "min-width: 64rem" in css
+    assert "#f8fafc" in css and "#cbd5e1" in css and "border-radius: 10px" in css
+    assert "linear-gradient(90deg, rgba(11, 19, 43" in css
+
+
+def test_landing_neumorphism_is_scoped_to_the_landing_and_accessible(
+    client: TestClient,
+) -> None:
+    css = client.get("/static/css/styles.css").text
+    start = css.index("Landing: neumorphism trial")
+    nm = css[start:]
+    # Tokens live on body.landing and every rule of the trial is landing-scoped.
+    assert "body.landing {" in nm and "--nm-base: #e6ebf2" in nm
+    assert "--nm-light: #ffffff" in nm and "--nm-dark: #b8c2d3" in nm
+    rules = re.findall(r"^([^\s@/}][^{]*)\{", nm, flags=re.MULTILINE)
+    assert rules and all(sel.strip().startswith("body.landing") for sel in rules[1:]), [
+        s for s in rules if not s.strip().startswith("body.landing")
+    ]
+    # Raised and inset shadows.
+    assert "--nm-raised:" in nm and "--nm-inset:" in nm and "inset 5px 5px 10px" in nm
+    # Dark ink, visible input edge, strong blue focus ring, solid accent button.
+    assert "--nm-ink: #1e293b" in nm and "--nm-ink-help: #475569" in nm
+    assert "border: 1.5px solid var(--nm-edge)" in nm
+    assert "outline: 3px solid var(--nm-accent)" in nm
+    assert "--nm-accent: #1d4ed8" in nm and "background: var(--nm-accent);" in nm
+    assert "body.landing .button:focus-visible" in nm
+    # Reduced motion honoured inside the trial; no external requests.
+    assert "prefers-reduced-motion: reduce" in nm
+    assert "http" not in nm and "@import" not in nm and "url(" not in nm
+    # Full-screen, responsive hero: fills the viewport edge to edge, no sideways scroll.
+    assert "min-height: calc(100svh - var(--nm-header-h))" in nm
+    assert "overflow-x: clip" in nm and "border-radius: 0;" in nm
+    assert "min-width: 62rem" in nm and "max-width: 40rem" in nm and "cqw" in nm
+
+
+def test_lookup_form_text_is_large_and_framed(client: TestClient) -> None:
+    css = client.get("/static/css/styles.css").text
+    assert ".form-panel {" in css and ".form-actions {" in css
+    assert "min-height: 3.75rem" in css and "font-size: 1.3125rem" in css
+
+
+def test_lookup_card_has_icons_preview_and_trust_note(client: TestClient) -> None:
+    html = client.get("/").text
+    assert 'class="mini-form"' in html and "Consulta tu equipaje" in html
+    assert "Tarda menos de un minuto." in html
+    assert html.count('class="input-icon"') == 2
+    assert 'id="ticket-code-preview"' in html
+    assert 'class="privacy-note"' in html and "no se guarda en tu navegador" in html
+    assert "<svg" in html and "<script>" not in html and "style=" not in html
+
+
+@pytest.mark.parametrize("route", TRACK_PAGES)
+def test_track_pages_have_a_stable_shell(client: TestClient, route: str) -> None:
+    html = client.get(route).text
+    assert '<header id="site-header" class="site-header"></header>' in html
+    assert 'id="view"' in html
+    # The shell never carries lookup data: the header is drawn by the script.
+    assert "Terminar consulta" not in html
+
+
+@pytest.mark.parametrize("old", sorted(EXPECTED_REMOVED))
+def test_removed_pages_redirect_to_the_landing_page(
+    client: TestClient, old: str
+) -> None:
+    response = client.get(old, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == "/"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_removed_pages_drop_the_query_string(client: TestClient) -> None:
+    # The old identifiers mean nothing without a lookup; nothing is carried over.
+    for old in (
+        "/passenger/bags/view?id=7",
+        "/passenger/claims/new?bag_id=3",
+        "/login?x=1",
+    ):
+        response = client.get(old, follow_redirects=False)
+        assert response.status_code == 308
+        assert response.headers["location"] == "/"
+    followed = client.get("/passenger/claims/view?id=3")
+    assert followed.status_code == 200
+    assert 'id="lookup-form"' in followed.text
+
+
+def test_removed_pages_have_no_files_or_modules() -> None:
+    for name in ("login", "register", "notifications"):
+        assert not (PAGES_DIR / f"{name}.html").exists()
+    assert not (PAGES_DIR / "passenger").exists()
+    assert not (JS_DIR / "passenger").exists()
+    for name in ("login", "register", "notifications"):
+        assert not (JS_DIR / f"{name}.js").exists()
+    assert (JS_DIR / "admin" / "login.js").is_file()
+    assert (JS_DIR / "admin" / "notifications.js").is_file()
 
 
 @pytest.mark.parametrize(("old", "new"), sorted(EXPECTED_REDIRECTS.items()))
@@ -98,7 +307,9 @@ def test_legacy_redirect_preserves_query_string(client: TestClient) -> None:
 
 
 def test_legacy_urls_are_not_in_openapi_or_routed_twice() -> None:
-    assert not set(app.openapi()["paths"]) & set(LEGACY_REDIRECTS)
+    paths = set(app.openapi()["paths"])
+    assert not paths & set(LEGACY_REDIRECTS)
+    assert not paths & set(REMOVED_PAGE_REDIRECTS)
 
 
 def test_every_page_file_exists_and_is_routed() -> None:
@@ -125,7 +336,7 @@ def test_page_references_existing_assets(client: TestClient, route: str) -> None
 def test_page_declares_its_portal(client: TestClient, route: str) -> None:
     html = client.get(route).text
     portal = "admin" if route in ADMIN_PAGES else "public"
-    assert f'<body data-portal="{portal}">' in html
+    assert f'<body data-portal="{portal}"' in html
 
 
 def test_pages_do_not_link_to_legacy_urls() -> None:
@@ -134,16 +345,66 @@ def test_pages_do_not_link_to_legacy_urls() -> None:
         assert "/staff/" not in text and "/supervisor/dashboard" not in text, source
 
 
+PUBLIC_MODULES = [
+    JS_DIR / "home.js",
+    JS_DIR / "normalize.js",
+    JS_DIR / "messages.js",
+    *sorted((JS_DIR / "track").glob("*.js")),
+]
+
+
 def test_public_pages_do_not_expose_the_admin_portal() -> None:
-    """Public pages neither link nor name the admin portal."""
+    """Public pages and their modules neither link nor name the admin portal."""
     for route in EXPECTED_PUBLIC:
         source = PAGES_DIR / PAGE_FILES[route]
         text = source.read_text(encoding="utf-8")
         assert "/admin" not in text, source
         assert "administración" not in text.lower(), source
+    assert len(PUBLIC_MODULES) >= 8
+    for source in PUBLIC_MODULES:
+        text = source.read_text(encoding="utf-8")
+        assert "/admin" not in text, source
+        assert "administración" not in text.lower(), source
+
+
+def test_public_pages_have_no_login_or_register_links() -> None:
+    for source in [*PAGES_DIR.glob("*.html"), *(PAGES_DIR / "track").glob("*.html")]:
+        text = source.read_text(encoding="utf-8")
+        assert 'href="/login"' not in text and 'href="/register"' not in text, source
+        assert "/passenger" not in text, source
+    for source in [*PUBLIC_MODULES, JS_DIR / "layout.js", JS_DIR / "auth.js"]:
+        text = source.read_text(encoding="utf-8")
+        assert "/passenger" not in text and '"/register"' not in text, source
+        assert '"/login"' not in text and '"/notifications"' not in text, source
+
+
+def test_public_modules_never_put_lookup_data_in_the_url() -> None:
+    home = (JS_DIR / "home.js").read_text(encoding="utf-8")
+    # The ID is only read from its input and sent in the request body.
+    assert "cedula" in home
+    for forbidden in (
+        "location.search",
+        "searchParams",
+        "?cedula",
+        "&cedula",
+        "?ticket",
+    ):
+        assert forbidden not in home, forbidden
+    assert 'apiPost("/tracking/lookup", verdict.payload, { auth: false })' in home
+    for source in PUBLIC_MODULES:
+        text = source.read_text(encoding="utf-8")
+        assert "localStorage" not in text and "document.cookie" not in text, source
+        # Nothing stores the ID document; only auth.js touches the lookup keys.
+        assert "setItem" not in text or source.name == "ui.js", source
+
+
+def test_only_the_lookup_token_and_summary_are_stored() -> None:
     auth_js = (JS_DIR / "auth.js").read_text(encoding="utf-8")
-    public_block = auth_js.split("public: {", 1)[1].split("},", 1)[0]
-    assert "/admin" not in public_block and "administración" not in public_block.lower()
+    assert 'const TICKET_TOKEN_KEY = "bagtrack_ticket_token";' in auth_js
+    assert 'const TICKET_KEY = "bagtrack_ticket";' in auth_js
+    assert "cedula" not in auth_js.lower()
+    stored = re.findall(r"sessionStorage\.setItem\((\w+)", auth_js)
+    assert sorted(stored) == ["TICKET_KEY", "TICKET_TOKEN_KEY", "TOKEN_KEY", "USER_KEY"]
 
 
 @pytest.mark.parametrize("route", sorted(PAGE_FILES))
@@ -269,8 +530,9 @@ def test_token_is_only_kept_in_session_storage() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
-def test_pure_js_helpers() -> None:
-    script = Path(__file__).parent / "js" / "helpers.test.mjs"
+@pytest.mark.parametrize("name", ["helpers.test.mjs", "lookup.test.mjs"])
+def test_pure_js_helpers(name: str) -> None:
+    script = Path(__file__).parent / "js" / name
     result = subprocess.run(  # noqa: S603  # nosec B603 - fixed command, no user input
         [shutil.which("node"), str(script)],
         capture_output=True,
@@ -327,7 +589,7 @@ def test_form_payload_fields_match_api_schemas() -> None:
     del BagCreate
     checks = {
         "admin/bag-detail.js": BagEventCreate,
-        "passenger/claim-new.js": ClaimCreate,
+        "track/claim-new.js": ClaimCreate,
     }
     for filename, schema in checks.items():
         source = (JS_DIR / filename).read_text(encoding="utf-8")
@@ -348,3 +610,39 @@ def test_dashboard_script_reads_keys_the_api_returns(
         assert key in body["overdue_claims"] and key in source
     for key in ("hours_open", "bag_tag_code", "generated_at"):
         assert key in source
+
+
+def test_claim_flow_exposes_a_per_bag_action_and_a_confirmation_screen() -> None:
+    track = JS_DIR / "track"
+    action = (track / "claim-action.js").read_text(encoding="utf-8")
+    assert "aria-disabled" in action and "aria-describedby" in action
+    for module in ("summary.js", "bag.js"):
+        source = (track / module).read_text(encoding="utf-8")
+        assert "renderClaimAction" in source, module
+    form = (track / "claim-new.js").read_text(encoding="utf-8")
+    assert "showConfirmation" in form and "Número de reclamo" in form
+    assert "Enviando reclamo..." in form
+    summary = (track / "summary.js").read_text(encoding="utf-8")
+    assert "/tracking/claims" in summary
+
+
+def test_admin_nav_links_to_the_architecture_diagram(client: TestClient) -> None:
+    layout = (JS_DIR / "layout.js").read_text(encoding="utf-8")
+    assert "/static/diagrams/architecture.html" in layout
+    assert '"_blank"' in layout and '"noopener"' in layout
+    response = client.get("/static/diagrams/architecture.html")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "BagTrack" in response.text
+
+
+def test_cache_headers_split_private_pages_static_assets_and_missing_files(
+    client: TestClient,
+) -> None:
+    assert client.get("/admin/login").headers["cache-control"] == "no-store"
+    assert client.get("/api/v1/auth/me").headers["cache-control"] == "no-store"
+    diagram = client.get("/static/diagrams/architecture.html")
+    assert diagram.headers["cache-control"] == "no-cache"
+    missing = client.get("/static/does-not-exist.js")
+    assert missing.status_code == 404
+    assert "no-store" not in missing.headers.get("cache-control", "")

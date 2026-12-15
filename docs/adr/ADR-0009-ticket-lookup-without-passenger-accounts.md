@@ -47,7 +47,7 @@ Una fila por compra simulada. Un ticket corresponde a un solo vuelo; las conexio
 Normalización (misma función en el servidor y como ayuda en el cliente):
 
 - Código de compra: quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-HJ-NP-Z2-9]{6}$`.
-- Cédula: aplicar NFKC, quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-Z0-9]{4,20}$`. Así `8-123-4567`, `8 123 4567` y `81234567` son equivalentes, y las cédulas con letras (`PE-12-345`, `E-8-12345`, `N-...`) se aceptan. El mismo patrón admite un número de pasaporte, aunque el formulario solo nombra la cédula (pregunta abierta para el director).
+- Cédula: aplicar NFKC, quitar espacios y guiones, convertir a mayúsculas; luego validar `^[A-Z0-9]{4,20}$`. Así `PA-123-4567`, `pa 123 4567` y `PA1234567` son equivalentes. El mismo patrón admite un número de pasaporte, aunque el formulario solo nombra la cédula (pregunta abierta para el director).
 
 ### 2. Relaciones (delegación)
 
@@ -130,3 +130,9 @@ Nueva variable obligatoria, validada al arrancar igual que `JWT_SECRET`: no vac�
 - Una petición sin `request.client` (por ejemplo, un servidor ASGI sobre un socket Unix) se rechaza con 400 y no se cuenta: no hay una cubeta compartida "unknown" que un atacante pueda llenar para bloquear a todos esos clientes, ni una vía para eludir el límite. El despliegue actual usa TCP, donde el cliente siempre existe; si un proxy inverso o un socket Unix cambian eso, hay que configurar las cabeceras del proxy (ver límites conocidos).
 - Con el limitador saturado de bloqueos vigentes, los clientes legítimos nuevos reciben 429 hasta el primer vencimiento. Se acepta frente a la alternativa de descartar bloqueos activos; el tope se puede subir sin cambiar el diseño.
 - Bajo una inundación, el tope descarta contadores no bloqueados (en lotes del 1 % del tope), de modo que un atacante con miles de claves puede reiniciar el conteo parcial de otro código; un código ya bloqueado no se ve afectado.
+
+## Adenda (2026-12-08): el documento de identidad acepta cédula o pasaporte
+
+Decisión del director durante el issue #85: el campo de identidad de la consulta pública no es específico de Panamá. Existen pasajeros extranjeros, por lo que el portal pide el "Número de pasaporte" (junto con el "ID de compra") y la documentación lo describe como documento de identidad: el servidor acepta cualquier documento, cédula o pasaporte. La validación no cambia: tras quitar espacios y guiones y pasar a mayúsculas, el valor debe cumplir `^[A-Z0-9]{4,20}$`, de modo que `PA1234567` y `pa-123 4567` son equivalentes. Solo cambian los textos visibles para el usuario y los mensajes del 404 uniforme ("No encontramos una compra con ese ID de compra y ese número de pasaporte.") y del 422.
+
+El nombre interno `cedula` (campo de la API, columna `cedula_hash`, identificadores de Python y JavaScript) se conserva por compatibilidad. Compromiso: el nombre es menos preciso que `id_document`, pero renombrarlo exigiría una migración y rompería el contrato de la API implementado, sin ningún valor para el usuario. Se descartó el cambio de nombre.

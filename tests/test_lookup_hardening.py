@@ -41,7 +41,7 @@ def _code(index: int) -> str:
     return "".join(ALPHABET[(index // 32**p) % 32] for p in range(6))
 
 
-def _request(code: str, cedula: str = "8-123-4567") -> LookupRequest:
+def _request(code: str, cedula: str = "PA1234567") -> LookupRequest:
     return LookupRequest(ticket_code=code, cedula=cedula)
 
 
@@ -161,7 +161,7 @@ def _client_from(client: TestClient, host: str) -> TestClient:
 
 
 def _post(client: TestClient, code: str):
-    return client.post(LOOKUP, json={"ticket_code": code, "cedula": "8-123-4567"})
+    return client.post(LOOKUP, json={"ticket_code": code, "cedula": "PA1234567"})
 
 
 def test_ipv6_clients_share_the_counter_of_their_64_prefix(client, limiter) -> None:

@@ -4,7 +4,7 @@ Fuente: `docs/specs/PRD.md`, sección 9, y su nota "Cambio de alcance 2026-12-06
 
 Estado: criterios objetivo de la versión 2.0.0. CA-01, CA-02, CA-04, CA-07, CA-08 y CA-10 cambiaron de redacción y CA-11 a CA-17 son nuevos; sus pruebas se escriben en los issues #82, #83 y #87. La tabla de trazabilidad del final de este documento refleja las pruebas vigentes (ver la sección "Trazabilidad con pruebas automatizadas").
 
-Notación: "pasajero verificado" es quien hizo una consulta exitosa con código de compra y cédula y usa el token de consulta resultante; "personal" es un usuario `agent` o `supervisor` con sesión iniciada.
+Notación: "pasajero verificado" es quien hizo una consulta exitosa con código de compra y documento de identidad (cédula o pasaporte) y usa el token de consulta resultante; "personal" es un usuario `agent` o `supervisor` con sesión iniciada.
 
 | ID | RF | BR | Actor |
 |---|---|---|---|
@@ -106,18 +106,18 @@ Cubre: RF-02, BR-01.
 
 Cubre: RF-05, BR-06. **Cambio 2026-12-06:** el actor es el pasajero verificado.
 
-## CA-11 Consulta exitosa con código de compra y cédula
+## CA-11 Consulta exitosa con código de compra y documento de identidad
 
-- **Dado** un ticket con código `Q4K7MZ`, cédula `8-123-4567` y dos maletas
-- **Cuando** se envía `POST /tracking/lookup` con el código en minúsculas o con espacios o guiones (por ejemplo `q4k-7mz`) y la cédula con o sin guiones o espacios
-- **Entonces** responde 200 con un token de consulta (`token_type = bearer`, `expires_in = 1800`), el resumen del ticket (código, nombre del pasajero, vuelo con número, origen, destino y salida) y las dos maletas con su estado y ubicación actual; la respuesta no contiene la cédula ni su hash.
+- **Dado** un ticket con código `Q4K7MZ`, número de pasaporte `PA1234567` y dos maletas
+- **Cuando** se envía `POST /tracking/lookup` con el código en minúsculas o con espacios o guiones (por ejemplo `q4k-7mz`) y el documento con o sin guiones o espacios
+- **Entonces** responde 200 con un token de consulta (`token_type = bearer`, `expires_in = 1800`), el resumen del ticket (código, nombre del pasajero, vuelo con número, origen, destino y salida) y las dos maletas con su estado y ubicación actual; la respuesta no contiene el documento ni su hash.
 
 Cubre: RF-04, BR-11. **Nuevo 2026-12-06.**
 
 ## CA-12 Falla uniforme de la consulta
 
 - **Dado** un ticket existente
-- **Cuando** se consulta con un código inexistente, o con el código correcto y una cédula incorrecta
+- **Cuando** se consulta con un código inexistente, o con el código correcto y un documento incorrecto
 - **Entonces** ambos casos responden 404 con el mismo cuerpo exacto, sin indicar cuál dato falló.
 
 Cubre: RF-04, BR-11. **Nuevo 2026-12-06.**

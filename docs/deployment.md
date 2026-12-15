@@ -79,16 +79,16 @@ Actualización a la versión 2.0.0 (ADR-0009, issue #82): antes de reconstruir l
 
 ### URLs
 
-- Aplicación y API: `http://localhost:8000` (`/health`, `/docs`, API en `/api/v1`).
-- Portal público: `http://localhost:8000/` (presentación), `/login` y `/register`. Portal de administración: `http://localhost:8000/admin` y `/admin/login` (ADR-0008). Las URLs anteriores `/staff/*` y `/supervisor/dashboard` redirigen con 308 a `/admin/*`. La prueba de humo usa solo la API y `/health`, de modo que no depende de estas rutas.
+- Aplicación y API: `http://localhost:8001` (`/health`, `/docs`, API en `/api/v1`).
+- Portal público: `http://localhost:8001/` (presentación), `/login` y `/register`. Portal de administración: `http://localhost:8001/admin` y `/admin/login` (ADR-0008). Las URLs anteriores `/staff/*` y `/supervisor/dashboard` redirigen con 308 a `/admin/*`. La prueba de humo usa solo la API y `/health`, de modo que no depende de estas rutas.
 - Correos simulados (MailHog): `http://localhost:8025` (API: `/api/v2/messages`).
 - PostgreSQL: `127.0.0.1:5432`, solo accesible desde el propio equipo.
 
 ## 3. Prueba de humo (`scripts/smoke_test.py`)
 
-Usa únicamente la biblioteca estándar de Python. Requiere el seed cargado y recibe `--base-url` (por defecto `http://localhost:8000`), `--mailhog-url` (por defecto `http://localhost:8025`), `--skip-mailhog` y `--check-throttling`. Imprime `PASS`, `FAIL` o `SKIP` por paso y termina con código distinto de cero si algún paso falla. No hay cuentas de pasajero (ADR-0009): el flujo del pasajero usa el ticket de demostración `Q4K7MZ` (cédula `8-123-4567`, con correo), cuyos datos son públicos y ficticios.
+Usa únicamente la biblioteca estándar de Python. Requiere el seed cargado y recibe `--base-url` (por defecto `http://localhost:8001`), `--mailhog-url` (por defecto `http://localhost:8025`), `--skip-mailhog` y `--check-throttling`. Imprime `PASS`, `FAIL` o `SKIP` por paso y termina con código distinto de cero si algún paso falla. No hay cuentas de pasajero (ADR-0009): el flujo del pasajero usa el ticket de demostración `Q4K7MZ` (número de pasaporte `PA1234567`, con correo), cuyos datos son públicos y ficticios.
 
-Pasos: salud; inicio de sesión del agente y del supervisor; consulta con código de compra y cédula (200); una cédula incorrecta y un código inexistente devuelven el mismo 404; maletas del ticket y ruta de `BT-900002`; los tokens del personal y de consulta no son intercambiables (401); el agente registra una maleta nueva por `ticket_code` y la lleva a `retrasado` (BR-03); el pasajero la ve con su ruta, presenta un reclamo con el token de consulta, el agente intenta resolverlo sin comentario (422, BR-07) y luego con comentario; el pasajero ve el reclamo resuelto con el comentario; la bandeja del personal tiene las dos notificaciones con `sent_at`; MailHog recibió los dos correos dirigidos a `ana.perez@example.com`; el supervisor consulta el panel y un agente recibe 403. Con `--check-throttling` se agrega la comprobación del 429.
+Pasos: salud; inicio de sesión del agente y del supervisor; consulta con código de compra y documento de identidad (200); un documento incorrecto y un código inexistente devuelven el mismo 404; maletas del ticket y ruta de `BT-900002`; los tokens del personal y de consulta no son intercambiables (401); el agente registra una maleta nueva por `ticket_code` y la lleva a `retrasado` (BR-03); el pasajero la ve con su ruta, presenta un reclamo con el token de consulta, el agente intenta resolverlo sin comentario (422, BR-07) y luego con comentario; el pasajero ve el reclamo resuelto con el comentario; la bandeja del personal tiene las dos notificaciones con `sent_at`; MailHog recibió los dos correos dirigidos a `ana.perez@example.com`; el supervisor consulta el panel y un agente recibe 403. Con `--check-throttling` se agrega la comprobación del 429.
 
 Cada ejecución registra una maleta nueva con un código aleatorio, por lo que se puede repetir sin limpiar datos (BR-06 permite un reclamo abierto por maleta). Atención a BR-12: el paso del 404 uniforme provoca dos consultas fallidas desde la IP de quien ejecuta la prueba y el límite por defecto es 10 fallos por IP en 15 minutos. No la ejecutes más de cuatro veces en ese lapso: las siguientes recibirían 429 y fallarían con el mensaje `lookup locked` y el `Retry-After`; el bloqueo se levanta solo al terminar la ventana (o al reiniciar `app`, porque el contador vive en memoria). `--check-throttling` bloquea un código de compra aleatorio que no existe, nunca un ticket de demostración, pero suma cinco fallos más a la IP, por lo que debe ejecutarse solo y una vez.
 
@@ -144,6 +144,6 @@ Para un reinicio completo: `docker compose down -v && docker compose up -d`, esp
 
 ## 6. Limitaciones y pendientes
 
-- No se probó en un servidor remoto: faltan cortafuegos (`ufw`), TLS y proxy inverso; el puerto 8000 está publicado en todas las interfaces (ver README).
+- No se probó en un servidor remoto: faltan cortafuegos (`ufw`), TLS y proxy inverso; el puerto 8001 está publicado en todas las interfaces (ver README).
 - Fuera del alcance de este issue: limitación de intentos de inicio de sesión (issue #59).
 - Sin pruebas de carga ni de reinicio del anfitrión (`restart: unless-stopped` no se ejercitó con un reinicio real).

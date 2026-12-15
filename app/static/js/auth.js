@@ -1,49 +1,43 @@
-// Session handling: token and user live in sessionStorage so the session ends
-// when the tab closes. Nothing is hardcoded; the token comes from POST /auth/login.
+// Session handling. Two kinds of session live in sessionStorage, so they end when
+// the tab closes, and neither is hardcoded:
+// - staff (agent, supervisor): token from POST /auth/login, admin portal only;
+// - ticket lookup (passenger without an account, ADR-0009): token from
+//   POST /tracking/lookup, public portal only. The ID document is never stored.
 
 const TOKEN_KEY = "bagtrack_token";
 const USER_KEY = "bagtrack_user";
+const TICKET_TOKEN_KEY = "bagtrack_ticket_token";
+const TICKET_KEY = "bagtrack_ticket";
 
-// Two UI portals share this app: "public" (passengers) and "admin" (agents and
-// supervisors). The separation is a UI convenience; the API still enforces the
-// role of every endpoint (ADR-0008).
+export const STAFF_ROLES = ["agent", "supervisor"];
+
+// Two UI portals share this app: "public" (ticket lookup, no login) and "admin"
+// (agents and supervisors). The separation is a UI convenience; the API still
+// validates the token type and the role of every endpoint (ADR-0008, ADR-0009).
 export const PORTAL_ROLES = {
-  public: ["passenger"],
-  admin: ["agent", "supervisor"],
+  public: [],
+  admin: STAFF_ROLES,
 };
 
+// Where each portal sends someone without a valid session.
 export const PORTAL_LOGIN = {
-  public: "/login",
+  public: "/",
   admin: "/admin/login",
 };
 
 export const ROLE_HOME = {
-  passenger: "/passenger/bags",
   agent: "/admin/bags",
   supervisor: "/admin/dashboard",
 };
 
 export const ROLE_LABELS = {
-  passenger: "Pasajero",
   agent: "Agente",
   supervisor: "Supervisor",
 };
 
-export const PORTAL_MISMATCH = {
-  public: {
-    // Deliberately neutral: the public portal never names or links the admin portal.
-    message: "Esta cuenta no puede iniciar sesión en este portal.",
-  },
-  admin: {
-    message: "Esta cuenta es de pasajero. Ingresa por el portal público.",
-    href: "/login",
-    linkText: "Ir al portal público",
-  },
-};
-
-/** Portal that owns a role; unknown roles belong to the public portal. */
+/** Portal that owns a role; only staff roles exist, anything else is public. */
 export function portalForRole(role) {
-  return PORTAL_ROLES.admin.includes(role) ? "admin" : "public";
+  return STAFF_ROLES.includes(role) ? "admin" : "public";
 }
 
 /** Portal of the current page, from <body data-portal="...">. Defaults to public. */
@@ -57,17 +51,17 @@ export function loginPathFor(portal) {
 }
 
 export function homeFor(role) {
-  return ROLE_HOME[role] || "/login";
+  return ROLE_HOME[role] || PORTAL_LOGIN.admin;
 }
 
 /**
- * Pure decision for a login form: the portal only accepts its own roles. A
- * rejected account must not be saved (no token is kept in sessionStorage).
- * Returns {ok: true} or {ok: false, message, href, linkText}.
+ * Pure decision for the staff login form: only staff roles are kept. A rejected
+ * account must not be saved (no token is kept in sessionStorage).
+ * Returns {ok: true} or {ok: false, message}.
  */
-export function checkLoginRole(portal, role) {
-  if ((PORTAL_ROLES[portal] || []).includes(role)) return { ok: true };
-  return { ok: false, ...PORTAL_MISMATCH[portal === "admin" ? "admin" : "public"] };
+export function checkLoginRole(role) {
+  if (STAFF_ROLES.includes(role)) return { ok: true };
+  return { ok: false, message: "Esta cuenta no puede iniciar sesión aquí." };
 }
 
 export function saveSession(loginResponse) {
@@ -99,27 +93,67 @@ export function hasSession() {
   return Boolean(getToken() && getUser());
 }
 
-/**
- * Pure access decision, kept free of browser globals so it can be unit tested.
- * Returns {ok: true} or {ok: false, redirect: <path>}.
- * - No session: the login of the page's portal.
- * - Role of the other portal: its entry point ("/admin" for staff on a public
- *   page, "/" for a passenger on an admin page), which routes by role.
- * - Right portal, wrong role (an agent on a supervisor-only page): own home.
- */
-export function resolveAccess(user, allowedRoles, portal = "public") {
-  if (!user) return { ok: false, redirect: loginPathFor(portal) };
-  if (allowedRoles.includes(user.role)) return { ok: true };
-  if (portalForRole(user.role) !== portal) {
-    return { ok: false, redirect: portal === "admin" ? "/" : "/admin" };
+// ---- Ticket lookup session (public portal) ----
+
+/** Keeps the lookup token and the ticket summary. Never receives the ID document. */
+export function saveTicketSession(lookupResponse) {
+  sessionStorage.setItem(TICKET_TOKEN_KEY, lookupResponse.access_token);
+  sessionStorage.setItem(TICKET_KEY, JSON.stringify(lookupResponse.ticket));
+}
+
+export function getTicketToken() {
+  return sessionStorage.getItem(TICKET_TOKEN_KEY);
+}
+
+/** Stored TicketSummaryOut, or null when absent or damaged. */
+export function getTicketSummary() {
+  const raw = sessionStorage.getItem(TICKET_KEY);
+  if (!raw) return null;
+  try {
+    const ticket = JSON.parse(raw);
+    return ticket && typeof ticket.ticket_code === "string" ? ticket : null;
+  } catch {
+    return null;
   }
+}
+
+export function clearTicketSession() {
+  sessionStorage.removeItem(TICKET_TOKEN_KEY);
+  sessionStorage.removeItem(TICKET_KEY);
+}
+
+export function hasTicketSession() {
+  return Boolean(getTicketToken());
+}
+
+/** Token the API client sends for the given portal. */
+export function tokenForPortal(portal) {
+  return portal === "admin" ? getToken() : getTicketToken();
+}
+
+/** Drops the session of a portal and returns the path to send the user to. */
+export function expireSession(portal) {
+  if (portal === "admin") clearSession();
+  else clearTicketSession();
+  return `${loginPathFor(portal)}?expired=1`;
+}
+
+/**
+ * Pure access decision for staff pages, kept free of browser globals so it can be
+ * unit tested. Returns {ok: true} or {ok: false, redirect: <path>}.
+ * - No session: the staff login.
+ * - Staff with the wrong role (an agent on a supervisor-only page): own home.
+ */
+export function resolveAccess(user, allowedRoles) {
+  if (!user) return { ok: false, redirect: loginPathFor("admin") };
+  if (allowedRoles.includes(user.role)) return { ok: true };
   return { ok: false, redirect: homeFor(user.role) };
 }
 
-/** Returns the stored user when the role is allowed; otherwise redirects and returns null. */
+/** Returns the stored staff user when the role is allowed; otherwise redirects and returns null. */
 export function requireRole(allowedRoles) {
   const user = hasSession() ? getUser() : null;
-  const decision = resolveAccess(user, allowedRoles, currentPortal());
+  const decision = resolveAccess(user, allowedRoles);
   if (decision.ok) return user;
   window.location.replace(decision.redirect);
   return null;
@@ -130,15 +164,20 @@ export function shouldLeaveOnPageShow(persisted, sessionActive) {
   return Boolean(persisted) && !sessionActive;
 }
 
-/** Ends the session and returns to the login of the portal the user is in. */
+/** Ends the staff session and returns to the staff login. */
 export function logout() {
   clearSession();
-  window.location.assign(loginPathFor(currentPortal()));
+  window.location.assign(loginPathFor("admin"));
 }
 
-/** Detail page of a bag or claim for the given role. */
-export function detailPath(role, kind, id) {
-  const base = role === "passenger" ? "/passenger" : "/admin";
+/** Ends the passenger lookup and returns to the landing page with a notice. */
+export function endLookup() {
+  clearTicketSession();
+  window.location.assign("/?ended=1");
+}
+
+/** Detail page of a bag or claim in the admin portal. */
+export function detailPath(kind, id) {
   const segment = kind === "bag" ? "bags" : "claims";
-  return `${base}/${segment}/view?id=${encodeURIComponent(id)}`;
+  return `/admin/${segment}/view?id=${encodeURIComponent(id)}`;
 }

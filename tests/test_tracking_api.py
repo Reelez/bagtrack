@@ -12,9 +12,13 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models import BagEvent, Claim, Notification, User
 
-CEDULA = "8-123-4567"
+CEDULA = "PA1234567"
 LOOKUP = "/api/v1/tracking/lookup"
-NOT_FOUND_BODY = {"detail": "No encontramos una compra con ese código y esa cédula."}
+NOT_FOUND_BODY = {
+    "detail": (
+        "No encontramos una compra con ese ID de compra y ese número de pasaporte."
+    )
+}
 
 
 def _lookup(client: TestClient, code: str, cedula: str = CEDULA):
@@ -80,10 +84,20 @@ def test_ca11_lookup_returns_token_summary_and_bags(client, db, ticket, make_bag
 
 @pytest.mark.parametrize(
     ("code", "cedula"),
-    [("k7-ana2", "8 123 4567"), (" K7ANA2 ", "8–123–4567"), ("k7ana2", "8-123-4567")],
+    [
+        ("k7-ana2", "PA 123 4567"),
+        (" K7ANA2 ", "PA–123–4567"),
+        ("k7ana2", "PA-123-4567"),
+    ],
 )
 def test_ca11_lookup_accepts_lowercase_spaces_and_hyphens(client, ticket, code, cedula):
     assert _lookup(client, code, cedula).status_code == 200
+
+
+def test_lookup_matches_a_ticket_registered_with_a_passport_number(client, make_ticket):
+    make_ticket(ticket_code="P4SPT2", cedula="PA1234567")
+    for raw in ("PA1234567", "pa-123 4567"):
+        assert _lookup(client, "P4SPT2", raw).status_code == 200
 
 
 def test_ca11_lookup_of_a_ticket_without_bags_returns_empty_list(client, ticket):

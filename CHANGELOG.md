@@ -5,6 +5,29 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added (issue #85)
+
+- Portal público sin inicio de sesión (ADR-0009): la portada `/` trae el formulario de consulta con código de compra y cédula, entrada tolerante (mayúsculas, espacios y guiones se normalizan también en el cliente), texto de ayuda con ejemplo, errores por campo, 404 uniforme, 429 con minutos de espera y cuenta regresiva a partir de `Retry-After`, y aviso de consulta vencida o terminada. Páginas nuevas: `/track` (saludo, vuelo y maletas con estado y ubicación), `/track/bag?id=` (ruta con explicación del estado y acceso al reclamo según BR-05 y BR-06), `/track/claims/new?bag_id=`, `/track/claims` y `/track/claims/view?id=`.
+- Sesión de consulta en `sessionStorage` (`bagtrack_ticket_token` y `bagtrack_ticket`); la cédula nunca se guarda ni viaja en la URL. `api.js` elige el token según `data-portal` y un 401 vuelve a la portada. "Terminar consulta" borra la sesión.
+- Módulos puros `normalize.js` y `messages.js` con pruebas de Node (`tests/js/lookup.test.mjs`) y pruebas de páginas para las rutas, las redirecciones y las reglas estáticas.
+
+- Ticket de demostración completo `MAL3TA` (pasaporte `PM3000003`, vuelo CM707 PTY a MAD): tres maletas en tres fases (`BT-910001` entregada, `BT-910002` llegada en la banda y `BT-910003` retrasada) con rutas completas y sin reclamos, para probar el flujo de reclamo en vivo. El seed pasa a 7 vuelos, 11 tickets, 14 maletas y 39 notificaciones; sigue idempotente. Ver README, "Datos simulados".
+- Acción de reclamo por maleta en `/track` y `/track/bag?id=`: habilitada solo si la maleta admite reclamo (BR-05, BR-06), deshabilitada con el motivo ("Disponible cuando la maleta se reporte como retrasada o extraviada, o si llega dañada") en caso contrario, y con enlace al reclamo abierto. Nuevo módulo `track/claim-action.js` y regla `claimEligibility` en `rules.js`.
+- Formulario de reclamo guiado: maleta preseleccionada, descripción de cada tipo, descripción obligatoria con contador, estado de envío y pantalla de confirmación con el número de reclamo. La página `/track` lista el estado de los reclamos del ticket.
+- Diagrama de arquitectura interactivo generado con Archify (`app/static/diagrams/architecture.html`) y botón "Arquitectura" en el menú del portal de administración, que lo abre en una pestaña nueva.
+
+### Changed (issue #85)
+
+- Datos de demostración: los diez tickets del seed usan solo números de pasaporte ficticios sin guiones ni espacios (`PA1234567` a `PK0123456`; el ticket `Q4K7MZ` usa `PA1234567`) en lugar de cédulas; se actualizaron pruebas, prueba de humo, README y documentación. La normalización no cambió y el campo de la API sigue llamándose `cedula` (renombrarlo queda fuera de alcance). Para actualizar una base ya cargada se vuelve a ejecutar `python -m app.seed`.
+
+- Formulario de consulta enmarcado: los dos campos y el botón van en un panel con borde, fondo claro y un divisor antes del botón; etiquetas de 1,125 rem en seminegrita, texto de entrada de 1,3125 rem en monoespaciada, campos de 60 px, ayudas de 0,9375 rem y botón más grande. Mismo comportamiento, vista previa, estados y reglas de seguridad.
+- El campo de identidad de la consulta pública acepta cualquier documento de identidad (cédula o pasaporte) para no excluir a pasajeros extranjeros: la interfaz pide "ID de compra" y "Número de pasaporte" (ejemplo `PA1234567`), con mensajes de validación y 404 uniforme actualizados, y el servidor sigue aceptando cualquier documento de 4 a 20 letras o números, cédulas incluidas (adenda en ADR-0009). La validación y el contrato de la API no cambian; `cedula` y `cedula_hash` se conservan como nombres internos.
+- Rediseño del formulario de consulta de la portada: tarjeta con jerarquía clara, iconos SVG de boleto y cédula dentro de los campos, entradas de 56 px, vista previa de la normalización del código ("Se leerá como Q4K7MZ"), botón con estado de carga y aviso de privacidad con candado. Sin cambios en rutas ni en el contrato de la API.
+- El formulario de consulta pasa a ser un mini formulario compacto (`.mini-form`, 26 rem) con los mismos tokens de radio, sombra y escala tipográfica del resto del portal: sin degradado, campos de 48 px, texto de ayuda de 13 px y botón de 48 px. Mismos ids, validación y estados.
+- Las URLs `/login`, `/register`, `/notifications` y `/passenger/*` ya no son pantallas: responden 308 a `/` sin cadena de consulta. Se eliminan sus páginas, módulos y la ilustración `auth-scene.svg`.
+- `auth.js`, `layout.js` y `login.js` quedan solo para el personal (`login.js` pasa a `js/admin/login.js` y `notifications.js` a `js/admin/notifications.js`); el formulario de `/admin/login` ya no enlaza al portal público.
+- Pendiente para el issue #86: `admin/bag-new.js` sigue enviando el cuerpo de la versión 1.1.0 a `POST /bags`, y el contador de notificaciones sin leer del encabezado usa `read_at`, que ya no se asigna.
+
 ### Added
 
 - Diseño de la consulta de equipaje por código de compra y cédula sin cuentas de pasajero (issue #81): ADR-0009, contrato aprobado de la versión 2.0.0 en `docs/specs/api.md` (sección 10), modelo de datos con `tickets`, reglas BR-11 y BR-12, criterios CA-11 a CA-17, flujos del portal público en `docs/design/ux-flows.md` y nota de cambio de alcance en el PRD. Solo documentación; la implementación sigue en los issues #82 a #88.

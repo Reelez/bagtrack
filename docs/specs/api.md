@@ -4,7 +4,7 @@ Fuente: `docs/specs/PRD.md`, sección 8 (API), completada con ADR-0002, ADR-0004
 
 Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el director al agente `architect` el 2026-12-05 y el 2026-12-06.
 
-**Estado del documento (2026-12-06).** Describe el contrato **implementado de la versión 2.0.0** (cambio de alcance del director: sin cuentas de pasajero, consulta por código de compra y cédula; ADR-0009), que `tests/test_openapi_contract.py` compara con el OpenAPI real. El personal (issue #82) y la consulta pública `/tracking/*` (issue #83) están en las secciones 1 a 9.
+**Estado del documento (2026-12-06).** Describe el contrato **implementado de la versión 2.0.0** (cambio de alcance del director: sin cuentas de pasajero, consulta por código de compra y documento de identidad; ADR-0009), que `tests/test_openapi_contract.py` compara con el OpenAPI real. El personal (issue #82) y la consulta pública `/tracking/*` (issue #83) están en las secciones 1 a 9.
 
 ## 1. Convenciones generales
 
@@ -14,7 +14,7 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 - Paginación en listados: parámetros `limit` (por defecto 50, mínimo 1, máximo 200) y `offset` (por defecto 0). La respuesta es un arreglo JSON.
 - Documentación generada por FastAPI: `GET /openapi.json` y `GET /docs` (fuera del prefijo).
 - Endpoint auxiliar fuera del PRD (supuesto, delegación): `GET /health` público, responde `200 {"status": "ok"}`; lo usará la prueba de humo del despliegue.
-- Códigos de compra y cédulas se normalizan igual en todo el sistema (sección 1.4).
+- Códigos de compra y documentos de identidad se normalizan igual en todo el sistema (sección 1.4).
 
 ### 1.1 Enumeraciones
 
@@ -31,7 +31,7 @@ Las decisiones marcadas como "supuesto (delegación)" fueron delegadas por el di
 |---|---|---|
 | 401 | Sin token, token inválido, vencido, sin `typ` o de otro tipo (consulta en endpoints del personal y personal en `/tracking/*`), o credenciales incorrectas. Si el ticket o el usuario del `sub` ya no existe, también 401. Incluye `WWW-Authenticate: Bearer`. | `{"detail": "..."}` |
 | 403 | Usuario del personal cuyo rol no permite el endpoint (por ejemplo `agent` en `GET /dashboard`, BR-10). | `{"detail": "..."}` |
-| 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o cédula incorrecta, con un cuerpo único (BR-11). | `{"detail": "..."}` |
+| 404 | El recurso no existe, o existe pero no pertenece al ticket del token de consulta (BR-04). En `POST /tracking/lookup`, código inexistente o documento incorrecto, con un cuerpo único (BR-11). | `{"detail": "..."}` |
 | 409 | Conflicto de estado o de unicidad: transición inválida (BR-03, BR-07), reclamo abierto duplicado (BR-06), `tag_code` repetido (BR-01). | `{"detail": "..."}` |
 | 422 | Entrada inválida o regla de negocio incumplida: validación de esquema, formato de `tag_code` (BR-01), de `ticket_code` o de `cedula`, maleta no elegible para reclamo (BR-05), comentario obligatorio ausente (BR-07). En `POST /tracking/lookup` y `POST /auth/login` el cuerpo omite `input` y `ctx` para no repetir la cédula ni la contraseña. | Validación de esquema: formato estándar de FastAPI (`detail` es una lista de errores); regla de negocio: `{"detail": "..."}` |
 
@@ -70,7 +70,7 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 ### 1.4 Normalización de identificadores
 
 - `ticket_code`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-HJ-NP-Z2-9]{6}$` (6 caracteres sin `0`, `O`, `1` ni `I`; ejemplo `Q4K7MZ`). Longitud máxima antes de normalizar: 20.
-- `cedula`: se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `8-123-4567`, `8 123 4567` y `81234567` son equivalentes. Longitud máxima antes de normalizar: 40. La cédula solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
+- `cedula` (nombre interno; la interfaz pide el número de pasaporte, pero acepta cualquier documento de identidad, cédula o pasaporte): se aplica NFKC, se quitan espacios y guiones, se convierte a mayúsculas y se valida `^[A-Z0-9]{4,20}$`. Ejemplo: `PA-123-4567`, `pa 123 4567` y `PA1234567` son equivalentes. Longitud máxima antes de normalizar: 40. El documento solo se usa en la consulta pública (sección 3); se guarda únicamente como HMAC-SHA256 con la clave `ID_HASH_KEY`.
 
 ## 2. Resumen de endpoints
 
@@ -79,7 +79,7 @@ Columna "Acceso": `público` (sin token), `ticket` (token de consulta del pasaje
 | Método y ruta | RF | Acceso | Descripción |
 |---|---|---|---|
 | `POST /auth/login` | RF-01 | público | Inicio de sesión del personal |
-| `POST /tracking/lookup` | RF-04 | público | Consulta con código de compra y cédula |
+| `POST /tracking/lookup` | RF-04 | público | Consulta con código de compra y documento de identidad |
 | `GET /tracking/ticket` | RF-04 | ticket | Resumen del ticket verificado |
 | `GET /tracking/bags` | RF-04 | ticket | Maletas del ticket |
 | `GET /tracking/bags/{id}` | RF-04 | ticket | Detalle de maleta con su ruta |
@@ -138,16 +138,16 @@ Respuesta 200:
 
 El JWT lleva los claims `sub` (id de usuario), `role`, `typ = "staff"`, `iat` y `exp` (ADR-0002, ADR-0009), firmado con HS256 y `JWT_SECRET`.
 
-### 3.3 Consulta pública por código de compra y cédula
+### 3.3 Consulta pública por código de compra y documento de identidad
 
-La consulta no tiene sesión: el pasajero escribe el código de compra de su ticket y su cédula (BR-11) y recibe un token de consulta de 30 minutos limitado a ese ticket. Todas las rutas excepto `lookup` exigen ese token (BR-04).
+La consulta no tiene sesión: el pasajero escribe el código de compra de su ticket y su documento de identidad, cédula o pasaporte (BR-11) y recibe un token de consulta de 30 minutos limitado a ese ticket. Todas las rutas excepto `lookup` exigen ese token (BR-04).
 
 ### POST /tracking/lookup
 
 Solicitud:
 
 ```json
-{ "ticket_code": "q4k-7mz", "cedula": "8-123-4567" }
+{ "ticket_code": "q4k-7mz", "cedula": "PA-123-4567" }
 ```
 
 Validación: ambos campos obligatorios, como texto; se normalizan y validan según la sección 1.4.
@@ -175,8 +175,8 @@ Respuesta 200 (`LookupOut`):
 
 | Código | Condición |
 |---|---|
-| 200 | Código y cédula corresponden al mismo ticket (BR-11, CA-11) |
-| 404 | Código inexistente o cédula incorrecta; cuerpo único `{"detail": "No encontramos una compra con ese código y esa cédula."}` (BR-11, CA-12) |
+| 200 | Código y documento corresponden al mismo ticket (BR-11, CA-11) |
+| 404 | Código inexistente o documento incorrecto; cuerpo único `{"detail": "No encontramos una compra con ese ID de compra y ese número de pasaporte."}` (BR-11, CA-12) |
 | 422 | Campos ausentes o con formato inválido tras normalizar |
 | 400 | La solicitud no trae dirección de cliente (no ocurre detrás de uvicorn con TCP); no se cuenta ni comparte contador |
 | 429 | Bloqueo por exceso de intentos fallidos, por cliente o por código, o limitador saturado de bloqueos vigentes; cabecera `Retry-After` (BR-12, CA-13) |
@@ -425,7 +425,7 @@ Definiciones: `open_claims` es la cantidad de reclamos en `abierto` o `en_revisi
 | CA-09 | `POST /bags` | 422 por formato inválido de `tag_code`; 409 por `tag_code` repetido |
 | CA-10 | `POST /tracking/claims` | 409 con un reclamo abierto previo sobre la misma maleta |
 | CA-11 | `POST /tracking/lookup` | 200 con token, resumen, vuelo y maletas; datos con minúsculas, espacios y guiones |
-| CA-12 | `POST /tracking/lookup` | 404 con cuerpo idéntico para código inexistente y cédula incorrecta |
+| CA-12 | `POST /tracking/lookup` | 404 con cuerpo idéntico para código inexistente y documento incorrecto |
 | CA-13 | `POST /tracking/lookup` | 429 con `Retry-After` tras el máximo de fallos, incluso con datos correctos |
 | CA-14 | `GET /bags`, `GET /tracking/bags` | 401 con el token del otro tipo |
 | CA-15 | `GET /tracking/claims`, `GET /tracking/claims/{id}` | Solo reclamos del ticket; 404 para el de otro ticket |

@@ -54,7 +54,7 @@ services:
     ports:
       # Published on every interface so the deployed server is reachable.
       # Restrict with a firewall or a reverse proxy; see README.
-      - "0.0.0.0:8000:8000"
+      - "0.0.0.0:8001:8000"
     restart: unless-stopped
 
 volumes:

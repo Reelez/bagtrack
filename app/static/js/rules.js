@@ -38,6 +38,34 @@ export function claimTypesForBag(bagStatus) {
   }
 }
 
+/**
+ * What the passenger is offered on the bag screen (ux-flows 5.3). Visual aid only:
+ * the server decides (BR-05, BR-06).
+ * Returns {kind: "open", claimId} | {kind: "claim" | "damage" | "wait"}.
+ */
+export function claimOffer(bagStatus, openClaimId) {
+  if (openClaimId !== null && openClaimId !== undefined) return { kind: "open", claimId: openClaimId };
+  if (bagStatus === "retrasado" || bagStatus === "extraviado") return { kind: "claim" };
+  if (bagStatus === "llegado" || bagStatus === "entregado") return { kind: "damage" };
+  return { kind: "wait" };
+}
+
+export const CLAIM_UNAVAILABLE_REASON =
+  "Disponible cuando la maleta se reporte como retrasada o extraviada, o si llega dañada.";
+
+/**
+ * Per-bag claim action (visual aid only; the server decides, BR-05, BR-06).
+ * Returns {state: "open", claimId} | {state: "available", label, types}
+ * | {state: "unavailable", reason}.
+ */
+export function claimEligibility(bagStatus, openClaimId) {
+  if (openClaimId !== null && openClaimId !== undefined) return { state: "open", claimId: openClaimId };
+  const types = claimTypesForBag(bagStatus);
+  if (types.length === 0) return { state: "unavailable", reason: CLAIM_UNAVAILABLE_REASON };
+  const label = bagStatus === "retrasado" || bagStatus === "extraviado" ? "Presentar reclamo" : "Reportar daño";
+  return { state: "available", label, types };
+}
+
 export function nextBagStatuses(status) {
   return BAG_TRANSITIONS[status] || [];
 }

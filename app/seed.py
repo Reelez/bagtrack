@@ -4,8 +4,8 @@ The data is for local demos and tests only. Every demo user shares the public
 `DEMO_PASSWORD` below; it is stored hashed (bcrypt) like any other password and
 must never be used outside a development or demo database.
 
-The demo tickets (ADR-0009) have fixed codes and fictitious ID documents that are
-PUBLIC data, printed by the command and listed in the README. The ID document is
+The demo tickets (ADR-0009) have fixed codes and fictitious passport numbers that are
+PUBLIC data, printed by the command and listed in the README. The passport number is
 stored only as an HMAC-SHA256 keyed with `ID_HASH_KEY`, like any other ticket.
 
 The loader is idempotent: users are matched by email, flights by number, tickets
@@ -139,6 +139,7 @@ FLIGHTS = (
     FlightSpec("AA404", "MIA", "PTY", 100),
     FlightSpec("DL505", "ATL", "PTY", 100),
     FlightSpec("UA606", "IAH", "PTY", 90),
+    FlightSpec("CM707", "PTY", "MAD", 14),  # long haul, landed about five hours ago
 )
 
 # Codes use the ticket alphabet (no 0, O, 1, I). Only tickets with an email get
@@ -148,7 +149,7 @@ TICKETS = (
         "Q4K7MZ",
         "CM101",
         "Ana Pérez",
-        "8-123-4567",
+        "PA1234567",
         "ana.perez@example.com",
         "Vuelo CM101 próximo; una maleta registrada y otra cargada (con correo)",
     ),
@@ -156,7 +157,7 @@ TICKETS = (
         "R5N8PA",
         "AV202",
         "Luis Chen",
-        "PE-12-345",
+        "PB2345678",
         "luis.chen@example.com",
         "Maleta retrasada con reclamo abierto de más de 48 horas (con correo)",
     ),
@@ -164,7 +165,7 @@ TICKETS = (
         "S6T9QB",
         "IB303",
         "Marta Gómez",
-        "E-8-12345",
+        "PC3456789",
         None,
         "Maleta retrasada con reclamo en revisión de más de 48 horas (sin correo)",
     ),
@@ -172,7 +173,7 @@ TICKETS = (
         "T7V2RC",
         "AA404",
         "Carlos Ruiz",
-        "8-765-4321",
+        "PD4567890",
         "carlos.ruiz@example.com",
         "Una maleta llegada y otra entregada con reclamo por daño rechazado",
     ),
@@ -180,7 +181,7 @@ TICKETS = (
         "U8W3SD",
         "DL505",
         "Diana Castillo",
-        "4-101-2002",
+        "PE5678901",
         None,
         "Maleta entregada con reclamo por daño resuelto (sin correo)",
     ),
@@ -188,7 +189,7 @@ TICKETS = (
         "V9X4TE",
         "UA606",
         "Omar Vargas",
-        "N-20-1234",
+        "PF6789012",
         "omar.vargas@example.com",
         "Maleta extraviada con reclamo abierto reciente (con correo)",
     ),
@@ -196,7 +197,7 @@ TICKETS = (
         "W2Y5UF",
         "CM101",
         "Elena Quintero",
-        "3-85-1234",
+        "PG7890123",
         None,
         "Maleta en tránsito, sin reclamos (sin correo)",
     ),
@@ -204,7 +205,7 @@ TICKETS = (
         "X3Z6VG",
         "AV202",
         "Pedro Samaniego",
-        "PE-9-8765",
+        "PH8901234",
         "pedro.samaniego@example.com",
         "Maleta llegada a la sala de llegadas, sin reclamos (con correo)",
     ),
@@ -212,7 +213,7 @@ TICKETS = (
         "Y4A7WH",
         "IB303",
         "Sofía Mendoza",
-        "8-555-1212",
+        "PJ9012345",
         None,
         "Ticket sin maletas registradas (sin correo)",
     ),
@@ -220,9 +221,18 @@ TICKETS = (
         "Z5B8XJ",
         "DL505",
         "Kevin Lee",
-        "E-1-23456",
+        "PK0123456",
         "kevin.lee@example.com",
         "Maleta extraviada y recuperada, reclamo resuelto (con correo)",
+    ),
+    TicketSpec(
+        "MAL3TA",
+        "CM707",
+        "Valeria Moreno",
+        "PM3000003",
+        "valeria.moreno@example.com",
+        "Tres maletas en tres fases: entregada, llegada a la banda y retrasada, "
+        "sin reclamos para probar el flujo completo (con correo)",
     ),
 )
 
@@ -244,7 +254,8 @@ def _loaded(airport: str, flight: str, hours_ago: float) -> EventSpec:
     )
 
 
-# Eleven bags: every status, claims in the four statuses (two of them overdue).
+# Fourteen bags: every status, claims in the four statuses (two of them overdue) and
+# the claim-free flagship ticket MAL3TA with three bags in three phases.
 BAGS = (
     BagSpec(
         "BT-900001",
@@ -420,6 +431,57 @@ BAGS = (
             created_hours_ago=90,
             steps=(
                 ClaimStep(ClaimStatus.RESUELTO, 40, "Maleta localizada y devuelta."),
+            ),
+        ),
+    ),
+    # Flagship demo ticket MAL3TA (flight CM707 PTY-MAD): three bags, three phases,
+    # complete routes and no claims, so the passenger can file one live.
+    BagSpec(
+        "BT-910001",
+        "MAL3TA",
+        "Maleta rígida verde",
+        "23.40",
+        (
+            _checked_in("PTY", 17),
+            _loaded("PTY", "CM707", 15.5),
+            EventSpec(
+                _L,
+                4.5,
+                "MAD - Sala de llegadas, banda 5",
+                "Maleta recibida en la banda de equipaje",
+            ),
+            EventSpec(_E, 3.5, "MAD - Banda 5", "Entregada al pasajero"),
+        ),
+    ),
+    BagSpec(
+        "BT-910002",
+        "MAL3TA",
+        "Mochila de viaje azul",
+        "12.60",
+        (
+            _checked_in("PTY", 16.9),
+            _loaded("PTY", "CM707", 15.4),
+            EventSpec(
+                _L,
+                4.4,
+                "MAD - Sala de llegadas, banda 5",
+                "Maleta disponible para recoger en la banda de equipaje",
+            ),
+        ),
+    ),
+    BagSpec(
+        "BT-910003",
+        "MAL3TA",
+        "Maleta negra con lazo rojo",
+        "19.80",
+        (
+            _checked_in("PTY", 16.8),
+            _loaded("PTY", "CM707", 15.3),
+            EventSpec(
+                _D,
+                4,
+                "MAD - Oficina de equipaje",
+                "No llegó con el vuelo CM707; se inició la búsqueda",
             ),
         ),
     ),

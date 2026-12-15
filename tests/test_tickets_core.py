@@ -45,16 +45,28 @@ def test_alphabet_has_32_symbols_without_look_alikes() -> None:
 
 @pytest.mark.parametrize(
     "raw",
-    ["8-123-4567", "8 123 4567", "81234567", " 8-123 4567 ", "８-１２３-４５６７"],
+    [
+        "PA-123-4567",
+        "pa 123 4567",
+        "PA1234567",
+        " pa-123 4567 ",
+        "ＰＡ-１２３-４５６７",
+    ],
 )
 def test_cedula_variants_are_equivalent(raw: str) -> None:
-    assert normalize_cedula(raw) == "81234567"
-    assert hash_cedula(raw) == hash_cedula("8-123-4567")
+    assert normalize_cedula(raw) == "PA1234567"
+    assert hash_cedula(raw) == hash_cedula("PA1234567")
 
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [("pe-12-345", "PE12345"), ("E-8-12345", "E812345"), ("n-12-3456", "N123456")],
+    [
+        ("pb-234 5678", "PB2345678"),
+        ("PC-3456789", "PC3456789"),
+        ("n-12-3456", "N123456"),
+        ("PA1234567", "PA1234567"),
+        ("pa-123 4567", "PA1234567"),
+    ],
 )
 def test_cedula_with_letters_is_accepted_and_upper_cased(
     raw: str, expected: str
@@ -66,22 +78,24 @@ def test_cedula_with_letters_is_accepted_and_upper_cased(
     "raw", ["", "123", "8-12", "x" * 21, "8-123_4567", "8.123.4567"]
 )
 def test_cedula_rejects_malformed_values(raw: str) -> None:
-    with pytest.raises(ValueError, match="cedula"):
+    with pytest.raises(
+        ValueError, match="ID document must have 4 to 20 letters or digits"
+    ):
         normalize_cedula(raw)
 
 
 def test_hash_is_hmac_sha256_hex_and_differs_per_document() -> None:
-    digest = hash_cedula("8-123-4567")
+    digest = hash_cedula("PA1234567")
     assert len(digest) == 64
     assert set(digest) <= set("0123456789abcdef")
-    assert digest != hash_cedula("8-123-4568")
-    assert "81234567" not in digest
+    assert digest != hash_cedula("PA1234568")
+    assert "PA1234567" not in digest
 
 
 def test_hash_depends_on_the_server_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    before = hash_cedula("8-123-4567")
+    before = hash_cedula("PA1234567")
     monkeypatch.setattr(get_settings(), "id_hash_key", "another-key-" + "x" * 32)
-    assert hash_cedula("8-123-4567") != before
+    assert hash_cedula("PA1234567") != before
 
 
 def test_hash_matches_a_reference_hmac() -> None:
@@ -89,5 +103,5 @@ def test_hash_matches_a_reference_hmac() -> None:
     import hmac
 
     key = get_settings().id_hash_key.encode()
-    expected = hmac.new(key, b"81234567", hashlib.sha256).hexdigest()
-    assert hash_cedula("8-123-4567") == expected
+    expected = hmac.new(key, b"PA1234567", hashlib.sha256).hexdigest()
+    assert hash_cedula("PA1234567") == expected

@@ -50,7 +50,7 @@ def test_response_never_contains_the_id_document_or_its_hash(
     response = client.get(f"{URL}/Q4K7MZ", headers=auth_headers(make_user("agent")))
     assert ticket.cedula_hash not in response.text
     assert "cedula" not in response.text
-    assert "81234567" not in response.text
+    assert "PA1234567" not in response.text
 
 
 @pytest.mark.parametrize("code", ["q4k7mz", "q4k-7mz", "Q4K%207MZ", "Q-4-K-7-M-Z"])

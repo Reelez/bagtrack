@@ -279,3 +279,31 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: los nueve casos de prueba nuevos fallaron sobre el código anterior (40 de 40 hilos pasaron con límite 5; el bloqueo de una víctima desapareció tras inundar con 10 001 claves; con todas las entradas bloqueadas una clave nueva desalojaba un bloqueo; dos direcciones del mismo /64 no compartían contador; una petición sin cliente compartía el contador `unknown`; el traceback de `smtplib` registraba la dirección; el 422 de `/auth/login` devolvía la contraseña). Corregidos con `acquire` y `release_success` atómicos, desalojo por lotes de entradas no bloqueadas con fallo cerrado (429), `client_key` por /64, rechazo 400 sin cliente y registro solo del tipo de excepción. ADR-0009, `api.md` y CHANGELOG actualizados. Ruff, bandit y pytest en verde (797 pruebas, cobertura 99,72 %).
 - Revisión humana: hallazgos del code-reviewer sobre #83; el director autorizó la ejecución continua. El diseño de la corrección (400 sin cliente, lote de desalojo del 1 %) queda sujeto a su revisión. No se probó con varios procesos ni en Docker.
 - Aprendizaje: una comprobación seguida de un registro en dos pasos no es atómica aunque cada paso tenga su cerrojo; reservar antes de verificar y devolver en el éxito es el patrón. Un desalojo que mira solo la antigüedad puede borrar justo lo que el limitador debe conservar; el desalojo por lotes evita reexplorar una tabla llena en cada clave nueva.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: implementar el portal público sin inicio de sesión de ADR-0009 (issue #85): consulta por código de compra y cédula, ruta de la maleta y reclamos.
+- Prompt/instrucción (resumen): auditar el trabajo previo sin confirmar de la rama, completar lo faltante y ejecutar todas las comprobaciones; páginas `/`, `/track` y subrutas, redirecciones 308, `sessionStorage`, "Terminar consulta", 401 hacia la portada, solo `textContent` y accesibilidad.
+- Resultado: el trabajo previo ya cubría rutas, páginas, módulos, estilos, pruebas y documentación; se verificó y se confirmó en cinco commits. Ruff, bandit, pytest (801 pruebas, cobertura 99 %) y pruebas de Node en verde.
+- Revisión humana: pendiente la revisión del code-reviewer y del director; el recorrido manual (consulta en menos de 1 minuto, reclamo en menos de 3) no se realizó en un navegador.
+- Aprendizaje: `node --test tests/js` falla en Windows con un directorio; hay que pasar los archivos `*.test.mjs`. Las herramientas de Python están en `.venv/Scripts` y no en el PATH.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: modernizar el formulario de consulta de la portada pública (issue #85) sin cambiar rutas ni contrato de la API.
+- Prompt/instrucción (resumen): tarjeta centrada con jerarquía, entradas de 48 px o más con iconos SVG, estados del botón (carga con spinner), errores por campo y alertas 404/429, ayuda de formato, vista previa de la normalización, nota de privacidad, móvil primero, contraste AA, foco visible y `prefers-reduced-motion`.
+- Resultado: nueva tarjeta con franja de marca, insignia, iconos dentro de los campos, entradas de 56 px, botón con spinner y vista previa "Se leerá como ...", todo con `textContent` y sin `innerHTML`. Se agregó una prueba de marcado. Ruff, bandit, pytest y pruebas de Node en verde.
+- Revisión humana: pendiente; no se verificó en un navegador real a 390 px ni con lector de pantalla. No existía el archivo de la habilidad `interface-design`, por lo que se siguió el lenguaje visual de `styles.css`.
+- Aprendizaje: `setSubmitting` reemplaza el texto del botón, así que el spinner se añade con una clase y un pseudoelemento en lugar de insertar nodos. Las pruebas existentes exigen el marcado exacto de `label` e `input`, por lo que los iconos van en un contenedor aparte.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: encapsular la consulta de la portada como un mini formulario con el mismo sistema de diseño (issue #85).
+- Prompt/instrucción (resumen): usar el texto indicado, hacer un componente compacto y autocontenido con los tokens existentes y aplicar la habilidad `design-taste-frontend` solo en sus principios aplicables a un formulario funcional.
+- Resultado: la tarjeta pasa a `.mini-form` (26 rem, radio y sombra del sistema, sin degradado ni insignia grande, campos y botón de 48 px, espaciado de 4 px). Se conservan ids, validación, vista previa, estado de carga y alertas. El texto ya coincidía con el solicitado. No se tocaron rutas, API ni administración.
+- Revisión humana: pendiente; no se verificó visualmente en un navegador real ni a 390 px. No se ejecutaron los verificadores de la habilidad porque arman un gate y crean archivos en el repositorio y están pensados para sitios de marketing.
+- Aprendizaje: de la habilidad solo aplican bordes iguales, espaciado consistente, texto directo y microinteracciones discretas; fotos, escenas y entradas animadas del hero no encajan en un formulario dentro de una aplicación.
+
+## 2026-12-08 · Fase 8 · agente: frontend-dev
+- Objetivo: que el campo de identidad de la consulta pública no sea específico de Panamá y acepte cédula o pasaporte (issue #85).
+- Prompt/instrucción (resumen): decisión del director de aceptar cualquier documento de identidad; cambiar solo textos visibles y documentación, sin renombrar el campo `cedula`, la columna `cedula_hash` ni crear migraciones.
+- Resultado: primera versión con la etiqueta "Cédula o pasaporte"; el director la reemplazó después por "ID de compra" y "Número de pasaporte" (ejemplo `PA1234567`), con 404 y mensajes de campo actualizados, y pidió un formulario enmarcado con texto más grande (panel con borde y divisor, etiquetas de 1,125 rem, entradas de 60 px). Pruebas con valores tipo pasaporte (`PA1234567`, `pa-123 4567`) en Node y Python, documentación actualizada y adenda en ADR-0009. La validación del servidor (`^[A-Z0-9]{4,20}$`) ya admitía pasaportes.
+- Revisión humana: pendiente; no se verificó en un navegador real.
+- Aprendizaje: conservar el nombre interno `cedula` evita una migración y una ruptura del contrato; el costo es un nombre menos preciso, documentado en la adenda.

@@ -83,6 +83,7 @@ def _is_private_path(path: str) -> bool:
         path.startswith(f"{API_PREFIX}/")
         or path in pages.PAGE_FILES
         or path in pages.LEGACY_REDIRECTS
+        or path in pages.REMOVED_PAGE_REDIRECTS
     )
 
 
@@ -93,6 +94,9 @@ async def _no_store_for_private(
     if _is_private_path(request.url.path):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
+    elif request.url.path.startswith("/static/"):
+        # Cacheable, but always revalidated (ETag): a normal reload gets new CSS and JS.
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
