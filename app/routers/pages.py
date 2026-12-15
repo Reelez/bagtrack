@@ -16,18 +16,17 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 PAGES_DIR = STATIC_DIR / "pages"
 
 # Page route -> HTML file under app/static/pages. Two portals share the app
-# (ADR-0008): the public one for passengers and the admin one for agents and
-# supervisors. Role separation in the UI is a convenience; the API enforces roles.
+# (ADR-0008): the public one for passengers, with no login (the ticket lookup of
+# ADR-0009), and the admin one for agents and supervisors. Separation in the UI is
+# a convenience; the API validates the token type and the role of every endpoint.
 PUBLIC_PAGES: dict[str, str] = {
     "/": "index.html",
-    "/login": "login.html",
-    "/register": "register.html",
-    "/notifications": "notifications.html",
-    "/passenger/bags": "passenger/bags.html",
-    "/passenger/bags/view": "passenger/bag-detail.html",
-    "/passenger/claims/new": "passenger/claim-new.html",
-    "/passenger/claims": "passenger/claims.html",
-    "/passenger/claims/view": "passenger/claim-detail.html",
+    "/lost-bag": "lost-bag.html",
+    "/track": "track/index.html",
+    "/track/bag": "track/bag.html",
+    "/track/claims/new": "track/claim-new.html",
+    "/track/claims": "track/claims.html",
+    "/track/claims/view": "track/claim-detail.html",
 }
 
 ADMIN_PAGES: dict[str, str] = {
@@ -54,6 +53,19 @@ LEGACY_REDIRECTS: dict[str, str] = {
     "/supervisor/dashboard": "/admin/dashboard",
 }
 
+# Pages of the account-based passenger portal (1.x), removed by ADR-0009. Their
+# identifiers and sessions no longer exist, so the query string is not kept.
+REMOVED_PAGE_REDIRECTS: dict[str, str] = {
+    "/login": "/",
+    "/register": "/",
+    "/notifications": "/",
+    "/passenger/bags": "/",
+    "/passenger/bags/view": "/",
+    "/passenger/claims": "/",
+    "/passenger/claims/new": "/",
+    "/passenger/claims/view": "/",
+}
+
 router = APIRouter(include_in_schema=False)
 
 
@@ -66,9 +78,10 @@ def _register(route: str, filename: str) -> None:
     router.add_api_route(route, serve, methods=["GET"], name=f"page:{route}")
 
 
-def _register_redirect(old: str, new: str) -> None:
+def _register_redirect(old: str, new: str, keep_query: bool = True) -> None:
     def redirect(request: Request) -> RedirectResponse:
-        target = f"{new}?{request.url.query}" if request.url.query else new
+        query = request.url.query
+        target = f"{new}?{query}" if keep_query and query else new
         return RedirectResponse(url=target, status_code=308)
 
     router.add_api_route(old, redirect, methods=["GET"], name=f"redirect:{old}")
@@ -79,3 +92,6 @@ for _route, _filename in PAGE_FILES.items():
 
 for _old, _new in LEGACY_REDIRECTS.items():
     _register_redirect(_old, _new)
+
+for _old, _new in REMOVED_PAGE_REDIRECTS.items():
+    _register_redirect(_old, _new, keep_query=False)

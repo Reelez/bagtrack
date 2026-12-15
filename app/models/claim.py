@@ -22,6 +22,7 @@ from app.models.enums import (
     ClaimType,
     sql_in_list,
 )
+from app.models.ticket import Ticket
 
 _OPEN_WHERE = f"status IN ({sql_in_list(OPEN_CLAIM_STATUSES)})"
 
@@ -37,7 +38,7 @@ class Claim(Base):
             "= (resolved_at IS NOT NULL)",
             name="resolved_at_matches_status",
         ),
-        Index("ix_claims_claimant_id", "claimant_id"),
+        Index("ix_claims_ticket_id", "ticket_id"),
         Index("ix_claims_status_type", "status", "type"),
         Index("ix_claims_status_created_at", "status", "created_at"),
         # BR-06: at most one open claim (abierto / en_revision) per bag.
@@ -52,8 +53,8 @@ class Claim(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     bag_id: Mapped[int] = mapped_column(ForeignKey("bags.id", ondelete="RESTRICT"))
-    claimant_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT")
+    ticket_id: Mapped[int] = mapped_column(
+        ForeignKey("tickets.id", ondelete="RESTRICT")
     )
     type: Mapped[str] = mapped_column(String(20))
     description: Mapped[str] = mapped_column(Text)
@@ -67,6 +68,20 @@ class Claim(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     bag: Mapped[Bag] = relationship(lazy="joined")
+    ticket: Mapped[Ticket] = relationship(lazy="joined")
+
+    @property
+    def ticket_code(self) -> str:
+        return self.ticket.ticket_code
+
+    @property
+    def passenger_name(self) -> str:
+        return self.ticket.passenger_name
+
+    @property
+    def passenger_document(self) -> str | None:
+        """Masked passport (last 4 characters) for staff; `None` until backfilled."""
+        return self.ticket.passport_masked
 
     @property
     def bag_tag_code(self) -> str:

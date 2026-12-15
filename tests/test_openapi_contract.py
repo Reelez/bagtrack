@@ -15,7 +15,9 @@ from fastapi.testclient import TestClient
 
 API_DOC = Path(__file__).resolve().parents[1] / "docs" / "specs" / "api.md"
 API_PREFIX = "/api/v1"
-ROLES = ("passenger", "agent", "supervisor")
+ROLES = ("agent", "supervisor")
+# Access value of the ticket token (typ = "ticket") in the endpoint table.
+TICKET_ACCESS = "ticket"
 # Auxiliary public endpoint documented in section 1, outside the prefix.
 EXTRA_PUBLIC_ROUTES = {("GET", "/health")}
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
@@ -53,6 +55,8 @@ def _parse_doc() -> dict:
         roles_cell = cells[1]  # cells: RF, roles, description
         if roles_cell == "público":
             roles = None
+        elif roles_cell == "ticket":
+            roles = {TICKET_ACCESS}
         elif roles_cell.startswith("todos"):
             roles = set(ROLES)
         else:
@@ -104,7 +108,7 @@ def _openapi_operations(client: TestClient) -> dict[tuple[str, str], dict]:
 
 def test_doc_table_is_parsed_and_complete() -> None:
     """Guard against a parser that silently reads nothing."""
-    assert len(DOC) == 13
+    assert len(DOC) == 20
     assert all(entry["codes"] for entry in DOC.values())
 
 
@@ -153,7 +157,12 @@ def _concrete(path: str) -> str:
 
 @pytest.mark.parametrize("endpoint", sorted(DOC), ids=lambda e: f"{e[0]} {e[1]}")
 def test_documented_roles_match_the_authorization_of_the_code(
-    client: TestClient, make_user, auth_headers, endpoint: tuple[str, str]
+    client: TestClient,
+    make_user,
+    make_ticket,
+    auth_headers,
+    ticket_headers,
+    endpoint: tuple[str, str],
 ) -> None:
     method, path = endpoint
     allowed = DOC[endpoint]["roles"]
@@ -168,9 +177,32 @@ def test_documented_roles_match_the_authorization_of_the_code(
         return
 
     assert call({}) == 401
+    if allowed == {TICKET_ACCESS}:
+        # Token isolation (ADR-0009): staff tokens never open ticket routes.
+        for role in ROLES:
+            assert call(auth_headers(make_user(role))) == 401, role
+        assert call(ticket_headers(make_ticket())) not in (401, 403)
+        return
     for role in ROLES:
         status_code = call(auth_headers(make_user(role)))
         if role in allowed:
             assert status_code not in (401, 403), f"{role} must be allowed"
         else:
             assert status_code == 403, f"{role} must be forbidden"
+
+
+@pytest.mark.parametrize("endpoint", sorted(DOC), ids=lambda e: f"{e[0]} {e[1]}")
+def test_ticket_token_is_rejected_on_every_non_public_endpoint(
+    client: TestClient, make_ticket, ticket_headers, endpoint: tuple[str, str]
+) -> None:
+    """Token isolation (ADR-0009): a `typ = ticket` token never opens staff routes."""
+    if DOC[endpoint]["roles"] in (None, {TICKET_ACCESS}):
+        return
+    method, path = endpoint
+    response = client.request(
+        method,
+        _concrete(path),
+        headers=ticket_headers(make_ticket()),
+        json={},
+    )
+    assert response.status_code == 401

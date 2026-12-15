@@ -18,22 +18,43 @@ def get_by_id(db: Session, claim_id: int) -> Claim | None:
 def list_claims(
     db: Session,
     *,
-    claimant_id: int | None = None,
+    ticket_id: int | None = None,
     status: str | None = None,
     claim_type: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Claim]:
-    """List claims newest first, optionally filtered by claimant, status and type."""
+    """List claims newest first, optionally filtered by ticket, status and type."""
     query = select(Claim)
-    if claimant_id is not None:
-        query = query.where(Claim.claimant_id == claimant_id)
+    if ticket_id is not None:
+        query = query.where(Claim.ticket_id == ticket_id)
     if status is not None:
         query = query.where(Claim.status == status)
     if claim_type is not None:
         query = query.where(Claim.type == claim_type)
     query = query.order_by(Claim.created_at.desc(), Claim.id.desc())
     return list(db.scalars(query.limit(limit).offset(offset)))
+
+
+def list_for_ticket(db: Session, ticket_id: int) -> list[Claim]:
+    """Return every claim of a ticket, newest first."""
+    query = (
+        select(Claim)
+        .where(Claim.ticket_id == ticket_id)
+        .order_by(Claim.created_at.desc(), Claim.id.desc())
+    )
+    return list(db.scalars(query))
+
+
+def open_claim_ids_for_bags(db: Session, bag_ids: list[int]) -> dict[int, int]:
+    """Map bag id to the id of its open claim (`abierto` or `en_revision`)."""
+    if not bag_ids:
+        return {}
+    open_values = [status.value for status in OPEN_CLAIM_STATUSES]
+    query = select(Claim.bag_id, Claim.id).where(
+        Claim.bag_id.in_(bag_ids), Claim.status.in_(open_values)
+    )
+    return {bag_id: claim_id for bag_id, claim_id in db.execute(query)}
 
 
 def get_for_update(db: Session, claim_id: int) -> Claim | None:

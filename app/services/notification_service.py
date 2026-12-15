@@ -10,19 +10,19 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from app.core.labels import bag_status_label, claim_status_label, claim_type_label
-from app.models import Bag, BagEvent, Claim, Notification, User
-from app.repositories import notification_repository, user_repository
+from app.models import Bag, BagEvent, Claim, Notification
+from app.repositories import notification_repository, ticket_repository
 from app.services import mailer
 
 logger = logging.getLogger(__name__)
 
 
 def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notification:
-    """Create exactly one notification for the bag owner about a status change."""
+    """Create exactly one notification for the bag ticket about a status change."""
     return notification_repository.add(
         db,
         Notification(
-            user_id=bag.owner_id,
+            ticket_id=bag.ticket_id,
             subject=f"Actualización de tu maleta {bag.tag_code}",
             body=(
                 f"El estado de tu maleta {bag.tag_code} cambió a "
@@ -34,13 +34,13 @@ def notify_bag_status_changed(db: Session, bag: Bag, event: BagEvent) -> Notific
 
 
 def notify_claim_created(db: Session, claim: Claim, bag: Bag) -> Notification:
-    """Create exactly one notification for the claimant about a new claim."""
+    """Create exactly one notification for the ticket of the claim about a new claim."""
     claim_type = claim_type_label(claim.type).lower()
     claim_status = claim_status_label(claim.status)
     return notification_repository.add(
         db,
         Notification(
-            user_id=claim.claimant_id,
+            ticket_id=claim.ticket_id,
             subject=f"Reclamo registrado para la maleta {bag.tag_code}",
             body=(
                 f"Tu reclamo #{claim.id} ({claim_type}) sobre la maleta "
@@ -53,7 +53,7 @@ def notify_claim_created(db: Session, claim: Claim, bag: Bag) -> Notification:
 
 
 def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notification:
-    """Create exactly one notification for the claimant about a claim status change."""
+    """Create exactly one notification for the claim ticket about a status change."""
     body = (
         f"El estado de tu reclamo #{claim.id} sobre la maleta {bag.tag_code} "
         f"cambió a '{claim_status_label(claim.status)}'."
@@ -63,7 +63,7 @@ def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notifica
     return notification_repository.add(
         db,
         Notification(
-            user_id=claim.claimant_id,
+            ticket_id=claim.ticket_id,
             subject=f"Actualización de tu reclamo #{claim.id}",
             body=body,
             related_bag_id=bag.id,
@@ -72,29 +72,39 @@ def notify_claim_status_changed(db: Session, claim: Claim, bag: Bag) -> Notifica
     )
 
 
-def list_for_user(
-    db: Session, user: User, *, limit: int = 50, offset: int = 0
+def list_notifications(
+    db: Session, *, ticket_code: str | None = None, limit: int = 50, offset: int = 0
 ) -> list[Notification]:
-    """Return only the notifications of `user`, newest first."""
-    return notification_repository.list_for_user(
-        db, user.id, limit=limit, offset=offset
+    """Return the notification outbox (staff view), newest first."""
+    return notification_repository.list_notifications(
+        db, ticket_code=ticket_code, limit=limit, offset=offset
     )
 
 
 def deliver(db: Session, notification: Notification) -> bool:
     """Send an already committed notification by SMTP and stamp `sent_at`.
 
-    Must be called after the business transaction has been committed. A delivery
-    failure never propagates: it is logged and `sent_at` stays NULL so the status
-    change is not rolled back (ADR-0004). Returns True when the message was sent.
+    Must be called after the business transaction has been committed. A ticket
+    without an email is not an error: the row stays stored with `sent_at` NULL
+    (ADR-0009). A delivery failure never propagates: it is logged and `sent_at`
+    stays NULL so the status change is not rolled back (ADR-0004). Returns True
+    when the message was sent.
     """
     try:
-        recipient = user_repository.get_by_id(db, notification.user_id)
-        if recipient is None:
-            raise LookupError(f"recipient {notification.user_id} not found")
-        mailer.send_email(recipient.email, notification.subject, notification.body)
-    except Exception:  # SMTP, DNS, encoding or lookup errors must not reach the client
-        logger.exception("Failed to send notification %s by SMTP", notification.id)
+        ticket = ticket_repository.get_by_id(db, notification.ticket_id)
+        if ticket is None:
+            raise LookupError(f"ticket {notification.ticket_id} not found")
+        if not ticket.email:
+            return False
+        mailer.send_email(ticket.email, notification.subject, notification.body)
+    except Exception as exc:  # SMTP, DNS, encoding or lookup errors stay server side
+        # Only the exception type: smtplib messages and tracebacks carry the recipient
+        # address, which must not reach the logs.
+        logger.error(
+            "Failed to send notification %s by SMTP (%s)",
+            notification.id,
+            type(exc).__name__,
+        )
         return False
     try:
         notification.sent_at = datetime.now(UTC)

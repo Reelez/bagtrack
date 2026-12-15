@@ -37,3 +37,5 @@ Thumbs.db
 .agents/
 .claude/skills/interface-design/
 skills-lock.json
+# Archify working folders (candidates and receipts)
+.archify/

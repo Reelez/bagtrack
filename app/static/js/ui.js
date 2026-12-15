@@ -88,7 +88,8 @@ export function errorText(err) {
 
 /**
  * Builds one container per state inside `root` and returns a controller.
- * Options: emptyMessage, emptyImage ("bags", "claims" or "notifications"), backHref, backLabel.
+ * Options: emptyMessage, emptyImage ("bags", "claims" or "notifications"), notFoundMessage,
+ * backHref, backLabel.
  */
 export function createStates(root, options = {}) {
   const sections = {};
@@ -159,7 +160,7 @@ export function createStates(root, options = {}) {
     h(
       "div",
       { class: "state-box" },
-      h("p", { role: "alert", text: "No se encontró el recurso." }),
+      h("p", { role: "alert", text: options.notFoundMessage || "No se encontró el recurso." }),
       options.backHref
         ? h("a", { href: options.backHref, text: options.backLabel || "Volver" })
         : null,
@@ -249,10 +250,10 @@ export function applyServerErrors(form, err) {
 }
 
 /** Disables the button while a request is in flight (avoids duplicate submits). */
-export function setSubmitting(button, busy) {
+export function setSubmitting(button, busy, busyLabel = "Enviando...") {
   if (busy) {
     button.dataset.label = button.textContent;
-    button.textContent = "Enviando...";
+    button.textContent = busyLabel;
     button.disabled = true;
   } else {
     button.textContent = button.dataset.label || button.textContent;

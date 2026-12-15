@@ -1,6 +1,6 @@
 # ADR-0008: Portal público y portal de administración dentro de la misma aplicación
 
-- Estado: Aceptada
+- Estado: Aceptada. Reemplazada en parte por ADR-0009 (2026-12-06): el portal público deja de tener inicio de sesión y registro; la consulta es por código de compra y cédula.
 - Fecha: 2026-12-06
 - Referencias: issue #70, ADR-0002, ADR-0005, PRD sección 5
 

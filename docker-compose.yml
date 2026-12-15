@@ -35,7 +35,15 @@ services:
       # The database host is the compose service name, not localhost.
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bagtrack}:${POSTGRES_PASSWORD:-bagtrack}@db:5432/${POSTGRES_DB:-bagtrack}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}  # at least 32 characters
+      ID_HASH_KEY: ${ID_HASH_KEY:?set ID_HASH_KEY in .env (min 32 chars, different from JWT_SECRET)}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      # Public ticket lookup (ADR-0009, BR-12). Optional; the defaults match app/core/config.py.
+      TICKET_TOKEN_EXPIRE_MINUTES: ${TICKET_TOKEN_EXPIRE_MINUTES:-30}
+      LOOKUP_MAX_FAILURES_PER_IP: ${LOOKUP_MAX_FAILURES_PER_IP:-10}
+      LOOKUP_MAX_FAILURES_PER_TICKET: ${LOOKUP_MAX_FAILURES_PER_TICKET:-5}
+      LOOKUP_MAX_FAILURES_PER_FLIGHT: ${LOOKUP_MAX_FAILURES_PER_FLIGHT:-5}
+      LOOKUP_WINDOW_SECONDS: ${LOOKUP_WINDOW_SECONDS:-900}
+      LOOKUP_LOCKOUT_SECONDS: ${LOOKUP_LOCKOUT_SECONDS:-900}
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"
       SMTP_FROM: ${SMTP_FROM:-no-reply@bagtrack.local}
@@ -47,7 +55,7 @@ services:
     ports:
       # Published on every interface so the deployed server is reachable.
       # Restrict with a firewall or a reverse proxy; see README.
-      - "0.0.0.0:8000:8000"
+      - "0.0.0.0:8001:8000"
     restart: unless-stopped
 
 volumes:

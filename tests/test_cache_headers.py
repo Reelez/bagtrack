@@ -30,7 +30,7 @@ def test_portal_entry_points_are_not_cacheable(client: TestClient, route: str) -
 def test_api_success_is_not_cacheable(
     client: TestClient, make_user, auth_headers
 ) -> None:
-    user = make_user("passenger")
+    user = make_user("agent")
     response = client.get("/api/v1/notifications", headers=auth_headers(user))
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"

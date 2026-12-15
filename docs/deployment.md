@@ -26,9 +26,10 @@ Prerrequisitos: Docker Engine con el plugin Compose v2, Git y Python 3 (solo par
 git clone -b develop https://github.com/Reelez/bagtrack.git ~/bagtrack
 cd ~/bagtrack
 
-# 2. Crear .env (no se versiona) con un secreto JWT generado en el momento
+# 2. Crear .env (no se versiona) con secretos distintos generados en el momento
 cat > .env <<EOF
 JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
+ID_HASH_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
 POSTGRES_USER=bagtrack
 POSTGRES_PASSWORD=bagtrack
 POSTGRES_DB=bagtrack
@@ -54,11 +55,18 @@ No se registran valores secretos. Los valores de PostgreSQL mostrados son los pr
 | Variable | Obligatoria | Uso |
 |---|---|---|
 | `JWT_SECRET` | Sí | Firma de tokens; al menos 32 caracteres, generado con `secrets.token_urlsafe(48)` |
+| `ID_HASH_KEY` | Sí (desde la versión 2.0.0) | Clave del HMAC-SHA256 de la cédula de los tickets; al menos 32 caracteres, distinta de `JWT_SECRET`, generada con `secrets.token_urlsafe(48)`. Compose se detiene si falta |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | No | Credenciales y nombre de la base (por defecto `bagtrack`) |
-| `JWT_EXPIRE_MINUTES` | No | Vigencia del token en minutos (por defecto 60) |
+| `JWT_EXPIRE_MINUTES` | No | Vigencia del token del personal en minutos (por defecto 60) |
+| `TICKET_TOKEN_EXPIRE_MINUTES` | No | Vigencia del token de consulta del pasajero (por defecto 30) |
+| `LOOKUP_MAX_FAILURES_PER_IP`, `LOOKUP_MAX_FAILURES_PER_TICKET` | No | Fallos de consulta que bloquean una IP o un código de compra (por defecto 10 y 5; BR-12) |
+| `LOOKUP_MAX_FAILURES_PER_FLIGHT` | No | Fallos de la consulta por vuelo, pasaporte y fecha que bloquean un vuelo y fecha (por defecto 5; BR-12, ADR-0010) |
+| `LOOKUP_WINDOW_SECONDS`, `LOOKUP_LOCKOUT_SECONDS` | No | Ventana de conteo y duración del bloqueo (por defecto 900 y 900) |
 | `SMTP_FROM` | No | Remitente de las notificaciones |
 
 `DATABASE_URL` y `SMTP_HOST` los construye `docker-compose.yml` para el servicio `app` (hosts `db` y `mailhog`).
+
+Actualización a la versión 2.0.0 (ADR-0009, issue #82): antes de reconstruir la imagen, respalda la base con `docker compose exec db pg_dump -U bagtrack bagtrack > respaldo.sql` y agrega `ID_HASH_KEY` al `.env`. El arranque del contenedor aplica la migración `0002`, que **vacía** `notifications`, `claims`, `bag_events` y `bags`, elimina los usuarios `passenger` y conserva vuelos y personal; después hay que volver a cargar los datos con `docker compose exec app python -m app.seed`. Los tokens del personal emitidos antes de la actualización dejan de ser válidos (falta `typ`) y el personal debe iniciar sesión de nuevo. Si `docker compose` responde `set ID_HASH_KEY in .env`, falta la variable: genérala con `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` (distinta de `JWT_SECRET`). Cambiar `ID_HASH_KEY` después invalida los hashes de cédula guardados; `python -m app.seed` recalcula los de los tickets de demostración.
 
 ### Healthchecks
 
@@ -72,46 +80,52 @@ No se registran valores secretos. Los valores de PostgreSQL mostrados son los pr
 
 ### URLs
 
-- Aplicación y API: `http://localhost:8000` (`/health`, `/docs`, API en `/api/v1`).
-- Portal público: `http://localhost:8000/` (presentación), `/login` y `/register`. Portal de administración: `http://localhost:8000/admin` y `/admin/login` (ADR-0008). Las URLs anteriores `/staff/*` y `/supervisor/dashboard` redirigen con 308 a `/admin/*`. La prueba de humo usa solo la API y `/health`, de modo que no depende de estas rutas.
+- Aplicación y API: `http://localhost:8001` (`/health`, `/docs`, API en `/api/v1`).
+- Portal público: `http://localhost:8001/` (presentación), `/login` y `/register`. Portal de administración: `http://localhost:8001/admin` y `/admin/login` (ADR-0008). Las URLs anteriores `/staff/*` y `/supervisor/dashboard` redirigen con 308 a `/admin/*`. La prueba de humo usa solo la API y `/health`, de modo que no depende de estas rutas.
 - Correos simulados (MailHog): `http://localhost:8025` (API: `/api/v2/messages`).
 - PostgreSQL: `127.0.0.1:5432`, solo accesible desde el propio equipo.
 
 ## 3. Prueba de humo (`scripts/smoke_test.py`)
 
-Usa únicamente la biblioteca estándar de Python. Requiere el seed cargado y recibe `--base-url` (por defecto `http://localhost:8000`) y `--mailhog-url` (por defecto `http://localhost:8025`). En cada ejecución el agente registra una maleta nueva con un código aleatorio para `ana@example.com` y la lleva a `retrasado` (BR-03), de modo que el reclamo cumple BR-05 y BR-06 sin depender del estado previo y la prueba se puede repetir. Imprime `PASS` o `FAIL` por paso y termina con código distinto de cero si algún paso falla.
+Usa únicamente la biblioteca estándar de Python. Requiere el seed cargado y recibe `--base-url` (por defecto `http://localhost:8001`), `--mailhog-url` (por defecto `http://localhost:8025`), `--skip-mailhog` y `--check-throttling`. Imprime `PASS`, `FAIL` o `SKIP` por paso y termina con código distinto de cero si algún paso falla. No hay cuentas de pasajero (ADR-0009): el flujo del pasajero usa el ticket de demostración `Q4K7MZ` (número de pasaporte `PA1234567`, con correo), cuyos datos son públicos y ficticios.
 
-Pasos: salud; inicio de sesión de pasajero, agente y supervisor (usuarios del seed); el agente registra y retrasa una maleta; el pasajero lista y consulta la maleta; el pasajero crea un reclamo `retrasada`; el agente lo resuelve con comentario; el pasajero ve las dos notificaciones con `sent_at`; MailHog recibió los dos correos dirigidos a `ana@example.com`; el supervisor consulta el panel.
+Pasos: salud; inicio de sesión del agente y del supervisor; consulta con código de compra y documento de identidad (200); un documento incorrecto y un código inexistente devuelven el mismo 404; maletas del ticket y ruta de `BT-900002`; los tokens del personal y de consulta no son intercambiables (401); el agente registra una maleta nueva por `ticket_code` y la lleva a `retrasado` (BR-03); el pasajero la ve con su ruta, presenta un reclamo con el token de consulta, el agente intenta resolverlo sin comentario (422, BR-07) y luego con comentario; el pasajero ve el reclamo resuelto con el comentario; la bandeja del personal tiene las dos notificaciones con `sent_at`; MailHog recibió los dos correos dirigidos a `ana.perez@example.com`; el supervisor consulta el panel y un agente recibe 403. Con `--check-throttling` se agrega la comprobación del 429.
+
+Cada ejecución registra una maleta nueva con un código aleatorio, por lo que se puede repetir sin limpiar datos (BR-06 permite un reclamo abierto por maleta). Atención a BR-12: el paso del 404 uniforme provoca dos consultas fallidas desde la IP de quien ejecuta la prueba y el límite por defecto es 10 fallos por IP en 15 minutos. No la ejecutes más de cuatro veces en ese lapso: las siguientes recibirían 429 y fallarían con el mensaje `lookup locked` y el `Retry-After`; el bloqueo se levanta solo al terminar la ventana (o al reiniciar `app`, porque el contador vive en memoria). `--check-throttling` bloquea un código de compra aleatorio que no existe, nunca un ticket de demostración, pero suma cinco fallos más a la IP, por lo que debe ejecutarse solo y una vez.
 
 ### Salida real
 
-Ejecución en Ubuntu (WSL) contra la pila desplegada, tras `docker compose exec app python -m app.seed`:
+Estado de la verificación: la salida siguiente es de una ejecución local en Windows (uvicorn en el puerto 8002, base SQLite temporal, un receptor SMTP mínimo en lugar de MailHog y `--skip-mailhog`). La ejecución contra la pila de Docker Compose con PostgreSQL y MailHog está pendiente y debe registrarse aquí cuando se despliegue la versión 2.0.0.
 
 ```text
 PASS  GET /health (status ok)
-PASS  login passenger (ana@example.com as passenger)
 PASS  login agent (agent1@example.com as agent)
 PASS  login supervisor (supervisor@example.com as supervisor)
-PASS  agent registers a bag and delays it (BT-597796 -> retrasado)
-PASS  passenger lists bags (7 bags)
-PASS  passenger views the bag (BT-597796 is retrasado)
-PASS  passenger creates a claim (claim #16 abierto)
-PASS  agent resolves the claim with a comment (claim #16 resuelto)
-PASS  passenger sees claim notifications (2 notifications, both with sent_at)
-PASS  MailHog received the emails (2 messages to ana@example.com)
-PASS  supervisor reads the dashboard (17 bags, 4 open claims, 2 overdue)
+PASS  lookup with ticket code and ID document (Ana Pérez, 2 bags)
+PASS  wrong ID document looks like an unknown ticket (wrong ID document and unknown ticket return the same 404 body)
+PASS  tracking: bags and route of a bag (2 bags; BT-900002: PTY - Mostrador de registro > PTY - Carga en aeronave CM101)
+PASS  token types are not interchangeable (401 in both directions)
+PASS  agent registers a bag by ticket code and delays it (BT-336123 -> retrasado)
+PASS  passenger sees the new bag and its route (BT-336123 is retrasado at MIA - Sala de llegadas)
+PASS  passenger files a claim with the ticket token (claim #7 abierto)
+PASS  agent resolves the claim with a comment (claim #7 resuelto (422 without a comment first))
+PASS  passenger sees the claim status through tracking (claim #7 resuelto with the staff comment)
+PASS  staff outbox has the claim notifications (2 claim notifications, both with sent_at)
+SKIP  MailHog received the emails: --skip-mailhog
+PASS  supervisor reads the dashboard (12 bags, 3 open claims, 2 overdue; agent gets 403)
+SKIP  lookup throttling on a throwaway ticket (optional): use --check-throttling (adds 5 failures to this IP)
 
-12/12 steps passed.
+14/16 steps passed, 2 skipped, 0 failed.
 ```
 
-Seed sobre PostgreSQL (primera ejecución real, y repetición):
+Seed (SQLite, primera ejecución y repetición):
 
 ```text
-Seed complete: 7 users, 6 flights, 14 bags, 39 events, 7 claims, 37 notifications created (0 bags already present, 0 removed by --reset).
-Seed complete: 0 users, 0 flights, 0 bags, 0 events, 0 claims, 0 notifications created (14 bags already present, 0 removed by --reset).
+Seed complete: 3 users, 6 flights, 10 tickets, 11 bags, 32 events, 6 claims, 32 notifications created (0 bags already present, 0 removed by --reset, 0 tickets re-hashed).
+Seed complete: 0 users, 0 flights, 0 tickets, 0 bags, 0 events, 0 claims, 0 notifications created (11 bags already present, 0 removed by --reset, 0 tickets re-hashed).
 ```
 
-El seed es idempotente en PostgreSQL. `--reset` también funcionó (14 maletas eliminadas y recargadas). El registro de `app` no contiene errores ni trazas tras las ejecuciones.
+El seed es idempotente. La ejecución en PostgreSQL de la versión 1.1.0 (14 maletas, `--reset` incluido) se registró en su momento; el seed de la versión 2.0.0 no se ha ejecutado aún sobre PostgreSQL.
 
 ## 4. Hallazgo específico de PostgreSQL y corrección
 
@@ -131,6 +145,6 @@ Para un reinicio completo: `docker compose down -v && docker compose up -d`, esp
 
 ## 6. Limitaciones y pendientes
 
-- No se probó en un servidor remoto: faltan cortafuegos (`ufw`), TLS y proxy inverso; el puerto 8000 está publicado en todas las interfaces (ver README).
+- No se probó en un servidor remoto: faltan cortafuegos (`ufw`), TLS y proxy inverso; el puerto 8001 está publicado en todas las interfaces (ver README).
 - Fuera del alcance de este issue: limitación de intentos de inicio de sesión (issue #59).
 - Sin pruebas de carga ni de reinicio del anfitrión (`restart: unless-stopped` no se ejercitó con un reinicio real).

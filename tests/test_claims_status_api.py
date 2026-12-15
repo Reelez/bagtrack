@@ -12,11 +12,11 @@ def _url(claim_id: int) -> str:
 
 
 @pytest.fixture
-def setup(make_user, make_claim):
-    passenger = make_user("passenger")
+def setup(make_user, make_ticket, make_claim):
+    ticket = make_ticket()
     agent = make_user("agent")
-    claim = make_claim(passenger)
-    return passenger, agent, claim
+    claim = make_claim(ticket)
+    return ticket, agent, claim
 
 
 def test_agent_moves_claim_to_review_without_comment(
@@ -158,10 +158,10 @@ def test_cannot_return_to_open_or_repeat_state_409(
     assert repeat.status_code == 409
 
 
-def test_ca07_exactly_one_notification_per_change_for_the_claimant(
+def test_ca07_exactly_one_notification_per_change_for_the_ticket(
     client: TestClient, db: Session, setup, auth_headers
 ) -> None:
-    passenger, agent, claim = setup
+    ticket, agent, claim = setup
     headers = auth_headers(agent)
     client.patch(_url(claim.id), json={"status": "en_revision"}, headers=headers)
     assert db.query(Notification).count() == 1
@@ -170,7 +170,7 @@ def test_ca07_exactly_one_notification_per_change_for_the_claimant(
     )
     notifications = db.query(Notification).order_by(Notification.id).all()
     assert len(notifications) == 2
-    assert {n.user_id for n in notifications} == {passenger.id}
+    assert {n.ticket_id for n in notifications} == {ticket.id}
     assert all(n.related_claim_id == claim.id for n in notifications)
     assert all(n.related_bag_id == claim.bag_id for n in notifications)
     assert "Resuelto" in notifications[1].body
@@ -203,32 +203,31 @@ def test_claim_change_does_not_touch_the_bag_or_its_history(
 
 
 def test_closed_claim_frees_the_bag_for_a_new_claim(
-    client: TestClient, setup, auth_headers
+    client: TestClient, db: Session, setup, auth_headers
 ) -> None:
-    passenger, agent, claim = setup
+    from app.schemas.claim import ClaimCreate
+    from app.services import claim_service
+
+    ticket, agent, claim = setup
     client.patch(
         _url(claim.id),
         json={"status": "rechazado", "comment": "Not applicable."},
         headers=auth_headers(agent),
     )
-    response = client.post(
-        "/api/v1/claims",
-        json={"bag_id": claim.bag_id, "type": "retrasada", "description": "Again"},
-        headers=auth_headers(passenger),
-    )
-    assert response.status_code == 201
+    data = ClaimCreate(bag_id=claim.bag_id, type="retrasada", description="Again")
+    assert claim_service.create_claim(db, ticket, data).status == "abierto"
 
 
-def test_ca08_passenger_cannot_change_claim_status(
-    client: TestClient, db: Session, setup, auth_headers
+def test_ca08_ticket_token_cannot_change_claim_status(
+    client: TestClient, db: Session, setup, ticket_headers
 ) -> None:
-    passenger, _, claim = setup
+    ticket, _, claim = setup
     response = client.patch(
         _url(claim.id),
         json={"status": "resuelto", "comment": "I fixed it myself."},
-        headers=auth_headers(passenger),
+        headers=ticket_headers(ticket),
     )
-    assert response.status_code == 403
+    assert response.status_code == 401
     db.refresh(claim)
     assert claim.status == "abierto"
 
