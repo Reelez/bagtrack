@@ -57,6 +57,11 @@ class Bag(Base):
         return self.ticket.passenger_name
 
     @property
+    def passenger_document(self) -> str | None:
+        """Masked passport (last 4 characters) for staff; `None` until backfilled."""
+        return self.ticket.passport_masked
+
+    @property
     def flight(self) -> Flight:
         """The flight of a bag is the flight of its ticket (ADR-0009)."""
         return self.ticket.flight

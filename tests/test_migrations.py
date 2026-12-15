@@ -142,6 +142,7 @@ def test_0002_upgrade_replaces_columns_indexes_and_constraints(tmp_path: Path) -
         "ticket_code",
         "passenger_name",
         "cedula_hash",
+        "passport_masked",
         "email",
         "flight_id",
         "created_at",
@@ -216,6 +217,27 @@ def test_0002_downgrade_restores_the_0001_schema_and_can_upgrade_again(
     engine = create_engine(url)
     assert "tickets" in inspect(engine).get_table_names()
     assert _count(engine, "users") == 0
+    engine.dispose()
+
+
+def test_0003_adds_a_nullable_passport_masked_and_can_downgrade(
+    tmp_path: Path,
+) -> None:
+    url = f"sqlite:///{(tmp_path / 'masked.db').as_posix()}"
+    config = _config(url)
+    command.upgrade(config, "head")
+    engine = create_engine(url)
+    column = next(
+        c
+        for c in inspect(engine).get_columns("tickets")
+        if c["name"] == "passport_masked"
+    )
+    assert column["nullable"] is True
+    engine.dispose()
+
+    command.downgrade(config, "0002")
+    engine = create_engine(url)
+    assert "passport_masked" not in _columns(engine, "tickets")
     engine.dispose()
 
 

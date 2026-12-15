@@ -25,6 +25,7 @@ class ClaimOut(BaseModel):
     bag_tag_code: str
     ticket_code: str
     passenger_name: str
+    passenger_document: str | None
     type: str
     description: str
     status: str

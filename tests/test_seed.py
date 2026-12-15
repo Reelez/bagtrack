@@ -4,11 +4,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app import seed
-from app.core.tickets import hash_cedula, normalize_cedula, normalize_ticket_code
+from app.core.tickets import (
+    hash_cedula,
+    mask_cedula,
+    normalize_cedula,
+    normalize_ticket_code,
+)
 from app.models import Bag, BagEvent, Claim, Flight, Notification, Ticket, User
 from app.models.enums import BagStatus, ClaimStatus, UserRole
 from app.services import bag_state, claim_state, dashboard_service
@@ -244,6 +249,29 @@ def test_seed_rehashes_a_ticket_when_the_key_changed(db: Session, seeded) -> Non
     db.refresh(ticket)
     assert ticket.cedula_hash == hash_cedula("PA1234567")
     assert seed.run(db, now=NOW).rehashed == 0
+
+
+def test_seeded_tickets_store_the_masked_passport(db: Session, seeded) -> None:
+    for spec in seed.TICKETS:
+        ticket = db.scalar(select(Ticket).where(Ticket.ticket_code == spec.code))
+        assert ticket is not None
+        assert ticket.passport_masked == mask_cedula(normalize_cedula(spec.cedula))
+        assert ticket.passport_masked.endswith(normalize_cedula(spec.cedula)[-4:])
+        assert normalize_cedula(spec.cedula) != ticket.passport_masked
+
+
+def test_seed_backfills_the_masked_passport_idempotently(db: Session, seeded) -> None:
+    db.execute(update(Ticket).values(passport_masked=None))
+    db.commit()
+
+    report = seed.run(db, now=NOW)
+
+    assert report.masked == len(seed.TICKETS)
+    assert report.tickets == 0
+    ticket = db.scalar(select(Ticket).where(Ticket.ticket_code == "MAL3TA"))
+    db.refresh(ticket)
+    assert ticket.passport_masked == "*****0003"
+    assert seed.run(db, now=NOW).masked == 0
 
 
 @pytest.mark.parametrize("spec", seed.TICKETS, ids=lambda spec: spec.code)

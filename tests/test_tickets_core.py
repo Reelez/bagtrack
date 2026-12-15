@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.core.tickets import (
     TICKET_CODE_ALPHABET,
     hash_cedula,
+    mask_cedula,
     normalize_cedula,
     normalize_ticket_code,
 )
@@ -105,3 +106,23 @@ def test_hash_matches_a_reference_hmac() -> None:
     key = get_settings().id_hash_key.encode()
     expected = hmac.new(key, b"PA1234567", hashlib.sha256).hexdigest()
     assert hash_cedula("PA1234567") == expected
+
+
+@pytest.mark.parametrize(
+    ("normalized", "expected"),
+    [
+        ("PM3000003", "*****0003"),
+        ("PA1234567", "*****4567"),
+        ("12345", "*2345"),
+        ("1234", "****"),
+        ("AB", "****"),
+    ],
+)
+def test_mask_cedula_keeps_only_the_last_four_characters(
+    normalized: str, expected: str
+) -> None:
+    assert mask_cedula(normalized) == expected
+
+
+def test_mask_cedula_never_reveals_a_short_value() -> None:
+    assert "1234" not in mask_cedula("1234")

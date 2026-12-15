@@ -49,6 +49,7 @@ def test_response_includes_status_type_description_ticket_and_resolution_note(
         "bag_tag_code",
         "ticket_code",
         "passenger_name",
+        "passenger_document",
         "type",
         "description",
         "status",

@@ -79,6 +79,11 @@ class Claim(Base):
         return self.ticket.passenger_name
 
     @property
+    def passenger_document(self) -> str | None:
+        """Masked passport (last 4 characters) for staff; `None` until backfilled."""
+        return self.ticket.passport_masked
+
+    @property
     def bag_tag_code(self) -> str:
         return self.bag.tag_code
 
