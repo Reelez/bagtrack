@@ -641,7 +641,8 @@ def test_cache_headers_split_private_pages_static_assets_and_missing_files(
 ) -> None:
     assert client.get("/admin/login").headers["cache-control"] == "no-store"
     assert client.get("/api/v1/auth/me").headers["cache-control"] == "no-store"
-    assert client.get("/static/diagrams/architecture.html").headers["cache-control"] == "no-cache"
+    diagram = client.get("/static/diagrams/architecture.html")
+    assert diagram.headers["cache-control"] == "no-cache"
     missing = client.get("/static/does-not-exist.js")
     assert missing.status_code == 404
     assert "no-store" not in missing.headers.get("cache-control", "")
