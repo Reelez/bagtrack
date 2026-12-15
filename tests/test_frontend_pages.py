@@ -155,6 +155,80 @@ def test_lookup_form_uses_the_purchase_id_and_passport_copy(client: TestClient) 
     assert html.index('class="form-actions"') < html.index('id="lookup-submit"')
 
 
+def test_static_assets_are_revalidated_on_every_load(client: TestClient) -> None:
+    for path in ("/static/css/styles.css", "/static/js/home.js"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"
+        assert response.headers.get("etag")
+
+
+def test_landing_hero_is_a_wordmark_with_the_form_beside_it(client: TestClient) -> None:
+    html = client.get("/").text
+    assert 'class="landing"' in html and 'class="landing-hero"' in html
+    h1 = '<h1 id="page-title" class="wordmark">'
+    assert h1 + 'BAG<span class="wordmark-accent">TRACK</span></h1>' in html
+    assert html.count("<h1") == 1
+    assert "¿Dónde está mi" not in html and "maleta</span>" not in html
+    # Wordmark column first, then the lookup card, both inside the hero.
+    hero = html.index('class="landing-hero"')
+    assert hero < html.index('class="hero-body"') < html.index('class="mini-form"')
+    assert html.index('class="mini-form"') < html.index('class="landing-body"')
+    # Animated scene reused as a background; no other luggage image above the fold.
+    assert "/static/img/hero-scene.svg" in html and "/static/img/hero-plane.svg" in html
+    assert html.index("/static/img/icon-bag.svg") > html.index('class="landing-body"')
+    assert 'class="label-hint"' in html and "6 caracteres" in html
+    assert "http://" not in html and "https://" not in html
+    assert 'class="hero-tag"' in html and "BT-123456" in html
+    assert "Equipaje</span>" in html and "Sin cuenta ni contraseña" not in html
+    assert "Consulta el estado y la ruta" in html
+    assert "/admin" not in html
+
+
+def test_landing_css_has_no_external_requests_and_honors_reduced_motion(
+    client: TestClient,
+) -> None:
+    css = client.get("/static/css/styles.css").text
+    assert ".landing-hero {" in css and ".wordmark {" in css
+    assert "http" not in css
+    assert "https://" not in css and "@import" not in css
+    assert "prefers-reduced-motion: reduce" in css
+    # Cream luggage tag restyled (hidden under lg) and flat 10px inputs on the card.
+    assert "#fbf6e6" in css and "#1e293b" in css and "min-width: 64rem" in css
+    assert "#f8fafc" in css and "#cbd5e1" in css and "border-radius: 10px" in css
+    assert "linear-gradient(90deg, rgba(11, 19, 43" in css
+
+
+def test_landing_neumorphism_is_scoped_to_the_landing_and_accessible(
+    client: TestClient,
+) -> None:
+    css = client.get("/static/css/styles.css").text
+    start = css.index("Landing: neumorphism trial")
+    nm = css[start:]
+    # Tokens live on body.landing and every rule of the trial is landing-scoped.
+    assert "body.landing {" in nm and "--nm-base: #e6ebf2" in nm
+    assert "--nm-light: #ffffff" in nm and "--nm-dark: #b8c2d3" in nm
+    rules = re.findall(r"^([^\s@/}][^{]*)\{", nm, flags=re.MULTILINE)
+    assert rules and all(sel.strip().startswith("body.landing") for sel in rules[1:]), [
+        s for s in rules if not s.strip().startswith("body.landing")
+    ]
+    # Raised and inset shadows.
+    assert "--nm-raised:" in nm and "--nm-inset:" in nm and "inset 5px 5px 10px" in nm
+    # Dark ink, visible input edge, strong blue focus ring, solid accent button.
+    assert "--nm-ink: #1e293b" in nm and "--nm-ink-help: #475569" in nm
+    assert "border: 1.5px solid var(--nm-edge)" in nm
+    assert "outline: 3px solid var(--nm-accent)" in nm
+    assert "--nm-accent: #1d4ed8" in nm and "background: var(--nm-accent);" in nm
+    assert "body.landing .button:focus-visible" in nm
+    # Reduced motion honoured inside the trial; no external requests.
+    assert "prefers-reduced-motion: reduce" in nm
+    assert "http" not in nm and "@import" not in nm and "url(" not in nm
+    # Full-screen, responsive hero: fills the viewport edge to edge, no sideways scroll.
+    assert "min-height: calc(100svh - var(--nm-header-h))" in nm
+    assert "overflow-x: clip" in nm and "border-radius: 0;" in nm
+    assert "min-width: 62rem" in nm and "max-width: 40rem" in nm and "cqw" in nm
+
+
 def test_lookup_form_text_is_large_and_framed(client: TestClient) -> None:
     css = client.get("/static/css/styles.css").text
     assert ".form-panel {" in css and ".form-actions {" in css
@@ -262,7 +336,7 @@ def test_page_references_existing_assets(client: TestClient, route: str) -> None
 def test_page_declares_its_portal(client: TestClient, route: str) -> None:
     html = client.get(route).text
     portal = "admin" if route in ADMIN_PAGES else "public"
-    assert f'<body data-portal="{portal}">' in html
+    assert f'<body data-portal="{portal}"' in html
 
 
 def test_pages_do_not_link_to_legacy_urls() -> None:
@@ -536,3 +610,17 @@ def test_dashboard_script_reads_keys_the_api_returns(
         assert key in body["overdue_claims"] and key in source
     for key in ("hours_open", "bag_tag_code", "generated_at"):
         assert key in source
+
+
+def test_claim_flow_exposes_a_per_bag_action_and_a_confirmation_screen() -> None:
+    track = JS_DIR / "track"
+    action = (track / "claim-action.js").read_text(encoding="utf-8")
+    assert "aria-disabled" in action and "aria-describedby" in action
+    for module in ("summary.js", "bag.js"):
+        source = (track / module).read_text(encoding="utf-8")
+        assert "renderClaimAction" in source, module
+    form = (track / "claim-new.js").read_text(encoding="utf-8")
+    assert "showConfirmation" in form and "Número de reclamo" in form
+    assert "Enviando reclamo..." in form
+    summary = (track / "summary.js").read_text(encoding="utf-8")
+    assert "/tracking/claims" in summary

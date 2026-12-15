@@ -1,7 +1,8 @@
 // /track: purchase summary with flight and bags (ux-flows 5.2).
 import { apiGet } from "../api.js";
-import { BAG_STATUS, BAG_STATUS_HELP, badge, formatDateTime, routeText, tagCode } from "../labels.js";
-import { createStates, h } from "../ui.js";
+import { BAG_STATUS, BAG_STATUS_HELP, CLAIM_STATUS, CLAIM_TYPE, badge, formatDateTime, labelOf, routeText, tagCode } from "../labels.js";
+import { createStates, h, link } from "../ui.js";
+import { renderClaimAction } from "./claim-action.js";
 import { startTrackPage } from "./page.js";
 
 const EMPTY_TEXT =
@@ -51,25 +52,47 @@ if (startTrackPage()) {
         bag.last_update_at ? h("span", { class: "muted", text: `Actualizado: ${formatDateTime(bag.last_update_at)}` }) : null,
       ),
       h(
-        "p",
-        { class: "actions" },
-        h("a", { class: "button", href: `/track/bag?id=${encodeURIComponent(bag.id)}`, text: "Ver ruta" }),
-        bag.open_claim_id !== null && bag.open_claim_id !== undefined
-          ? h("a", {
-              href: `/track/claims/view?id=${encodeURIComponent(bag.open_claim_id)}`,
-              text: `Reclamo abierto N° ${bag.open_claim_id}`,
-            })
-          : null,
+        "div",
+        { class: "bag-card-actions" },
+        h("a", { class: "button button-secondary", href: `/track/bag?id=${encodeURIComponent(bag.id)}`, text: "Ver ruta" }),
+        renderClaimAction(bag),
       ),
+    );
+  }
+
+  function renderClaims(claims) {
+    const items = claims.map((claim) =>
+      h(
+        "li",
+        { class: "claim-item" },
+        h(
+          "div",
+          { class: "claim-item-head" },
+          link(`/track/claims/view?id=${encodeURIComponent(claim.id)}`, `Reclamo N° ${claim.id}`),
+          badge(CLAIM_STATUS, claim.status),
+        ),
+        h("p", { class: "muted", text: `Maleta ${claim.bag_tag_code} \u00b7 ${labelOf(CLAIM_TYPE, claim.type)}` }),
+      ),
+    );
+    return h(
+      "section",
+      { "aria-labelledby": "claims-heading" },
+      h("h2", { id: "claims-heading", text: "Tus reclamos" }),
+      claims.length
+        ? h("ul", { class: "claim-list" }, items)
+        : h("p", { class: "muted", text: "Aún no has presentado reclamos para esta compra." }),
+      h("p", {}, link("/track/claims", "Ver todos mis reclamos")),
     );
   }
 
   async function load() {
     states.show("loading");
     try {
-      const [{ data: ticket }, { data: bags }] = await Promise.all([
+      const [{ data: ticket }, { data: bags }, claims] = await Promise.all([
         apiGet("/tracking/ticket"),
         apiGet("/tracking/bags"),
+        // The claims block is secondary: a failure here must not hide the bags.
+        apiGet("/tracking/claims").then(({ data }) => data, () => null),
       ]);
       const blocks = [renderTicket(ticket)];
       if (bags.length === 0) {
@@ -84,6 +107,7 @@ if (startTrackPage()) {
       } else {
         blocks.push(h("h2", { text: bags.length === 1 ? "Tu maleta" : "Tus maletas" }), h("ul", { class: "bag-list" }, bags.map(renderBag)));
       }
+      if (claims !== null && bags.length > 0) blocks.push(renderClaims(claims));
       blocks.push(h("p", { class: "muted", text: "Por seguridad, esta consulta se cierra sola a los 30 minutos." }));
       states.content.replaceChildren(...blocks);
       states.show("content");

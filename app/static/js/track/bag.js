@@ -1,8 +1,8 @@
 // /track/bag?id=: route of one bag with its explanation and claim entry (ux-flows 5.3).
 import { apiGet } from "../api.js";
 import { BAG_STATUS, BAG_STATUS_HELP, badge, formatDateTime, routeText, tagCode } from "../labels.js";
-import { claimOffer } from "../rules.js";
 import { createStates, getIdParam, h } from "../ui.js";
+import { renderClaimAction } from "./claim-action.js";
 import { startTrackPage } from "./page.js";
 
 if (startTrackPage()) {
@@ -31,32 +31,19 @@ if (startTrackPage()) {
   }
 
   function renderClaimBox(bag) {
-    const offer = claimOffer(bag.status, bag.open_claim_id);
-    const claimLink = (text) =>
-      h("a", { class: "button", href: `/track/claims/new?bag_id=${encodeURIComponent(bag.id)}`, text });
+    const intro = {
+      retrasado: "Tu maleta está retrasada. Puedes presentar un reclamo y te avisaremos de cada avance.",
+      extraviado: "Tu maleta está extraviada. Puedes presentar un reclamo y te avisaremos de cada avance.",
+      llegado: "¿Tu maleta llegó dañada? Puedes reportar el daño desde aquí.",
+      entregado: "¿Tu maleta llegó dañada? Puedes reportar el daño desde aquí.",
+    }[bag.status];
     const box = h("section", { class: "callout", "aria-labelledby": "claim-heading" });
-    box.append(h("h2", { id: "claim-heading", text: "Reclamos" }));
-    if (offer.kind === "open") {
-      box.append(
-        h("p", { text: "Ya tienes un reclamo abierto para esta maleta." }),
-        h("a", {
-          class: "button",
-          href: `/track/claims/view?id=${encodeURIComponent(offer.claimId)}`,
-          text: `Ver mi reclamo N° ${offer.claimId}`,
-        }),
-      );
-    } else if (offer.kind === "claim") {
-      box.append(
-        h("p", { text: bag.status === "retrasado" ? "Tu maleta está retrasada." : "Tu maleta está extraviada." }),
-        claimLink("Presentar un reclamo"),
-      );
-    } else if (offer.kind === "damage") {
-      box.append(h("p", { text: "¿Tu maleta llegó dañada?" }), claimLink("Reportar daño"));
-    } else {
-      box.append(
-        h("p", { text: "Si tu maleta se retrasa o se pierde, podrás presentar un reclamo desde aquí." }),
-      );
-    }
+    box.append(
+      h("h2", { id: "claim-heading", text: "Reclamos" }),
+      intro ? h("p", { text: intro }) : null,
+      renderClaimAction(bag),
+      h("p", {}, h("a", { href: "/track/claims", text: "Ver todos mis reclamos" })),
+    );
     return box;
   }
 

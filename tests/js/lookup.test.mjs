@@ -30,11 +30,11 @@ for (const raw of ["QOK7MZ", "Q0K7MZ", "QIK7MZ", "Q1K7MZ", "qok7mz"]) {
 assert.equal(n.validateTicketCode("Q0K7MZ9").message, n.TICKET_CODE_MESSAGES.length);
 
 // ---- Cédula: with or without hyphens, spaces, letters for foreign documents ----
-for (const raw of ["8-123-4567", "8 123 4567", "81234567", " 8-123 4567 "]) {
-  assert.deepEqual(n.validateCedula(raw), { ok: true, value: "81234567" }, raw);
+for (const raw of ["PA-123-4567", "pa 123 4567", "PA1234567", " pa-123 4567 "]) {
+  assert.deepEqual(n.validateCedula(raw), { ok: true, value: "PA1234567" }, raw);
 }
-assert.deepEqual(n.validateCedula("pe-12-345"), { ok: true, value: "PE12345" });
-assert.deepEqual(n.validateCedula("E-8-12345"), { ok: true, value: "E812345" });
+assert.deepEqual(n.validateCedula("pb-234 5678"), { ok: true, value: "PB2345678" });
+assert.deepEqual(n.validateCedula("PC-3456789"), { ok: true, value: "PC3456789" });
 // Passport numbers (any ID document) normalize the same way.
 assert.deepEqual(n.validateCedula("PA1234567"), { ok: true, value: "PA1234567" });
 assert.deepEqual(n.validateCedula("pa-123 4567"), { ok: true, value: "PA1234567" });
@@ -47,9 +47,9 @@ assert.equal(n.validateCedula("1234").ok, true); // lower bound
 assert.equal(n.validateCedula("12345678901234567890").ok, true); // upper bound (20)
 
 // ---- Whole form ----
-assert.deepEqual(n.validateLookup("q4k-7mz", "8-123-4567"), {
+assert.deepEqual(n.validateLookup("q4k-7mz", "PA-123-4567"), {
   ok: true,
-  payload: { ticket_code: "Q4K7MZ", cedula: "81234567" },
+  payload: { ticket_code: "Q4K7MZ", cedula: "PA1234567" },
 });
 assert.deepEqual(n.validateLookup("", ""), {
   ok: false,

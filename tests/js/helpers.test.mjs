@@ -103,6 +103,27 @@ assert.deepEqual(rules.claimOffer("en_transito", null), { kind: "wait" });
 assert.deepEqual(rules.claimOffer("retrasado", 12), { kind: "open", claimId: 12 });
 assert.deepEqual(rules.claimOffer("en_transito", 5), { kind: "open", claimId: 5 });
 
+// Per-bag claim action: enabled only when eligible, with a reason otherwise.
+assert.deepEqual(rules.claimEligibility("retrasado", null), {
+  state: "available",
+  label: "Presentar reclamo",
+  types: ["retrasada"],
+});
+assert.deepEqual(rules.claimEligibility("extraviado", null).types, ["extraviada"]);
+assert.deepEqual(rules.claimEligibility("entregado", null), {
+  state: "available",
+  label: "Reportar daño",
+  types: ["danada"],
+});
+for (const status of ["registrado", "en_transito"]) {
+  assert.deepEqual(rules.claimEligibility(status, null), {
+    state: "unavailable",
+    reason: rules.CLAIM_UNAVAILABLE_REASON,
+  });
+}
+assert.match(rules.CLAIM_UNAVAILABLE_REASON, /^Disponible cuando/);
+assert.deepEqual(rules.claimEligibility("llegado", 7), { state: "open", claimId: 7 });
+
 // Validators.
 assert.ok(rules.TAG_CODE_PATTERN.test("BT-123456"));
 assert.ok(!rules.TAG_CODE_PATTERN.test("BT-12345"));

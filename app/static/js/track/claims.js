@@ -1,13 +1,14 @@
 // /track/claims: claims of the purchase (ux-flows 5.5).
 import { apiGet } from "../api.js";
 import { CLAIM_STATUS, CLAIM_TYPE, badge, formatDate, labelOf, tagLink } from "../labels.js";
-import { createStates, link, renderTable } from "../ui.js";
+import { createStates, h, link, renderTable } from "../ui.js";
 import { startTrackPage } from "./page.js";
 
 if (startTrackPage()) {
   const states = createStates(document.getElementById("view"), {
     emptyImage: "claims",
-    emptyMessage: "No has presentado reclamos para esta compra.",
+    emptyMessage:
+      "No has presentado reclamos para esta compra. Si una maleta se retrasa, se pierde o llega dañada, podrás presentar el reclamo desde Mi equipaje.",
   });
 
   async function load() {
@@ -29,6 +30,13 @@ if (startTrackPage()) {
             { header: "Presentado", cell: (claim) => formatDate(claim.created_at) },
           ],
           data,
+        ),
+        h(
+          "p",
+          { class: "muted" },
+          "Para presentar un reclamo nuevo, elige la maleta en ",
+          link("/track", "Mi equipaje"),
+          ".",
         ),
       );
       states.show("content");
