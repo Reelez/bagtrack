@@ -59,7 +59,7 @@ Diferencias encontradas entre documento y código: ninguna. El marcador de ruta 
 
 ## 5. Rendimiento
 
-`tests/test_performance.py` (marcador `performance`, se ejecuta en la suite normal) carga los datos de `python -m app.seed` (7 usuarios, 6 vuelos, 14 maletas y 7 reclamos) en una base SQLite temporal, usa `time.perf_counter` y exige que la mediana de 7 ejecuciones (más una de calentamiento descartada) sea menor que 500 ms. El inicio de sesión se mide con el costo de bcrypt de producción (12 rondas); el resto de la suite lo reduce a 4 rondas por velocidad.
+`tests/test_performance.py` (marcador `performance`, se ejecuta en la suite normal) carga los datos de `python -m app.seed` (3 usuarios, 10 vuelos, 36 maletas y 15 reclamos) en una base SQLite temporal, usa `time.perf_counter` y exige que la mediana de 7 ejecuciones (más una de calentamiento descartada) sea menor que 500 ms. El inicio de sesión se mide con el costo de bcrypt de producción (12 rondas); el resto de la suite lo reduce a 4 rondas por velocidad.
 
 Medianas de tres ejecuciones consecutivas de la prueba:
 

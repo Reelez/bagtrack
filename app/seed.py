@@ -4,6 +4,9 @@ The data is for local demos and tests only. Every demo user shares the public
 `DEMO_PASSWORD` below; it is stored hashed (bcrypt) like any other password and
 must never be used outside a development or demo database.
 
+The ten random demo passengers (issue #98) get 1 to 3 bags each from a
+`random.Random` with a fixed seed, so the plan is the same on every run.
+
 The demo tickets (ADR-0009) have fixed codes and fictitious passport numbers that are
 PUBLIC data, printed by the command and listed in the README. The passport number is
 stored only as an HMAC-SHA256 keyed with `ID_HASH_KEY`, like any other ticket.
@@ -18,6 +21,8 @@ with fresh timestamps.
 """
 
 import argparse
+import random
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -141,11 +146,15 @@ FLIGHTS = (
     FlightSpec("DL505", "ATL", "PTY", 100),
     FlightSpec("UA606", "IAH", "PTY", 90),
     FlightSpec("CM707", "PTY", "MAD", 14),  # long haul, landed about five hours ago
+    # Flights of the random demo passengers (issue #98).
+    FlightSpec("CM810", "PTY", "BOG", 30),
+    FlightSpec("AV911", "MDE", "PTY", 52),
+    FlightSpec("CM120", "PTY", "GUA", 8),
 )
 
 # Codes use the ticket alphabet (no 0, O, 1, I). Only tickets with an email get
 # SMTP messages; the others store their notifications with `sent_at = NULL`.
-TICKETS = (
+_CORE_TICKETS = (
     TicketSpec(
         "Q4K7MZ",
         "CM101",
@@ -255,9 +264,10 @@ def _loaded(airport: str, flight: str, hours_ago: float) -> EventSpec:
     )
 
 
-# Fourteen bags: every status, claims in the four statuses (two of them overdue) and
-# the claim-free flagship ticket MAL3TA with three bags in three phases.
-BAGS = (
+# Core bags (the first fourteen): every status, claims in the four statuses (two
+# of them overdue) and the claim-free flagship ticket MAL3TA with three bags in
+# three phases.
+_CORE_BAGS = (
     BagSpec(
         "BT-900001",
         "Q4K7MZ",
@@ -487,6 +497,378 @@ BAGS = (
         ),
     ),
 )
+
+
+# ---------------------------------------------------------------------------
+# Ten random-looking demo passengers (issue #98). The number of bags of each one
+# (1 to 3) comes from a `random.Random` with a FIXED seed, so every run yields the
+# same plan: the seed stays idempotent and the tests stay stable. The fixed seed was
+# picked so the plan covers the six bag statuses, the three claim types and the four
+# claim statuses (8 to 12 claims); most seeds do (about 85%), but not every one, so
+# the tests pin this plan and a new seed must be re-checked against them.
+# ---------------------------------------------------------------------------
+
+RANDOM_PLAN_SEED = 20261212
+
+_RECOVERED = "recuperado"  # lost first, then found: ends as `llegado`
+
+
+@dataclass(frozen=True)
+class ClaimTemplate:
+    """A claim relative to the route of its bag (hours, not absolute times)."""
+
+    type: ClaimType
+    description: str
+    gap_hours: float  # created this long after the anchor event of the route
+    # (status, hours after the creation, staff comment)
+    steps: tuple[tuple[ClaimStatus, float, str | None], ...] = ()
+    anchor_event: int = -1  # index in the route; -1 is the last event
+
+
+@dataclass(frozen=True)
+class BagTemplate:
+    profile: str  # a `BagStatus` value, or `_RECOVERED`
+    description: str
+    weight_kg: str
+    claim: ClaimTemplate | None = None
+
+
+@dataclass(frozen=True)
+class DemoPassenger:
+    ticket: TicketSpec
+    bags: tuple[BagTemplate, ...]  # three templates; the plan takes the first 1 to 3
+
+
+_FLIGHT_BY_NUMBER = {spec.number: spec for spec in FLIGHTS}
+
+
+def _route(profile: str, flight: FlightSpec) -> tuple[EventSpec, ...]:
+    """Build a BR-03 route for `profile` on `flight`, oldest event first."""
+    departure = flight.departure_hours_ago
+    check_in = max(departure + 3.0, 2.0)  # a future flight: just checked in
+    arrival = departure - 3.0
+    office = f"{flight.destination} - Oficina de equipaje"
+    hall = f"{flight.destination} - Sala de llegadas, banda 2"
+    route = [_checked_in(flight.origin, check_in)]
+    if profile != BagStatus.REGISTRADO.value:
+        route.append(_loaded(flight.origin, flight.number, check_in - 1.5))
+    if profile == BagStatus.LLEGADO.value:
+        route.append(EventSpec(_L, arrival, hall, "Maleta recibida en la banda"))
+    elif profile == BagStatus.ENTREGADO.value:
+        route.append(EventSpec(_L, arrival, hall))
+        route.append(
+            EventSpec(
+                _E,
+                arrival - 1.5,
+                f"{flight.destination} - Banda 2",
+                "Entregada al pasajero",
+            )
+        )
+    elif profile == BagStatus.RETRASADO.value:
+        note = f"No llegó con el vuelo {flight.number}; se inició la búsqueda"
+        route.append(EventSpec(_D, arrival - 1, office, note))
+    elif profile in (BagStatus.EXTRAVIADO.value, _RECOVERED):
+        note = f"No fue localizada tras el vuelo {flight.number}; búsqueda en curso"
+        route.append(EventSpec(_X, arrival - 1, office, note))
+        if profile == _RECOVERED:
+            found = "Localizada y reenviada a la sala de llegadas"
+            route.append(EventSpec(_L, (arrival - 1) / 2, office, found))
+    return tuple(route)
+
+
+def _claim_spec(template: ClaimTemplate, route: tuple[EventSpec, ...]) -> ClaimSpec:
+    created = route[template.anchor_event].hours_ago - template.gap_hours
+    steps = tuple(
+        ClaimStep(status, created - after, comment)
+        for status, after, comment in template.steps
+    )
+    return ClaimSpec(template.type, template.description, created, steps)
+
+
+def plan_random_bags(seed: int = RANDOM_PLAN_SEED) -> tuple[BagSpec, ...]:
+    """Pure and deterministic: the same seed always yields the same bags."""
+    rng = random.Random(seed)  # noqa: S311  # nosec B311
+    bags: list[BagSpec] = []
+    for number, passenger in enumerate(RANDOM_PASSENGERS, start=1):
+        flight = _FLIGHT_BY_NUMBER[passenger.ticket.flight]
+        count = rng.randint(1, 3)
+        for position, template in enumerate(passenger.bags[:count], start=1):
+            route = _route(template.profile, flight)
+            claim = _claim_spec(template.claim, route) if template.claim else None
+            bags.append(
+                BagSpec(
+                    f"BT-92{number:02d}{position:02d}",
+                    passenger.ticket.code,
+                    template.description,
+                    template.weight_kg,
+                    route,
+                    claim,
+                )
+            )
+    return tuple(bags)
+
+
+_C, _TR, _DL = ClaimType.DANADA, ClaimType.RETRASADA, ClaimType.EXTRAVIADA
+_OPEN, _REV = ClaimStatus.ABIERTO, ClaimStatus.EN_REVISION
+_OK, _NO = ClaimStatus.RESUELTO, ClaimStatus.RECHAZADO
+_REG, _TRN = BagStatus.REGISTRADO.value, BagStatus.EN_TRANSITO.value
+_ARR, _DEL = BagStatus.LLEGADO.value, BagStatus.ENTREGADO.value
+_DLY, _LST = BagStatus.RETRASADO.value, BagStatus.EXTRAVIADO.value
+
+RANDOM_PASSENGERS = (
+    DemoPassenger(
+        TicketSpec(
+            "K3W8RN",
+            "AA404",
+            "Rogelio Batista",
+            "PN4501234",
+            "rogelio.batista@example.com",
+            "Maleta retrasada con reclamo abierto de más de 48 horas (con correo)",
+        ),
+        (
+            BagTemplate(
+                _DLY,
+                "Maleta rígida negra",
+                "20.30",
+                ClaimTemplate(_TR, "Mi maleta no llegó con el vuelo desde Miami.", 8.0),
+            ),
+            BagTemplate(_ARR, "Mochila gris de viaje", "10.40"),
+            BagTemplate(_DEL, "Maleta azul marino", "18.90"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "M7P4TC",
+            "UA606",
+            "Camila Vergara",
+            "PR5502345",
+            None,
+            "Maleta extraviada con reclamo en revisión de más de 48 horas (sin correo)",
+        ),
+        (
+            BagTemplate(
+                _LST,
+                "Maleta verde con etiqueta amarilla",
+                "22.10",
+                ClaimTemplate(
+                    _DL,
+                    "No apareció en la banda tras el vuelo desde Houston.",
+                    10.0,
+                    ((_REV, 12.0, None),),
+                ),
+            ),
+            BagTemplate(_DLY, "Bolso de mano rojo", "7.80"),
+            BagTemplate(_ARR, "Maleta pequeña blanca", "8.60"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "N2Q9VD",
+            "CM810",
+            "Gabriel Arosemena",
+            "PS6603456",
+            "gabriel.arosemena@example.com",
+            "Maleta entregada con reclamo por daño resuelto (con correo)",
+        ),
+        (
+            BagTemplate(
+                _DEL,
+                "Maleta de aluminio plateada",
+                "17.50",
+                ClaimTemplate(
+                    _C,
+                    "La esquina de la maleta llegó abollada.",
+                    3.0,
+                    ((_OK, 10.0, "Reparación cubierta por la aerolínea."),),
+                ),
+            ),
+            BagTemplate(
+                _ARR,
+                "Maleta morada con ruedas",
+                "19.20",
+                ClaimTemplate(_C, "El cierre llegó roto.", 2.0),
+            ),
+            BagTemplate(_DEL, "Estuche de guitarra", "9.30"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "P8R3WF",
+            "DL505",
+            "Isabel Cedeño",
+            "PT7704567",
+            "isabel.cedeno@example.com",
+            "Maleta entregada con reclamo por daño rechazado (con correo)",
+        ),
+        (
+            BagTemplate(
+                _DEL,
+                "Maleta beige de tela",
+                "16.40",
+                ClaimTemplate(
+                    _C,
+                    "La tela tiene un desgarro largo en un costado.",
+                    20.0,
+                    (
+                        (_REV, 10.0, None),
+                        (
+                            _NO,
+                            30.0,
+                            "El desgarro es desgaste normal y no está cubierto.",
+                        ),
+                    ),
+                ),
+            ),
+            BagTemplate(_ARR, "Mochila naranja", "11.70"),
+            BagTemplate(_DLY, "Maleta gris claro", "21.00"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "R4S6XG",
+            "AV911",
+            "Andrés Villalobos",
+            "PU8805678",
+            None,
+            "Maleta llegada; las otras pueden tener reclamo (sin correo)",
+        ),
+        (
+            BagTemplate(_ARR, "Maleta de cuero negro", "23.50"),
+            BagTemplate(
+                _LST,
+                "Bolso azul con logotipo",
+                "12.20",
+                ClaimTemplate(
+                    _DL, "No encuentro mi bolso tras el vuelo desde Medellín.", 6.0
+                ),
+            ),
+            BagTemplate(
+                _DEL,
+                "Maleta roja de cabina",
+                "8.90",
+                ClaimTemplate(
+                    _C, "La rueda trasera llegó rota.", 4.0, ((_REV, 6.0, None),)
+                ),
+            ),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "T9V2YH",
+            "CM101",
+            "Mariela Tejada",
+            "PV9906789",
+            "mariela.tejada@example.com",
+            "Vuelo CM101 próximo con maleta recién registrada (con correo)",
+        ),
+        (
+            BagTemplate(_REG, "Maleta turquesa", "19.10"),
+            BagTemplate(_REG, "Bolso de mano beige", "6.40"),
+            BagTemplate(_TRN, "Mochila verde militar", "9.10"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "V3W5ZK",
+            "CM101",
+            "Javier Domínguez",
+            "PW1107890",
+            None,
+            "Vuelo CM101 próximo con maleta cargada en la aeronave (sin correo)",
+        ),
+        (
+            BagTemplate(_TRN, "Maleta gris con candado", "21.80"),
+            BagTemplate(_REG, "Bolso deportivo azul", "10.90"),
+            BagTemplate(_TRN, "Maleta rígida amarilla", "17.00"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "W6X8AM",
+            "CM120",
+            "Natalia Barrios",
+            "PX2208901",
+            "natalia.barrios@example.com",
+            "Maleta retrasada con reclamo resuelto (con correo)",
+        ),
+        (
+            BagTemplate(
+                _DLY,
+                "Maleta lila con cinta",
+                "18.60",
+                ClaimTemplate(
+                    _TR,
+                    "Mi maleta no salió en la banda del vuelo CM120.",
+                    1.0,
+                    ((_OK, 2.0, "Se acordó la entrega de la maleta en el hotel."),),
+                ),
+            ),
+            BagTemplate(_ARR, "Mochila negra", "9.50"),
+            BagTemplate(_DEL, "Maleta verde esmeralda", "20.40"),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "X2Y4BN",
+            "AV202",
+            "Ricardo Salazar",
+            "PY3309012",
+            None,
+            "Maleta extraviada y recuperada con reclamo resuelto (sin correo)",
+        ),
+        (
+            BagTemplate(
+                _RECOVERED,
+                "Maleta marrón con correa",
+                "22.70",
+                ClaimTemplate(
+                    _DL,
+                    "Mi maleta no apareció en la banda tras el vuelo AV202.",
+                    4.0,
+                    ((_OK, 55.0, "Maleta localizada y entregada al pasajero."),),
+                    anchor_event=2,
+                ),
+            ),
+            BagTemplate(_DEL, "Estuche de laptop", "4.80"),
+            BagTemplate(
+                _DLY,
+                "Maleta blanca grande",
+                "24.10",
+                ClaimTemplate(
+                    _TR,
+                    "Sigo sin recibir mi maleta del vuelo desde Bogotá.",
+                    20.0,
+                    ((_NO, 30.0, "La demora no alcanza el umbral de compensación."),),
+                ),
+            ),
+        ),
+    ),
+    DemoPassenger(
+        TicketSpec(
+            "Y5Z7CP",
+            "IB303",
+            "Lucía Herrera",
+            "PZ4410123",
+            "lucia.herrera@example.com",
+            "Maleta entregada; las otras pueden tener reclamo (con correo)",
+        ),
+        (
+            BagTemplate(_DEL, "Maleta celeste", "19.60"),
+            BagTemplate(
+                _ARR,
+                "Maleta de mimbre",
+                "13.20",
+                ClaimTemplate(_C, "El asa llegó arrancada.", 5.0),
+            ),
+            BagTemplate(_LST, "Mochila de senderismo", "14.30"),
+        ),
+    ),
+)
+
+RANDOM_BAGS = plan_random_bags()
+
+TICKETS = _CORE_TICKETS + tuple(p.ticket for p in RANDOM_PASSENGERS)
+BAGS = _CORE_BAGS + RANDOM_BAGS
 
 
 def _ago(now: datetime, hours: float) -> datetime:
@@ -733,8 +1115,12 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "Demo tickets (PUBLIC fictitious data; the ID document is stored only hashed):"
     )
+    bags_per_ticket = Counter(spec.ticket for spec in BAGS)
     for ticket in TICKETS:
-        print(f"  {ticket.code}  {ticket.cedula:<11}  {ticket.passenger_name}")
+        print(
+            f"  {ticket.code}  {ticket.cedula:<11}  {ticket.flight}  "
+            f"{bags_per_ticket[ticket.code]} bag(s)  {ticket.passenger_name}"
+        )
     return 0
 
 

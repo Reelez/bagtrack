@@ -137,7 +137,7 @@ python -m app.seed            # carga los datos; ejecutarlo de nuevo no duplica 
 python -m app.seed --reset    # elimina las maletas del seed (con eventos, reclamos y notificaciones) y las vuelve a cargar con fechas nuevas
 ```
 
-Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 7 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 11 tickets de demostración (7 con correo y 4 sin él; la cédula se guarda solo como HMAC-SHA256 con `ID_HASH_KEY`), 14 maletas en los seis estados vinculadas a los tickets, con eventos que tienen ubicación y forman una ruta (mostrador de registro, carga en la aeronave, sala de llegadas, banda o entrega), 6 reclamos en los cuatro estados (dos atrasados, con más de 48 horas sin resolverse) y 39 notificaciones, marcadas como enviadas solo si el ticket tiene correo (el seed no envía SMTP). El comando imprime al final los códigos y las cédulas de demostración. Con `--reset` se conservan los usuarios, vuelos y tickets existentes y los datos que no pertenecen al seed.
+Contenido: 3 usuarios del personal (1 `supervisor`, 2 `agent`), 10 vuelos (el prefijo del número identifica a la aerolínea: CM, AV, IB, AA, DL, UA), 21 tickets de demostración (13 con correo y 8 sin él; la cédula se guarda solo como HMAC-SHA256 con `ID_HASH_KEY`), 36 maletas en los seis estados vinculadas a los tickets, con eventos que tienen ubicación y forman una ruta (mostrador de registro, carga en la aeronave, sala de llegadas, banda o entrega), 15 reclamos de los tres tipos y los cuatro estados (cinco atrasados, con más de 48 horas sin resolverse) y 95 notificaciones, marcadas como enviadas solo si el ticket tiene correo (el seed no envía SMTP). El comando imprime al final los códigos y las cédulas de demostración. Con `--reset` se conservan los usuarios, vuelos y tickets existentes y los datos que no pertenecen al seed.
 
 Las rutas respetan BR-03: un mismo estado no se repite, de modo que el control de seguridad y la carga en la aeronave se reflejan en la ubicación y la nota del evento `en_transito`.
 
@@ -163,6 +163,23 @@ Tickets de demostración. SON DATOS PÚBLICOS Y FICTICIOS, solo para desarrollo 
 | `Y4A7WH` | `PJ9012345` | Sofía Mendoza | Sin maletas registradas. Sin correo |
 | `Z5B8XJ` | `PK0123456` | Kevin Lee | `BT-900011` extraviada y recuperada (llegada), con un reclamo resuelto. Con correo |
 | `MAL3TA` | `PM3000003` | Valeria Moreno | Ticket de demostración completo, sin reclamos, con tres maletas del vuelo CM707 (PTY a MAD) en tres fases, cada una con su ruta completa: `BT-910001` entregada (registro, carga, llegada a la banda y entrega), `BT-910002` llegada y disponible en la banda (se puede reportar un daño) y `BT-910003` retrasada (se puede presentar un reclamo). Con correo |
+
+Pasajeros adicionales de demostración (issue #98). Son diez pasajeros ficticios cuyo número de maletas, de 1 a 3, sale de `random.Random` con una semilla fija (`RANDOM_PLAN_SEED` en `app/seed.py`): el plan es siempre el mismo, por lo que el seed sigue siendo idempotente y las pruebas son estables. Las etiquetas usan el rango `BT-92xxxx`. Cada pasajero se identifica con el número de vuelo, su pasaporte y la fecha del vuelo; la salida de cada vuelo es relativa al momento en que se carga el seed (por ejemplo, "100 h antes" es unos cuatro días antes de la carga). Los vuelos `CM810`, `AV911` y `CM120` son nuevos; el resto ya existía. Datos solo para demostración: no los uses fuera de un entorno de desarrollo o de demostración.
+
+| Código de compra | Pasaporte | Pasajero | Vuelo y fecha | Maletas | Reclamos |
+|---|---|---|---|---|---|
+| `K3W8RN` | `PN4501234` | Rogelio Batista | `AA404`, 100 h antes | 2: `BT-920101` retrasada, `BT-920102` llegada | `BT-920101`: retraso abierto de 88 h (atrasado) |
+| `M7P4TC` | `PR5502345` | Camila Vergara | `UA606`, 90 h antes | 2: `BT-920201` extraviada, `BT-920202` retrasada | `BT-920201`: extravío en revisión de 76 h (atrasado). Sin correo |
+| `N2Q9VD` | `PS6603456` | Gabriel Arosemena | `CM810`, 30 h antes | 2: `BT-920301` entregada, `BT-920302` llegada | `BT-920301`: daño resuelto; `BT-920302`: daño abierto reciente |
+| `P8R3WF` | `PT7704567` | Isabel Cedeño | `DL505`, 100 h antes | 1: `BT-920401` entregada | `BT-920401`: daño rechazado |
+| `R4S6XG` | `PU8805678` | Andrés Villalobos | `AV911`, 52 h antes | 1: `BT-920501` llegada | Ninguno. Sin correo |
+| `T9V2YH` | `PV9906789` | Mariela Tejada | `CM101`, sale en 4 h | 3: `BT-920601` y `BT-920602` registradas, `BT-920603` en tránsito | Ninguno |
+| `V3W5ZK` | `PW1107890` | Javier Domínguez | `CM101`, sale en 4 h | 3: `BT-920701` y `BT-920703` en tránsito, `BT-920702` registrada | Ninguno. Sin correo |
+| `W6X8AM` | `PX2208901` | Natalia Barrios | `CM120`, 8 h antes | 2: `BT-920801` retrasada, `BT-920802` llegada | `BT-920801`: retraso resuelto |
+| `X2Y4BN` | `PY3309012` | Ricardo Salazar | `AV202`, 110 h antes | 3: `BT-920901` extraviada y recuperada (llegada), `BT-920902` entregada, `BT-920903` retrasada | `BT-920901`: extravío resuelto; `BT-920903`: retraso rechazado. Sin correo |
+| `Y5Z7CP` | `PZ4410123` | Lucía Herrera | `IB303`, 118 h antes | 3: `BT-921001` entregada, `BT-921002` llegada, `BT-921003` extraviada | `BT-921002`: daño abierto de 110 h (atrasado) |
+
+Los pasajeros adicionales suman 22 maletas y 9 reclamos. Los reclamos respetan BR-05 (el tipo encaja con el estado de la maleta al crearse), BR-06 (como máximo un reclamo abierto por maleta) y BR-07 (los reclamos resueltos o rechazados llevan comentario del personal). El comando imprime al final el código, el pasaporte, el vuelo y el número de maletas de cada ticket.
 
 Un documento incorrecto y un código inexistente devuelven exactamente la misma respuesta 404 (BR-11), y tras demasiados fallos desde una misma IP o sobre un mismo código la consulta responde 429 durante 15 minutos (BR-12).
 
