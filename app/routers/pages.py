@@ -21,6 +21,7 @@ PAGES_DIR = STATIC_DIR / "pages"
 # a convenience; the API validates the token type and the role of every endpoint.
 PUBLIC_PAGES: dict[str, str] = {
     "/": "index.html",
+    "/lost-bag": "lost-bag.html",
     "/track": "track/index.html",
     "/track/bag": "track/bag.html",
     "/track/claims/new": "track/claim-new.html",

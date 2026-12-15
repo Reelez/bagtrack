@@ -22,6 +22,7 @@ from app.routers.pages import (
 JS_DIR = STATIC_DIR / "js"
 EXPECTED_PUBLIC = {
     "/",
+    "/lost-bag",
     "/track",
     "/track/bag",
     "/track/claims/new",
@@ -349,6 +350,8 @@ PUBLIC_MODULES = [
     JS_DIR / "home.js",
     JS_DIR / "normalize.js",
     JS_DIR / "messages.js",
+    JS_DIR / "lost-bag.js",
+    JS_DIR / "lost-bag-rules.js",
     *sorted((JS_DIR / "track").glob("*.js")),
 ]
 
@@ -526,11 +529,113 @@ def test_token_is_only_kept_in_session_storage() -> None:
         assert "localStorage" not in source.read_text(encoding="utf-8"), source.name
 
 
+# ---- Lost-bag flow (ADR-0010, issue #99) ----
+
+
+def test_landing_has_a_visible_lost_bag_button(client: TestClient) -> None:
+    html = client.get("/").text
+    link = re.search(r'<a href="/lost-bag"[^>]*>([^<]*)</a>', html)
+    assert link is not None
+    assert link.group(1) == "Perdí mi maleta"
+    assert 'class="button button-secondary"' in link.group(0)
+    # In the hero, before the lookup card: visible without scrolling.
+    assert html.index("/lost-bag") < html.index('class="mini-form"')
+    assert html.count('href="/lost-bag"') == 1
+    assert html.count("<h1") == 1
+
+
+def test_lost_bag_page_is_public_and_has_the_three_fields(client: TestClient) -> None:
+    response = client.get("/lost-bag")
+    assert response.status_code == 200
+    html = response.text
+    assert "Perdí mi maleta" in html
+    for field, kind in (
+        ("flight-number", "text"),
+        ("passport", "text"),
+        ("flight-date", "date"),
+    ):
+        assert f'<label for="{field}">' in html
+        tag = re.search(rf'<input id="{field}"[^>]*>', html)
+        assert tag is not None
+        assert f'type="{kind}"' in tag.group(0)
+        assert "required" in tag.group(0)
+        assert f'aria-describedby="{field}-hint"' in tag.group(0)
+        assert f'id="{field}-hint"' in html
+    assert 'name="flight_number"' in html and 'name="cedula"' in html
+    assert 'name="flight_date"' in html
+    assert "Número de vuelo *</label>" in html
+    assert "Número de pasaporte *</label>" in html
+    assert "Fecha del vuelo *</label>" in html
+    assert 'id="lockout-timer"' in html
+    assert "/admin" not in html and "ID de compra *" not in html
+    # The results container is filled by the script and hidden until then.
+    assert 'id="results"' in html and 'src="/static/js/lost-bag.js"' in html
+
+
+def test_lost_bag_form_is_safe_without_javascript(client: TestClient) -> None:
+    """If the script does not run, the browser must not put the passport in the URL."""
+    form = re.search(r'<form id="lost-form"[^>]*>', client.get("/lost-bag").text)
+    assert form is not None
+    assert 'method="post"' in form.group(0)
+    assert client.post("/lost-bag", data={"cedula": "x"}).status_code == 405
+
+
+def test_lost_bag_modules_never_put_data_in_the_url() -> None:
+    page = (JS_DIR / "lost-bag.js").read_text(encoding="utf-8")
+    rules = (JS_DIR / "lost-bag-rules.js").read_text(encoding="utf-8")
+    assert (
+        'apiPost("/tracking/lookup-by-flight", verdict.payload, { auth: false })'
+        in page
+    )
+    for source in (page, rules):
+        for forbidden in (
+            "location.search",
+            "searchParams",
+            "?cedula",
+            "&cedula",
+            "?flight",
+            "&flight",
+            "localStorage",
+            "document.cookie",
+        ):
+            assert forbidden not in source, forbidden
+        assert "setItem" not in source
+    # The only query string built carries a bag id, a claim type and the origin.
+    queries = re.findall(r"\?[a-z_]+=[^`\"]*", rules)
+    assert queries
+    assert all(
+        "cedula" not in q and "flight" not in q and "passport" not in q for q in queries
+    )
+    # The passport is cleared from its input once the request is sent.
+    assert 'passportInput.value = ""' in page
+
+
+def test_lost_bag_page_offers_the_existing_claim_flow() -> None:
+    page = (JS_DIR / "lost-bag.js").read_text(encoding="utf-8")
+    assert "Crear reclamo" in page and "Ver mi reclamo" in page
+    assert "Terminar consulta" in page and "endLookup" in page
+    assert "Retrasada" in (JS_DIR / "labels.js").read_text(encoding="utf-8")
+    claim_new = (JS_DIR / "track" / "claim-new.js").read_text(encoding="utf-8")
+    assert "parseClaimPreselect" in claim_new and "claimViewPath" in claim_new
+    # The ticket session keys are the ones of the purchase ID lookup.
+    assert "saveTicketSession(data)" in page
+
+
+def test_every_lost_bag_asset_is_served(client: TestClient) -> None:
+    for path in ("/static/js/lost-bag.js", "/static/js/lost-bag-rules.js"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "javascript" in response.headers["content-type"]
+
+
 # ---- Pure JavaScript helpers (optional: skipped when Node is not installed) ----
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
-@pytest.mark.parametrize("name", ["helpers.test.mjs", "lookup.test.mjs"])
+@pytest.mark.parametrize(
+    "name",
+    ["helpers.test.mjs", "lookup.test.mjs", "lost-bag.test.mjs"],
+)
 def test_pure_js_helpers(name: str) -> None:
     script = Path(__file__).parent / "js" / name
     result = subprocess.run(  # noqa: S603  # nosec B603 - fixed command, no user input

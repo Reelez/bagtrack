@@ -3145,6 +3145,71 @@ a.brand {
   }
 }
 
+/* ---- Lost-bag flow (ADR-0010): landing shortcut, identification form and bag claims ---- */
+
+.hero-lost {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+}
+
+.hero-lost .button {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+  font-size: 1.0625rem;
+}
+
+.hero-lost-note {
+  color: #dbe4f7;
+  font-size: 0.9375rem;
+}
+
+.lost-identify {
+  max-width: 40rem;
+}
+
+.lost-results {
+  max-width: 60rem;
+}
+
+.lost-identify .lead {
+  margin-top: 0;
+}
+
+.lost-form .field input[type="date"] {
+  max-width: 14rem;
+}
+
+.lost-results .ticket-card {
+  margin-bottom: 1.25rem;
+}
+
+.ticket-greeting {
+  margin: 0 0 0.75rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.claim-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.claim-choice .field {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.claim-choice .hint {
+  margin: 0;
+}
+
 /* ---- Landing: neumorphism trial ----
    Soft monochrome surfaces on one cool grey-blue tone, paired light/dark shadows:
    raised cards and buttons, inset (pressed) inputs. Everything is scoped to body.landing,
@@ -3602,3 +3667,4 @@ body.landing .landing-hero .mini-form .actions .button {
     transform: none;
   }
 }
+
