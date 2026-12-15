@@ -11,7 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added (issue #96)
 
-- Columna `tickets.passport_masked` (migración 0003): el pasaporte con solo los últimos 4 caracteres visibles, para identificar al pasajero en el panel del personal. El documento completo sigue guardado solo como HMAC. Las filas existentes quedan en `NULL` hasta volver a ejecutar `python -m app.seed`, que ahora también rellena el valor de forma idempotente e informa cuántos pasaportes enmascaró.
+- Columna `tickets.passport_masked` (migración 0003): el pasaporte con hasta 4 caracteres finales visibles (menos en documentos cortos: siempre queda oculta al menos la mitad), para identificar al pasajero en el panel del personal. El documento completo sigue guardado solo como HMAC. Las filas existentes quedan en `NULL` hasta volver a ejecutar `python -m app.seed`, que ahora también rellena el valor de forma idempotente e informa cuántos pasaportes enmascaró.
 - Campo de solo lectura `passenger_document` en `BagOut` y `ClaimOut` (rutas del personal). La consulta pública no cambia. Adenda en ADR-0009.
 
 ### Added (issue #85)

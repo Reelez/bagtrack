@@ -40,7 +40,7 @@ erDiagram
         varchar ticket_code UK "6 caracteres, sin 0 O 1 I"
         varchar passenger_name
         char cedula_hash "HMAC-SHA256 hex"
-        varchar passport_masked "ultimos 4 caracteres"
+        varchar passport_masked "hasta 4 ultimos caracteres"
         varchar email "nullable"
         int flight_id FK
         timestamptz created_at
@@ -137,7 +137,7 @@ Compra simulada de un pasajero para un vuelo. Es un dato de solo lectura cargado
 | `ticket_code` | `VARCHAR(6)` | no | `UNIQUE`; `CHECK (length(ticket_code) = 6)` | Código de compra normalizado (sin espacios ni guiones, en mayúsculas). El servicio y Pydantic validan `^[A-HJ-NP-Z2-9]{6}$` |
 | `passenger_name` | `VARCHAR(120)` | no | no vacío | Nombre del pasajero en la compra |
 | `cedula_hash` | `CHAR(64)` | no | `CHECK (length(cedula_hash) = 64)` | HMAC-SHA256 en hexadecimal de la cédula normalizada con la clave `ID_HASH_KEY`. La cédula nunca se guarda en claro |
-| `passport_masked` | `VARCHAR(32)` | sí | ninguna | Documento normalizado con todos los caracteres como `*` salvo los últimos 4 (por ejemplo `*****0003`), solo para mostrar al personal. `NULL` en filas anteriores a la migración 0003 hasta volver a ejecutar el seed |
+| `passport_masked` | `VARCHAR(32)` | sí | ninguna | Documento normalizado con todos los caracteres como `*` salvo hasta los últimos 4, y nunca menos de la mitad oculta (por ejemplo `*****0003`; un documento de 5 caracteres deja 2 visibles), solo para mostrar al personal. `NULL` en filas anteriores a la migración 0003 hasta volver a ejecutar el seed |
 | `email` | `VARCHAR(254)` | sí | | Correo para notificaciones, en minúsculas; sin correo, las notificaciones solo se guardan |
 | `flight_id` | `INTEGER` | no | FK `flights.id` | Vuelo comprado |
 | `created_at` | `TIMESTAMPTZ` | no | por defecto `now()` | Fecha de carga |

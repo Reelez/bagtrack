@@ -47,7 +47,7 @@ Orden de evaluación en cada petición: 401 (autenticación), 403 (rol), 422 de 
 
 **TicketOut**: `id`, `ticket_code`, `passenger_name`, `email` (o `null`), `flight` (FlightOut), `created_at`. Nunca incluye la cédula ni su hash.
 
-**BagOut**: `id`, `tag_code`, `ticket_code`, `passenger_name`, `passenger_document` (pasaporte enmascarado con los últimos 4 caracteres, por ejemplo `*****0003`, o `null` si aún no se rellenó; solo lectura y nunca el documento completo), `flight` (FlightOut, el del ticket), `description`, `weight_kg` (número o `null`), `status` (`bag_status`), `created_at`.
+**BagOut**: `id`, `tag_code`, `ticket_code`, `passenger_name`, `passenger_document` (pasaporte enmascarado con hasta los últimos 4 caracteres y siempre al menos la mitad oculta, por ejemplo `*****0003`, o `null` si aún no se rellenó; solo lectura y nunca el documento completo), `flight` (FlightOut, el del ticket), `description`, `weight_kg` (número o `null`), `status` (`bag_status`), `created_at`.
 
 **BagEventOut**: `id`, `bag_id`, `status` (`bag_status`), `location`, `note` (o `null`), `created_by` (id de usuario del personal), `created_at`.
 

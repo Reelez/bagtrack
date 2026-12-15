@@ -55,15 +55,17 @@ def hash_cedula(raw: str) -> str:
 
 
 def mask_cedula(normalized: str) -> str:
-    """Mask a normalized ID document, keeping only its last 4 characters.
+    """Mask a normalized ID document, keeping at most its last 4 characters.
 
-    The result is stored for staff display; the full value is never kept. A value
-    of 4 characters or fewer is masked completely so nothing is revealed.
+    The result is stored for staff display; the full value is never kept. At least
+    half of the characters stay hidden, so a short document shows fewer than 4
+    (5 characters show 2, 7 show 3, 8 or more show 4). A value of 4 characters or
+    fewer is masked completely so nothing is revealed.
     """
     if len(normalized) <= PASSPORT_VISIBLE_CHARS:
         return "*" * PASSPORT_VISIBLE_CHARS
-    hidden = len(normalized) - PASSPORT_VISIBLE_CHARS
-    return "*" * hidden + normalized[-PASSPORT_VISIBLE_CHARS:]
+    visible = min(PASSPORT_VISIBLE_CHARS, len(normalized) // 2)
+    return "*" * (len(normalized) - visible) + normalized[-visible:]
 
 
 def _digest(normalized_cedula: str) -> str:
