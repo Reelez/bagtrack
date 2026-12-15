@@ -1,5 +1,6 @@
 """RF-11: simulated data loader (`python -m app.seed`)."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from app import seed
 from app.core.tickets import (
+    TICKET_CODE_PATTERN,
     hash_cedula,
     mask_cedula,
     normalize_cedula,
     normalize_ticket_code,
 )
 from app.models import Bag, BagEvent, Claim, Flight, Notification, Ticket, User
-from app.models.enums import BagStatus, ClaimStatus, UserRole
+from app.models.enums import BagStatus, ClaimStatus, ClaimType, UserRole
 from app.services import bag_state, claim_state, dashboard_service
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -23,6 +25,18 @@ NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 
 def _count(db: Session, model) -> int:
     return db.scalar(select(func.count()).select_from(model))
+
+
+def _expected_overdue() -> int:
+    """Open or in-review claims older than 48 hours, from the specs alone."""
+    return sum(
+        1
+        for spec in seed.BAGS
+        if spec.claim is not None
+        and spec.claim.created_hours_ago > 48
+        and (spec.claim.steps[-1].status if spec.claim.steps else ClaimStatus.ABIERTO)
+        in (ClaimStatus.ABIERTO, ClaimStatus.EN_REVISION)
+    )
 
 
 def _counts(db: Session) -> dict[str, int]:
@@ -152,13 +166,13 @@ def test_seed_notifications_are_delivered_only_to_tickets_with_email_and_one_per
 def test_seed_includes_overdue_claims_visible_in_dashboard(db: Session, seeded) -> None:
     result = dashboard_service.get_dashboard(db, now=NOW)
 
-    assert result.overdue_claims.count == 2
+    assert result.overdue_claims.count == _expected_overdue() == 5
     assert all(item.hours_open > 48 for item in result.overdue_claims.items)
     assert all(
         item.status in {"abierto", "en_revision"}
         for item in result.overdue_claims.items
     )
-    assert result.open_claims == 3  # two overdue and one recent
+    assert result.open_claims == 7  # five overdue and two recent
 
 
 @pytest.mark.parametrize(
@@ -178,7 +192,7 @@ def test_seeded_users_can_log_in(
 
 
 def test_seeded_supervisor_reads_the_dashboard(client: TestClient, db: Session) -> None:
-    seed.run(db)  # real clock: claims are 72, 60 and 90 hours old
+    seed.run(db)  # real clock: the overdue claims are well past 48 hours
     token = client.post(
         "/api/v1/auth/login",
         json={"email": "supervisor@example.com", "password": seed.DEMO_PASSWORD},
@@ -189,13 +203,13 @@ def test_seeded_supervisor_reads_the_dashboard(client: TestClient, db: Session) 
     )
 
     assert response.status_code == 200
-    assert response.json()["overdue_claims"]["count"] == 2
+    assert response.json()["overdue_claims"]["count"] == _expected_overdue()
 
 
 def test_seed_ticket_codes_and_cedulas_are_valid_and_unique() -> None:
     codes = [spec.code for spec in seed.TICKETS]
     cedulas = [normalize_cedula(spec.cedula) for spec in seed.TICKETS]
-    assert len(seed.TICKETS) == 11
+    assert len(seed.TICKETS) == 21
     assert len(set(codes)) == len(set(cedulas)) == len(codes)
     for spec in seed.TICKETS:
         assert normalize_ticket_code(spec.code) == spec.code
@@ -465,3 +479,123 @@ def test_flagship_ticket_has_three_bags_in_three_phases_and_no_claims(
         assert events[0].status == "registrado" and events[1].status == "en_transito"
         assert events[-1].status == bag.status
         assert all(event.note for event in events)
+
+
+# --- Ten random demo passengers (issue #98) ---------------------------------
+
+RANDOM_CODES = [p.ticket.code for p in seed.RANDOM_PASSENGERS]
+
+
+def test_random_plan_is_deterministic_and_pure() -> None:
+    assert seed.plan_random_bags() == seed.plan_random_bags()
+    assert seed.plan_random_bags(seed.RANDOM_PLAN_SEED) == seed.RANDOM_BAGS
+    assert seed.plan_random_bags(1) != seed.plan_random_bags(2)
+
+
+def test_random_passengers_are_ten_unique_and_valid() -> None:
+    assert len(seed.RANDOM_PASSENGERS) == 10
+    tickets = [p.ticket for p in seed.RANDOM_PASSENGERS]
+    assert len({t.code for t in tickets}) == 10
+    assert len({normalize_cedula(t.cedula) for t in tickets}) == 10
+    for ticket in tickets:
+        assert re.fullmatch(TICKET_CODE_PATTERN, ticket.code)
+        assert re.fullmatch(r"[A-Z][A-Z0-9]{7,8}", ticket.cedula)
+        assert ticket.scenario
+    assert any(t.email for t in tickets)
+    assert any(not t.email for t in tickets)
+    assert {t.flight for t in tickets} <= {f.number for f in seed.FLIGHTS}
+    assert len({f.number for f in seed.FLIGHTS}) == len(seed.FLIGHTS) == 10
+
+
+def test_every_random_passenger_has_one_to_three_bags() -> None:
+    for code in RANDOM_CODES:
+        count = sum(1 for spec in seed.RANDOM_BAGS if spec.ticket == code)
+        assert 1 <= count <= 3
+    assert {spec.ticket for spec in seed.RANDOM_BAGS} == set(RANDOM_CODES)
+
+
+def test_random_tag_codes_are_unique_and_do_not_collide_with_core_bags() -> None:
+    tags = [spec.tag_code for spec in seed.BAGS]
+    assert len(set(tags)) == len(tags)
+    assert all(re.fullmatch(r"BT-92\d{4}", spec.tag_code) for spec in seed.RANDOM_BAGS)
+    assert not {s.tag_code for s in seed.RANDOM_BAGS} & {
+        s.tag_code for s in seed.BAGS if s not in seed.RANDOM_BAGS
+    }
+
+
+def _status_at(spec: seed.BagSpec, hours_ago: float) -> str:
+    """The bag status at a moment: the latest event not newer than it."""
+    past = [e for e in spec.route if e.hours_ago >= hours_ago]
+    return past[-1].status.value
+
+
+def test_random_bags_cover_every_status_type_and_claim_status() -> None:
+    assert {s.route[-1].status for s in seed.RANDOM_BAGS} == set(BagStatus)
+    claims = [s.claim for s in seed.RANDOM_BAGS if s.claim is not None]
+    assert 8 <= len(claims) <= 12
+    assert {c.type for c in claims} == set(ClaimType)
+    final = {c.steps[-1].status if c.steps else ClaimStatus.ABIERTO for c in claims}
+    assert final == set(ClaimStatus)
+    overdue = [
+        c
+        for c in claims
+        if c.created_hours_ago > 48
+        and (c.steps[-1].status if c.steps else ClaimStatus.ABIERTO)
+        in (ClaimStatus.ABIERTO, ClaimStatus.EN_REVISION)
+    ]
+    assert len(overdue) >= 2
+
+
+def test_random_claims_respect_br_05_br_06_and_br_07() -> None:
+    for spec in seed.RANDOM_BAGS:
+        for previous, current in zip(spec.route, spec.route[1:], strict=False):
+            assert bag_state.can_transition(previous.status, current.status)
+            assert previous.hours_ago > current.hours_ago > 0
+        if spec.claim is None:
+            continue
+        claim = spec.claim
+        state = _status_at(spec, claim.created_hours_ago)
+        assert claim.created_hours_ago > 0
+        if claim.type is ClaimType.DANADA:
+            assert state in {"llegado", "entregado"}
+        else:
+            assert state in {"retrasado", "extraviado"}
+        times = [claim.created_hours_ago] + [s.hours_ago for s in claim.steps]
+        assert times == sorted(times, reverse=True)
+        assert all(t > 0 for t in times)
+        for step in claim.steps:
+            if step.status in (ClaimStatus.RESUELTO, ClaimStatus.RECHAZADO):
+                assert step.comment  # BR-07
+
+
+def test_seeded_bags_have_at_most_one_open_claim_each(db: Session, seeded) -> None:
+    open_claims = list(
+        db.scalars(
+            select(Claim.bag_id).where(Claim.status.in_(["abierto", "en_revision"]))
+        )
+    )
+    assert len(open_claims) == len(set(open_claims))
+
+
+@pytest.mark.parametrize("code", RANDOM_CODES)
+def test_random_passenger_is_found_by_flight_passport_and_date(
+    db: Session, seeded, code: str
+) -> None:
+    passenger = next(p for p in seed.RANDOM_PASSENGERS if p.ticket.code == code)
+    ticket = db.scalar(select(Ticket).where(Ticket.ticket_code == code))
+    assert ticket is not None
+    assert ticket.flight.number == passenger.ticket.flight
+    assert ticket.cedula_hash == hash_cedula(passenger.ticket.cedula)
+    assert ticket.passport_masked == mask_cedula(
+        normalize_cedula(passenger.ticket.cedula)
+    )
+    flights = list(
+        db.scalars(select(Flight).where(Flight.number == passenger.ticket.flight))
+    )
+    assert len(flights) == 1
+
+
+def test_random_bags_are_loaded_with_the_planned_counts(db: Session, seeded) -> None:
+    assert seeded.bags == len(seed.BAGS)
+    assert _count(db, Bag) == len(seed.BAGS) == 14 + len(seed.RANDOM_BAGS)
+    assert _count(db, Claim) == sum(1 for s in seed.BAGS if s.claim)
