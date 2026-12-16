@@ -8,7 +8,7 @@ Este documento reúne la versión original de la arquitectura (Fase 2) y la vers
 | Final (Fase 8) | `docs/architecture/architecture-final.drawio` | Sección "Arquitectura final" |
 
 - Los diagramas `.drawio` se abren con draw.io / diagrams.net.
-- Exportaciones `.png`: pendientes, para ambos diagramas. Ni en la Fase 2 ni en la Fase 8 hubo una herramienta de exportación local (CLI de draw.io, Mermaid CLI o Inkscape no están instalados) y no se generó ninguna imagen de forma artificial. Para producirlas: abrir cada `.drawio` en draw.io, Archivo, Exportar como, PNG, y guardar como `docs/architecture/architecture.png` y `docs/architecture/architecture-final.png`.
+- Exportaciones `.png`: `architecture.png` y `architecture-final.png`, generadas el 2026-12-15 con el CLI de draw.io (`draw.io.exe -x -f png -s 2 -b 10`) a partir de los `.drawio` sin modificarlos. Para regenerarlas tras un cambio, ejecutar el mismo comando sobre cada archivo.
 - Decisiones: ver `docs/adr/README.md`.
 ## Vista general (versión original)
 
@@ -59,7 +59,7 @@ Estructura de código prevista en `app/`: `routers/`, `services/`, `repositories
 
 ## Arquitectura final
 
-Diagrama editable: `docs/architecture/architecture-final.drawio`. Refleja el sistema tal como quedó implementado y verificado en la Fase 7 (Docker Compose sobre Ubuntu 24.04 bajo WSL 2).
+Diagrama editable: `docs/architecture/architecture-final.drawio`. Refleja el sistema tal como quedó implementado y verificado en la Fase 7 (Docker Compose sobre Ubuntu 24.04 bajo WSL 2 para desarrollo local) y su despliegue posterior en Railway (servicio app y PostgreSQL administrado, migraciones al iniciar el contenedor, sin MailHog).
 
 ```mermaid
 flowchart LR
@@ -116,6 +116,6 @@ Cambios respecto de la versión original:
 | Calidad | No incluida | CI con ruff, bandit y pytest con cobertura mínima del 80% |
 | Seed | No incluido | `python -m app.seed` idempotente (RF-11) |
 
-Límites del diagrama final: el despliegue se verificó en Ubuntu bajo WSL 2, no en un servidor remoto; no hay TLS ni proxy inverso. El diagrama no los dibuja porque no existen.
+Límites del diagrama final: el entorno local se verificó en Ubuntu bajo WSL 2 y el despliegue en Railway usa la terminación TLS de la plataforma; no hay proxy inverso propio. El diagrama no dibuja componentes que no existen.
 
 El diagrama interactivo del portal de administración (`app/static/diagrams/architecture.html`) es una salida generada con Archify; no se edita a mano. Se sirve sin autenticación bajo `/static/` y contiene JavaScript propio de la herramienta. Después de regenerarlo hay que revisar que no haga solicitudes de red ni incluya secretos. Una política CSP para `/static/diagrams/` queda como mejora futura.
