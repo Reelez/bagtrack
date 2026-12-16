@@ -328,3 +328,31 @@ Se priorizaron tres de las cinco mejoras registradas a partir de la revisión de
 - Resultado: `POST /tracking/lookup-by-flight` (hora de Panamá, UTC-5; menor `id` si hay varias coincidencias), espacio de claves `flight` en `LookupLimiter` con `LOOKUP_MAX_FAILURES_PER_FLIGHT`, página `/lost-bag`, botón en la portada, preselección de maleta y tipo en `claim-new.js`, paso opcional en la prueba de humo, `tests/test_flight_lookup.py` (CA-18 y CA-19), `tests/js/lost-bag.test.mjs` y pruebas estáticas de páginas; ADR-0010, `api.md`, criterios de aceptación, `ux-flows.md`, README y CHANGELOG. Verificado con un servidor local sobre SQLite temporal: consulta correcta, 404 idénticos y reclamo creado con el token. Tres commits locales (backend, frontend, documentación); sin push ni PR.
 - Revisión humana: pendiente del code-reviewer y del director. No se verificó en un navegador real (no hay navegador automatizado), solo con llamadas HTTP, pruebas de Node y pruebas estáticas; tampoco sobre PostgreSQL.
 - Aprendizaje: reutilizar el limitador para una clave compartida por muchos pasajeros obligó a cambiar una regla: el éxito de la consulta por código reinicia el contador, pero en la clave de vuelo permitiría que un pasajero con datos válidos borrara los fallos de quien prueba pasaportes ajenos, así que allí solo devuelve su plaza (hay una prueba que lo fija). El día del vuelo depende de la zona horaria y la interfaz usa la del navegador, por lo que se fijó la de Panamá y se documentó como límite conocido. El 404 se dejó con el cuerpo de la consulta por código (instrucción literal), aunque su texto menciona el ID de compra; la página muestra su propio mensaje.
+
+## 2026-12-14 · Fase 8 · agente: frontend-dev, backend-dev y qa-engineer
+- Objetivo: consolidar el portal público sin inicio de sesión y la identidad del pasajero en el panel del personal, y verificar los flujos con datos de demostración (PR #95 del issue #85, PR #97 del issue #96, PR #100 del issue #98, PR #101 del issue #99 y PR #103 del issue #102).
+- Prompt/instrucción (resumen): el director ordenó por chat, en pasos sucesivos, el portal público con consulta por código de compra y pasaporte, el pasaporte enmascarado y el nombre del pasajero en el detalle del personal, diez pasajeros aleatorios en el seed, el flujo "Perdí mi maleta" y una guía de pruebas visuales con pasajeros y escenarios de demostración.
+- Resultado: cinco PR fusionados en `develop` (#95, #97, #100, #101, #103) con sus pruebas, documentación y entradas de CHANGELOG; la guía `docs/pruebas-visuales.md`.
+- Revisión humana: el director aprobó por órdenes en el chat y las aprobaciones y fusiones las ejecutó Claude con la cuenta del director, porque GitHub no permite aprobar el propio PR. No hubo revisión visual del director en un navegador real que conste en el repositorio.
+- Aprendizaje: dividir el trabajo en un issue y un PR por cambio mantuvo cada fusión pequeña y revisable; la guía de pruebas visuales sirve para que una persona repita las verificaciones que las pruebas automatizadas no cubren.
+
+## 2026-12-15 · Fase 8 · agente: devops
+- Objetivo: publicar en `main` la versión con el portal público, "Perdí mi maleta", el pasaporte enmascarado y los datos de demostración, y desplegarla en Railway.
+- Prompt/instrucción (resumen): el director ordenó por chat fusionar `develop` en `main` (PR #104) y desplegar la aplicación en Railway con una dirección pública.
+- Resultado: PR #104 fusionado en `main`; aplicación desplegada en Railway y accesible en https://app-production-d145ea71.up.railway.app.
+- Revisión humana: aprobación por orden en el chat; la fusión la ejecutó Claude con la cuenta del director. La configuración de Railway y su base de datos no están descritas en `docs/deployment.md`, que documenta el despliegue con Docker Compose.
+- Aprendizaje: el despliegue en un servicio gestionado exige las mismas variables de entorno que Compose (`JWT_SECRET`, `ID_HASH_KEY`); los secretos se cargan en el servicio y no en el repositorio.
+
+## 2026-12-15 · Fase 8 · agente: frontend-dev y backend-dev
+- Objetivo: retirar la pantalla "Registrar maleta" del portal de administración, que enviaba un cuerpo desfasado y fallaba con error de validación (issue #105, PR #106), y publicar el cambio (PR #107).
+- Prompt/instrucción (resumen): el director ordenó por chat eliminar la interfaz rota en lugar de repararla, conservando `POST /api/v1/bags` sin cambios, y luego fusionar `develop` en `main`.
+- Resultado: se eliminan las rutas `/admin/bags/new` y `/staff/bags/new`, la plantilla, el script, las entradas de menú y el botón de la lista, con pruebas actualizadas y entrada en CHANGELOG; PR #106 fusionado en `develop` y PR #107 fusionado en `main`.
+- Revisión humana: aprobación por orden en el chat; aprobaciones y fusiones ejecutadas por Claude con la cuenta del director.
+- Aprendizaje: retirar una pantalla desfasada fue más seguro que repararla porque el RF-02 sigue cubierto por la API; la omisión se documentó para que no parezca una regresión.
+
+## 2026-12-15 · Fase 8 · agente: docs-writer
+- Objetivo: preparar el paquete de entrega: índice `ENTREGA.md` con direcciones de GitHub y rutas dentro del zip, entradas del registro de IA y versión 2.0.0 del CHANGELOG (issue #108).
+- Prompt/instrucción (resumen): crear un índice por cada elemento de la sección 12 del PRD verificando que cada archivo exista, advertir que el repositorio es privado, convertir "Unreleased" en la versión 2.0.0 sin inventar contenido y exportar los diagramas a PNG solo si hay herramienta local.
+- Resultado: `ENTREGA.md`, entradas nuevas en `docs/ai-log.md` y sección `[2.0.0] - 2026-12-15` en `CHANGELOG.md`. No se exportaron PNG: no hay CLI de draw.io instalada y no se instaló nada. No hay un `architecture.md` en `docs/specs/`; el índice lo declara y apunta a `docs/architecture/README.md`, los `.drawio` y los ADR.
+- Revisión humana: pendiente del director. Las direcciones de GitHub no se abrieron una a una (el repositorio es privado); las rutas locales sí se comprobaron. La etiqueta `v2.0.0` no existe todavía.
+- Aprendizaje: conviene comprobar la existencia de cada ruta antes de listarla; el PRD pide una spec `architecture` que el proyecto cubrió con un directorio y no con un archivo.

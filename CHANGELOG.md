@@ -5,6 +5,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-15
+
 ### Removed (issue #105)
 
 - Se retira la pantalla "Registrar maleta" del portal de administración (`/admin/bags/new`, su alias `/staff/bags/new`, `bag-new.html`, `bag-new.js`, las entradas de menú del agente y del supervisor y el botón de la lista de maletas), que enviaba un cuerpo desfasado y fallaba con error de validación. El RF-02 sigue disponible únicamente mediante `POST /api/v1/bags`, sin cambios. Ambas rutas responden 404.
