@@ -116,7 +116,7 @@ La consulta ignora mayúsculas, espacios y guiones: `q4k 7mz` y `pa-123-4567` ta
 4. Repetir el mismo estado debe rechazarse.
 
 ### E9. Registrar una maleta (no probar todavía)
-El formulario "Registrar maleta" del menú del agente quedó desfasado respecto a la API (envía el correo del pasajero y la API espera el ID de compra), por lo que hoy falla con un error de validación. No forma parte de esta ronda de pruebas. Está pendiente corregirlo o retirarlo.
+El formulario "Registrar maleta" del menú del agente quedó desfasado respecto a la API (envía el correo del pasajero y la API espera el ID de compra), por lo que hoy falla con un error de validación. No forma parte de esta ronda de pruebas. Se retiró en el issue #105; el RF-02 queda disponible solo mediante la API.
 
 ### E10. Supervisor mira el panel
 1. Entra con `supervisor@example.com` y `Demo12345`. Abre el panel.
