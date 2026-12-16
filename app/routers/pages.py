@@ -34,7 +34,6 @@ ADMIN_PAGES: dict[str, str] = {
     "/admin/login": "admin/login.html",
     "/admin/dashboard": "admin/dashboard.html",
     "/admin/bags": "admin/bags.html",
-    "/admin/bags/new": "admin/bag-new.html",
     "/admin/bags/view": "admin/bag-detail.html",
     "/admin/claims": "admin/claims.html",
     "/admin/claims/view": "admin/claim-detail.html",
@@ -46,7 +45,6 @@ PAGE_FILES: dict[str, str] = {**PUBLIC_PAGES, **ADMIN_PAGES}
 # URLs of the previous single-portal layout -> their admin equivalent.
 LEGACY_REDIRECTS: dict[str, str] = {
     "/staff/bags": "/admin/bags",
-    "/staff/bags/new": "/admin/bags/new",
     "/staff/bags/view": "/admin/bags/view",
     "/staff/claims": "/admin/claims",
     "/staff/claims/view": "/admin/claims/view",

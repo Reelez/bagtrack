@@ -23,7 +23,6 @@ export const NAV_BY_ROLE = {
   agent: [
     { href: "/admin/bags", text: "Maletas" },
     { href: "/admin/claims", text: "Reclamos" },
-    { href: "/admin/bags/new", text: "Registrar maleta" },
     ADMIN_NOTIFICATIONS,
     ARCHITECTURE_LINK,
   ],
@@ -31,7 +30,6 @@ export const NAV_BY_ROLE = {
     { href: "/admin/dashboard", text: "Panel" },
     { href: "/admin/bags", text: "Maletas" },
     { href: "/admin/claims", text: "Reclamos" },
-    { href: "/admin/bags/new", text: "Registrar maleta" },
     ADMIN_NOTIFICATIONS,
     ARCHITECTURE_LINK,
   ],
