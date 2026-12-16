@@ -2,7 +2,7 @@
 
 Índice de entrega para el profesor. Cada punto de la lista de entregables obligatorios (PRD, sección 12) indica la dirección en GitHub y la ruta relativa dentro del archivo zip.
 
-- Repositorio: https://github.com/Reelez/bagtrack (privado; ver "Acceso al repositorio").
+- Repositorio: https://github.com/Reelez/bagtrack (público).
 - Aplicación en línea: https://app-production-d145ea71.up.railway.app
 
 ## Qué es la aplicación
@@ -42,7 +42,7 @@ Pasajero de demostración para la consulta pública: código de compra `Q4K7MZ` 
 
 ## Acceso al repositorio
 
-El repositorio es privado. Para revisarlo en GitHub, el director debe otorgar acceso a la cuenta del profesor (Settings, Collaborators). Mientras tanto, el archivo zip contiene el código y la documentación; el historial de ramas y commits viaja en la carpeta `.git` si se incluyó en el zip.
+El repositorio es público: se puede revisar en GitHub sin solicitar acceso. El archivo zip contiene además el código y la documentación; el historial completo de ramas y commits viaja en `bagtrack-historial.bundle` (se abre con `git clone bagtrack-historial.bundle`).
 
 ## Lista de entregables obligatorios (PRD, sección 12)
 
