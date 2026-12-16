@@ -22,7 +22,7 @@ Versión 1.0.0 en la rama `develop` (ver `CHANGELOG.md`): las fases 0 a 7 del PR
 | Pull Requests integrados antes de la Fase 8 | 27, todos hacia `develop` |
 | Issues | 36 (28 cerrados antes de la Fase 8) |
 
-Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor Ubuntu remoto, TLS ni limitación de intentos de inicio de sesión; las pruebas usan SQLite y la concurrencia en PostgreSQL no tiene pruebas automatizadas (issue #57); la interfaz no se verificó con un navegador automatizado; los diagramas no tienen exportación `.png`.
+Limitaciones conocidas (detalle en `docs/closing-checklist.md`): no hay servidor Ubuntu remoto, TLS ni limitación de intentos de inicio de sesión; las pruebas usan SQLite y la concurrencia en PostgreSQL no tiene pruebas automatizadas (issue #57); la interfaz no se verificó con un navegador automatizado.
 
 ## Funcionalidades por rol
 

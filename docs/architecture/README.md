@@ -8,7 +8,7 @@ Este documento reúne la versión original de la arquitectura (Fase 2) y la vers
 | Final (Fase 8) | `docs/architecture/architecture-final.drawio` | Sección "Arquitectura final" |
 
 - Los diagramas `.drawio` se abren con draw.io / diagrams.net.
-- Exportaciones `.png`: pendientes, para ambos diagramas. Ni en la Fase 2 ni en la Fase 8 hubo una herramienta de exportación local (CLI de draw.io, Mermaid CLI o Inkscape no están instalados) y no se generó ninguna imagen de forma artificial. Para producirlas: abrir cada `.drawio` en draw.io, Archivo, Exportar como, PNG, y guardar como `docs/architecture/architecture.png` y `docs/architecture/architecture-final.png`.
+- Exportaciones `.png`: `architecture.png` y `architecture-final.png`, generadas el 2026-12-15 con el CLI de draw.io (`draw.io.exe -x -f png -s 2 -b 10`) a partir de los `.drawio` sin modificarlos. Para regenerarlas tras un cambio, ejecutar el mismo comando sobre cada archivo.
 - Decisiones: ver `docs/adr/README.md`.
 ## Vista general (versión original)
 
