@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Removed (issue #105)
+
+- Se retira la pantalla "Registrar maleta" del portal de administración (`/admin/bags/new`, su alias `/staff/bags/new`, `bag-new.html`, `bag-new.js`, las entradas de menú del agente y del supervisor y el botón de la lista de maletas), que enviaba un cuerpo desfasado y fallaba con error de validación. El RF-02 sigue disponible únicamente mediante `POST /api/v1/bags`, sin cambios. Ambas rutas responden 404.
+
 ### Added (issue #99)
 
 - Flujo público "Perdí mi maleta" (ADR-0010). Endpoint `POST /api/v1/tracking/lookup-by-flight`: identifica al pasajero con número de vuelo (`cm 101` equivale a `CM101`), pasaporte y fecha del vuelo, sin el ID de compra, y devuelve el mismo token de consulta y la misma respuesta que `POST /tracking/lookup`. La fecha es el día de salida en hora de Panamá (UTC-5); con varias coincidencias se elige el ticket de menor `id`. Pasaporte incorrecto, vuelo inexistente y fecha que no corresponde reciben el mismo 404 que la consulta por código (BR-11); los fallos se cuentan por IP y por vuelo y fecha con el limitador existente (nuevo espacio de claves `flight`, `LOOKUP_MAX_FAILURES_PER_FLIGHT`, 5 por defecto; BR-12), un éxito no reinicia el contador del vuelo, y el pasaporte, el vuelo y la fecha no se registran ni se devuelven. Criterios CA-18 y CA-19.

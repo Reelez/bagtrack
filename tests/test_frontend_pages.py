@@ -34,7 +34,6 @@ EXPECTED_ADMIN = {
     "/admin/login",
     "/admin/dashboard",
     "/admin/bags",
-    "/admin/bags/new",
     "/admin/bags/view",
     "/admin/claims",
     "/admin/claims/view",
@@ -42,7 +41,6 @@ EXPECTED_ADMIN = {
 }
 EXPECTED_REDIRECTS = {
     "/staff/bags": "/admin/bags",
-    "/staff/bags/new": "/admin/bags/new",
     "/staff/bags/view": "/admin/bags/view",
     "/staff/claims": "/admin/claims",
     "/staff/claims/view": "/admin/claims/view",
@@ -689,8 +687,7 @@ def test_form_payload_fields_match_api_schemas() -> None:
     from app.schemas.bag import BagCreate, BagEventCreate
     from app.schemas.claim import ClaimCreate
 
-    # `admin/bag-new.js` still posts the 1.1.0 payload (`owner_email`, `flight_number`);
-    # issue #85 rewrites it for `ticket_code` and restores its entry here.
+    # The admin register-bag screen was removed (issue #105); POST /bags stays API-only.
     del BagCreate
     checks = {
         "admin/bag-detail.js": BagEventCreate,
@@ -765,3 +762,18 @@ def test_admin_detail_pages_show_the_passenger_identity_not_internal_ids() -> No
         assert f"{name}.passenger_document" in source
         assert '"Código de compra"' in source
         assert '"Pasaporte"' in source
+
+
+@pytest.mark.parametrize("route", ["/admin/bags/new", "/staff/bags/new"])
+def test_register_bag_pages_are_removed(client: TestClient, route: str) -> None:
+    assert client.get(route, follow_redirects=False).status_code == 404
+
+
+def test_nothing_links_to_the_removed_register_bag_screen() -> None:
+    assert not (STATIC_DIR / "pages" / "admin" / "bag-new.html").exists()
+    assert not (JS_DIR / "admin" / "bag-new.js").exists()
+    for path in STATIC_DIR.rglob("*"):
+        if path.suffix in {".html", ".js"}:
+            text = path.read_text(encoding="utf-8")
+            assert "bags/new" not in text, path
+            assert "Registrar maleta" not in text, path

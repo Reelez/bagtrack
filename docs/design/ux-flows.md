@@ -33,7 +33,6 @@ Objetivos medibles de diseño:
 | Entrada de administración | `/admin` | agent, supervisor | RF-01 |
 | Inicio de sesión (administración) | `/admin/login` | agent, supervisor | RF-01 |
 | Maletas (personal) | `/admin/bags` | agent, supervisor | RF-04 |
-| Registrar maleta | `/admin/bags/new` | agent, supervisor | RF-02 |
 | Detalle de maleta y cambio de estado | `/admin/bags/view?id={id}` | agent, supervisor | RF-03 |
 | Reclamos (personal) | `/admin/claims` | agent, supervisor | RF-07 |
 | Detalle de reclamo y cambio de estado | `/admin/claims/view?id={id}` | agent, supervisor | RF-08 |
@@ -103,7 +102,7 @@ Portal público, páginas `/track*`:
 - "Terminar consulta" borra `bagtrack_ticket_token` y `bagtrack_ticket` y navega a `/` con el aviso "Consulta terminada. Tus datos ya no están en este navegador."
 - La portada (`/`) no muestra el menú; si hay una consulta vigente, muestra el aviso "Tienes una consulta abierta de la compra Q4K7MZ." con los botones "Ver mi equipaje" y "Terminar consulta".
 
-Portal de administración: encabezado sin cambios (nombre, rol y "Salir"); menú del agente (Maletas, Reclamos, Registrar maleta, Notificaciones enviadas) y del supervisor (Panel, más lo del agente). La insignia de conteo de notificaciones no leídas se elimina: la bandeja del personal no tiene estado de lectura.
+Portal de administración: encabezado sin cambios (nombre, rol y "Salir"); menú del agente (Maletas, Reclamos, Notificaciones enviadas) y del supervisor (Panel, más lo del agente). La insignia de conteo de notificaciones no leídas se elimina: la bandeja del personal no tiene estado de lectura.
 
 ## 4. Estados comunes de cada pantalla
 
@@ -346,7 +345,7 @@ El supervisor usa las mismas pantallas (herencia de capacidades, ADR-0002). Desd
 ### 6.1 Maletas (`/admin/bags`)
 
 ```
-Maletas                                             [ Registrar maleta ]
+Maletas
 Etiqueta: [BT-______]  Compra: [______]  Estado: [Todos v]  [ Buscar ]
 +-------------+--------+-------------+--------+------------------+--------------+
 | Etiqueta    | Compra | Pasajero    | Vuelo  | Descripción      | Estado       |
@@ -358,24 +357,9 @@ Etiqueta: [BT-______]  Compra: [______]  Estado: [Todos v]  [ Buscar ]
 - Endpoint: `GET /bags?tag_code=&ticket_code=&status=&limit=50&offset=0`. Búsquedas de coincidencia exacta; el código de compra se normaliza en el cliente como en 5.1. Validación del filtro de etiqueta: `^BT-[0-9]{6}$`.
 - Cada fila enlaza a `/admin/bags/view?id={id}`. Vacío: "No hay maletas con esos filtros."
 
-### 6.2 Registrar maleta (`/admin/bags/new`)
+### 6.2 Registrar maleta (retirada)
 
-```
-Registrar maleta
-Código de etiqueta *      [BT-______]    Formato BT- y 6 dígitos
-Código de compra *        [______]  [ Verificar ]
-                          Ana Pérez · CM123 PTY -> MIA · 04/12/2026 08:30
-Descripción *             [______________________]   máx. 255
-Peso (kg)                 [____]
-Ubicación inicial         [Mostrador de registro]
-[ Registrar maleta ]  [ Cancelar ]
-```
-
-- "Verificar" llama a `GET /tickets/{code}` y muestra nombre del pasajero y vuelo para que el agente confirme con el pasajero en el mostrador. Al salir del campo se verifica automáticamente. 404: "No existe una compra con ese código."
-- Envío: `POST /bags` con `tag_code`, `ticket_code`, `description`, `weight_kg` y `location`. Los campos opcionales vacíos no se envían. Desaparecen el correo del pasajero, el número de vuelo y la fecha de salida: el vuelo es el de la compra.
-- Validaciones: `tag_code` con `^BT-[0-9]{6}$`; código de compra normalizado de 6 caracteres; `description` obligatoria, hasta 255 caracteres; `weight_kg` mayor que 0; `location` hasta 120 caracteres.
-- 201: navegar a `/admin/bags/view?id={id}` con "Maleta registrada."
-- Errores: 409 "El código de etiqueta ya existe."; 404 "No existe una compra con ese código."; 422 por formato; 403 según la sección 4.
+La pantalla `/admin/bags/new` se retiró en el issue #105 porque había quedado desfasada respecto de la API. El RF-02 sigue disponible únicamente mediante `POST /bags` (`tag_code`, `ticket_code`, `description`, `weight_kg`, `location`); el portal de administración no ofrece formulario ni entrada de menú para registrar maletas.
 
 ### 6.3 Detalle de maleta y cambio de estado (`/admin/bags/view?id={id}`)
 
@@ -701,7 +685,6 @@ app/static/
 │       ├── index.js          # entrada /admin: enruta por rol
 │       ├── login.js          # inicio de sesión del personal
 │       ├── bags.js           # lista (6.1)
-│       ├── bag-new.js        # registro por código de compra (6.2)
 │       ├── bag-detail.js     # detalle y cambio de estado (6.3)
 │       ├── claims.js         # lista (6.4)
 │       ├── claim-detail.js   # detalle y cambio de estado (6.5)
@@ -720,7 +703,6 @@ app/static/
         ├── login.html
         ├── dashboard.html
         ├── bags.html
-        ├── bag-new.html
         ├── bag-detail.html
         ├── claims.html
         ├── claim-detail.html
@@ -746,7 +728,6 @@ Las rutas de página no usan el prefijo `/api/v1`, quedan fuera del esquema Open
 | `GET /admin/login` | `pages/admin/login.html` |
 | `GET /admin/notifications` | `pages/admin/notifications.html` |
 | `GET /admin/bags` | `pages/admin/bags.html` |
-| `GET /admin/bags/new` | `pages/admin/bag-new.html` |
 | `GET /admin/bags/view` | `pages/admin/bag-detail.html` |
 | `GET /admin/claims` | `pages/admin/claims.html` |
 | `GET /admin/claims/view` | `pages/admin/claim-detail.html` |
@@ -758,7 +739,7 @@ Redirecciones 308:
 |---|---|---|
 | `/login`, `/register`, `/notifications` | `/` | no se conserva |
 | `/passenger/bags`, `/passenger/bags/view`, `/passenger/claims`, `/passenger/claims/new`, `/passenger/claims/view` | `/` | no se conserva (los identificadores antiguos no sirven sin una consulta) |
-| `/staff/bags`, `/staff/bags/new`, `/staff/bags/view`, `/staff/claims`, `/staff/claims/view`, `/supervisor/dashboard` | equivalente `/admin/...` | se conserva (sin cambios respecto de la versión 1.1.0) |
+| `/staff/bags`, `/staff/bags/view`, `/staff/claims`, `/staff/claims/view`, `/supervisor/dashboard` | equivalente `/admin/...` | se conserva (sin cambios respecto de la versión 1.1.0) |
 
 Las páginas HTML no contienen datos (solo el cascarón); por eso pueden servirse sin autenticación. La autorización real es de la API.
 
