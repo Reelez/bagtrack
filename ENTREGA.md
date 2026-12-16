@@ -76,6 +76,6 @@ Las direcciones de GitHub usan la rama `main`, que contiene la versión entregad
 
 ## Notas
 
-- Los diagramas de arquitectura están en formato `.drawio`. No se exportaron a PNG porque no hay una herramienta de draw.io disponible en el entorno de preparación; se pueden abrir en https://app.diagrams.net. Hay además un diagrama interactivo en `app/static/diagrams/architecture.html`, accesible desde el botón "Arquitectura" del portal de administración.
+- Los diagramas de arquitectura están en formato `.drawio` con su exportación `.png` (`docs/architecture/architecture.png` y `docs/architecture/architecture-final.png`, generadas con el CLI de draw.io). Hay además un diagrama interactivo en `app/static/diagrams/architecture.html`, accesible desde el botón "Arquitectura" del portal de administración.
 - Otros documentos de apoyo: `docs/deployment.md` (despliegue), `docs/quality-report.md` (calidad), `docs/pruebas-visuales.md` (guía de pruebas visuales), `docs/specs/temas-aplicados.md` (temas del curso aplicados), `docs/presentation/` (láminas, guion y preguntas) y `docs/future-improvements.md`.
 - Etiquetas de versión existentes: `v1.0.0` y `v1.1.0`. El cambio de versión 2.0.0 está registrado en `CHANGELOG.md`.
